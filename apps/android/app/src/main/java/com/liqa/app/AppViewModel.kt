@@ -373,9 +373,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         uiReady = true
         localView = local
         remoteView = remote
-        webRtc.init()
-        webRtc.startLocalMedia(local)
-        startPeer()
+        try {
+            webRtc.init()
+            webRtc.startLocalMedia(local)
+            startPeer()
+        } catch (t: Throwable) {
+            CrashGuard.record(getApplication(), t, "call_start")
+            statusMessage = "call_start_error: " + t.javaClass.simpleName + ": " + (t.message ?: "?")
+        }
     }
 
     /** Called when the call screen leaves composition. */

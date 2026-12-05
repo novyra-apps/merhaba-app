@@ -4,8 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +38,18 @@ import com.liqa.app.ui.SettingsScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashGuard.install(this)
         setContent {
+            val appCtx = LocalContext.current
+            val crash = remember { mutableStateOf(CrashGuard.take(appCtx)) }
+            crash.value?.let { trace ->
+                AlertDialog(
+                    onDismissRequest = { crash.value = null },
+                    confirmButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
+                    title = { Text("تقرير خطأ (للمطوّر)") },
+                    text = { SelectionContainer { Text(trace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState())) } }
+                )
+            }
             LiqaTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
