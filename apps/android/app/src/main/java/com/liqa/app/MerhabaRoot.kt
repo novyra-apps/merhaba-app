@@ -8,6 +8,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import com.liqa.app.ui.MerhabaProfileScreen
 import com.liqa.app.ui.MerhabaAppealScreen
+import com.liqa.app.ui.MerhabaConsentScreen
+import com.liqa.app.ui.MerhabaSplashScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import java.util.concurrent.Executors
 
@@ -29,20 +31,30 @@ object MerhabaSession {
 
 /** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
 @Composable
-fun MerhabaRoot(home: @Composable (MProfile, () -> Unit, () -> Unit) -> Unit) {
+fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     val ctx = LocalContext.current
-    val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.restore() } }
+    val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.start() } }
     val google = remember { GoogleAuthManager(ctx) }
+    val prefs = remember { ctx.getSharedPreferences("merhaba_onboarding", Context.MODE_PRIVATE) }
+    var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
+    var booted by remember { mutableStateOf(false) }
     var age by remember { mutableStateOf(false) }
+    val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed() })
     }
-    when (val s = model.state) {
-        MState.SignedOut, MState.Busy -> MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
+    LaunchedEffect(model.state) { if (model.state != MState.Busy) booted = true }
+    val st = model.state
+    if (!booted || st == MState.Offline) { MerhabaSplashScreen(st == MState.Offline) { booted = false; model.start() }; return }
+    when (val s = st) {
+        MState.SignedOut, MState.Busy, MState.Offline -> if (!consented) MerhabaConsentScreen {
+            prefs.edit().putBoolean("consent_v1", true).apply(); consented = true
+            if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
             if (!google.isConfigured) model.googleFailed() else { age = a; if (a) launcher.launch(google.signInIntent()) else model.googleSignIn("", false) }
         }
         is MState.NeedsProfile -> MerhabaProfileScreen(s.profile, model.error, true, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
-        is MState.Ready -> home(s.profile, { model.signOut() }, { model.deleteAccount() })
+        is MState.Ready -> home(s.profile, model)
     }
 }

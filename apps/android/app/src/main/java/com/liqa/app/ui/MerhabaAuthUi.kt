@@ -42,7 +42,8 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean
 
 /** Edit profile. Sends only what is valid; the server re-validates everything. */
 @Composable
-fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit) {
+fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}) {
+    var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString("، ") ?: "") }
     var name by remember { mutableStateOf(profile.displayName) }
     var bio by remember { mutableStateOf(profile.bio ?: "") }
     var country by remember { mutableStateOf(profile.country ?: "") }
@@ -66,11 +67,14 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             Switch(checked = visible, onCheckedChange = { visible = it })
             Spacer(Modifier.width(8.dp)); Text("أظهر جنسي للآخرين", fontSize = 14.sp)
         }
+        OutlinedTextField(interests, { interests = it.take(200) }, label = { Text("الاهتمامات (مفصولة بفاصلة)") }, modifier = Modifier.fillMaxWidth())
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
         Button(onClick = {
+            onInterests(interests.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() })
             onSave(JSONObject().put("displayName", name.trim()).put("bio", if (bio.isBlank()) JSONObject.NULL else bio.trim())
                 .put("country", country).put("language", language).put("gender", gender).put("genderVisible", visible))
         }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("حفظ") }
+        if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
         if (!firstTime) {
             OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }

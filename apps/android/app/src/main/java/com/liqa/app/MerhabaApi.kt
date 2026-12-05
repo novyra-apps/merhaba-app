@@ -107,6 +107,9 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         if (t != null) call("POST", "/v1/auth/logout", JSONObject().put("refreshToken", t.refresh), null)
     }
 
+    /** True when the server answers /v1/health. Blocking. */
+    fun health(): Boolean { val r = call("GET", "/v1/health", null, null); return r.code in 200..299 && r.body?.optBoolean("ok") == true }
+
     fun me(): Api<MProfile> = authed("GET", "/v1/me") { profile(it.getJSONObject("data")) }
     /** [fields] holds only changed fields: displayName, bio, country, language, gender, genderVisible, birthYear, profileImage. */
     fun saveMe(fields: JSONObject): Api<MProfile> = authed("PATCH", "/v1/me", fields) { profile(it.getJSONObject("data")) }

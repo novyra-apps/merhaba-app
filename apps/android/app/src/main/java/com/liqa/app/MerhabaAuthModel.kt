@@ -9,6 +9,8 @@ import java.util.concurrent.Executor
 sealed class MState {
     object SignedOut : MState()
     object Busy : MState()
+    /** The server did not answer /v1/health at launch. */
+    object Offline : MState()
     /** Sign-in refused: suspended or banned. The appeal screen uses the short token the server returned. */
     data class Restricted(val sanctions: List<MSanction>, val sent: Boolean = false) : MState()
     data class NeedsProfile(val profile: MProfile) : MState()
@@ -34,6 +36,19 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     var error by mutableStateOf<String?>(null); private set
 
     private fun landing(p: MProfile) = if (p.complete) MState.Ready(p) else MState.NeedsProfile(p)
+
+    /** Splash: check the backend first, then restore the saved session. */
+    fun start() {
+        state = MState.Busy
+        io.execute { if (!api.health()) state = MState.Offline else restore() }
+    }
+
+    fun saveInterests(list: List<String>) {
+        io.execute { val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(10)
+            when (val r = api.savePrefs(JSONObject().put("interests", org.json.JSONArray(clean)))) {
+                is Api.Err -> error = mMessage(r.error)
+                is Api.Ok -> (api.me() as? Api.Ok)?.let { state = landing(it.value) } } }
+    }
 
     /** Called at launch: restores a saved session. */
     fun restore() { if (!api.signedIn) { state = MState.SignedOut; return }

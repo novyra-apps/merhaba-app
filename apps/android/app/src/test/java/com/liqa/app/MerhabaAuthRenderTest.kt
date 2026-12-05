@@ -5,7 +5,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import com.liqa.app.ui.*
 import com.liqa.app.ui.MerhabaProfileScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import org.junit.Assert.assertEquals
@@ -48,5 +51,48 @@ class MerhabaAuthRenderTest {
         rule.onNodeWithText("حفظ").assertIsEnabled().performClick()
         assert(sent!!.contains("\"country\":\"TR\"") && sent!!.contains("\"gender\":\"male\""))
         rule.onNodeWithText("تسجيل الخروج").assertIsEnabled()
+    }
+
+    private val prof = MProfile("u1", "Ali", null, "TR", "ar", "male", false, null, null, null)
+
+    @Test fun homeShowsProfileStartAndHasNoCoinsOrPosts() {
+        var started = 0; var support = 0
+        rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, { started++ }, {}, {}, {}, {}, { support++ }, {}, {}) }
+        rule.onNodeWithText("Ali · TR").assertIsDisplayed()
+        rule.onNodeWithText("ابدأ\nالدردشة").performClick()
+        assertEquals(1, started)
+        rule.onNodeWithText("تفضيلات المطابقة").assertIsDisplayed()
+        rule.onNodeWithText("المنشورات").assertDoesNotExist(); rule.onNodeWithText("الرسائل").assertDoesNotExist()
+        rule.onNodeWithContentDescription("القائمة").performClick()
+        rule.onNodeWithText("الدعم").performClick(); assertEquals(1, support)
+    }
+    @Test fun homeDeleteNeedsConfirmation() {
+        var deleted = 0
+        rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, { deleted++ }) }
+        rule.onNodeWithContentDescription("القائمة").performClick()
+        rule.onNodeWithText("حذف الحساب").performClick()
+        assertEquals(0, deleted)
+        rule.onNodeWithText("حذف").performClick(); assertEquals(1, deleted)
+    }
+    @Test fun consentNeedsAllThreeAndSupportShowsConfiguredAddress() {
+        var ok = 0
+        rule.setContent { MerhabaConsentScreen { ok++ } }
+        rule.onNodeWithText("متابعة").assertIsNotEnabled()
+        rule.onNodeWithText("أوافق على شروط الاستخدام").performClick()
+        rule.onNodeWithText("أوافق على سياسة الخصوصية").performClick()
+        rule.onNodeWithText("متابعة").assertIsNotEnabled()
+        rule.onNodeWithText("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال").performClick()
+        rule.onNodeWithText("متابعة").assertIsEnabled().performClick(); assertEquals(1, ok)
+    }
+    @Test fun supportAndSplash() {
+        var mail: String? = null; var retry = 0
+        rule.setContent { MerhabaSupportScreen({ mail = it }, {}) }
+        rule.onNodeWithText(MerhabaConfig.SUPPORT_EMAIL).assertIsDisplayed()
+        rule.onNodeWithText("إرسال بريد").performClick(); assertEquals("apps.novyra@gmail.com", mail)
+    }
+    @Test fun offlineSplashOffersRetry() {
+        var retry = 0
+        rule.setContent { MerhabaSplashScreen(true) { retry++ } }
+        rule.onNodeWithText("إعادة المحاولة").performClick(); assertEquals(1, retry)
     }
 }
