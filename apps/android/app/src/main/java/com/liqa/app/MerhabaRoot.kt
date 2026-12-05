@@ -41,7 +41,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     var age by remember { mutableStateOf(false) }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed() })
+        google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed(google.describeError(it)) })
     }
     LaunchedEffect(model.state) { if (model.state != MState.Busy) booted = true }
     val st = model.state

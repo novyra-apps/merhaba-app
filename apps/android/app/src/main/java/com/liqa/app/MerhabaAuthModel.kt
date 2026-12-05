@@ -87,7 +87,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     }
     fun leaveRestricted() { error = null; state = MState.SignedOut }
 
-    fun googleFailed() { error = "تعذّر تسجيل الدخول بحساب Google."; state = MState.SignedOut }
+    fun googleFailed(reason: String? = null) { error = "تعذّر تسجيل الدخول بحساب Google." + (reason?.let { "\n$it" } ?: ""); state = MState.SignedOut }
 
     fun saveProfile(fields: JSONObject, prefs: JSONObject? = null) {
         error = null

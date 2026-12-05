@@ -7,6 +7,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 
 /**
  * Google-only sign-in. Produces a Google ID token the backend verifies.
@@ -43,6 +44,15 @@ class GoogleAuthManager(private val context: Context) {
             )
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /** Short diagnostic for sign-in failures, e.g. "code 10 (DEVELOPER_ERROR)". */
+    fun describeError(e: Throwable): String {
+        return if (e is ApiException) {
+            "code " + e.statusCode + " (" + CommonStatusCodes.getStatusCodeString(e.statusCode) + ")"
+        } else {
+            e.javaClass.simpleName + ": " + (e.message ?: "?")
         }
     }
 
