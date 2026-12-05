@@ -18,9 +18,9 @@ android {
 
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"847844507071-tg72fad7clae88l8g50bg38kgepiuk64.apps.googleusercontent.com\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"178428755630-qb6iqbg5bfl44e4ac0b3g92h8nej0ipj.apps.googleusercontent.com\"")
         // Merhaba server base URL (https://...). Empty until a backend exists: the app then keeps the old flow.
-        buildConfigField("String", "MERHABA_API_URL", "\"\"")
+        buildConfigField("String", "MERHABA_API_URL", "\"https://merhaba-server.onrender.com\"")
         // Firebase (project merhaba-568d8, free Spark plan). The API key lives in app/firebase.properties (gitignored) or FIREBASE_API_KEY.
         // Without it push stays off and the app works as before. App and project ids are not secret.
         val fbProps = Properties().also { p -> file("firebase.properties").takeIf { it.exists() }?.inputStream()?.use { p.load(it) } }
