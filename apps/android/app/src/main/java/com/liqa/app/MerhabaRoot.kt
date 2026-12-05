@@ -17,11 +17,20 @@ class PrefsTokenStore(context: Context) : MTokenStore {
     override fun save(t: MTokens?) { p.edit().apply { if (t == null) clear() else { putString("a", t.access); putString("r", t.refresh) } }.apply() }
 }
 
+/** One MerhabaApi for the whole process: refresh tokens rotate, so two clients on the same storage would trip reuse detection. */
+object MerhabaSession {
+    @Volatile private var api: MerhabaApi? = null
+    fun api(context: Context): MerhabaApi? {
+        if (BuildConfig.MERHABA_API_URL.isEmpty()) return null
+        return api ?: synchronized(this) { api ?: MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext)).also { api = it } }
+    }
+}
+
 /** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
 @Composable
 fun MerhabaRoot(home: @Composable (MProfile, () -> Unit) -> Unit) {
     val ctx = LocalContext.current
-    val model = remember { MerhabaAuthModel(MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(ctx)), Executors.newSingleThreadExecutor()).also { it.restore() } }
+    val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.restore() } }
     val google = remember { GoogleAuthManager(ctx) }
     var age by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->

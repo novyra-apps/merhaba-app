@@ -82,6 +82,16 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         return res
     }
 
+    /**
+     * An access token good for at least [skewSeconds] more seconds, refreshing first when it is about to expire.
+     * Null when signed out, when the refresh is refused, or on a network failure. Blocking: call off the main thread.
+     */
+    fun freshAccessToken(skewSeconds: Long = 60, nowMs: Long = System.currentTimeMillis()): String? {
+        val t = store.load() ?: return null
+        if (jwtExpiresAtMs(t.access) - nowMs > skewSeconds * 1000) return t.access
+        return if (refresh(t.access)) store.load()?.access else null
+    }
+
     fun signOut() {
         val t = store.load()
         store.save(null)
@@ -104,3 +114,14 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     private fun session(o: JSONObject): MSession { val p = o.getJSONObject("peer")
         return MSession(o.getString("id"), o.getString("status"), MPeer(p.getString("id"), p.getString("displayName"), s(p, "bio"), s(p, "country"), s(p, "language"), s(p, "gender"), s(p, "profileImage"))) }
 }
+
+/** Expiry of a JWT in epoch ms, or 0 when it cannot be read (then the caller treats it as expired). */
+fun jwtExpiresAtMs(jwt: String): Long = try {
+    val payload = jwt.split('.')[1]
+    val json = String(java.util.Base64.getUrlDecoder().decode(payload))
+    JSONObject(json).getLong("exp") * 1000
+} catch (e: Exception) { 0L }
+
+/** https://host -> wss://host/ws ; http://lan:port -> ws://lan:port/ws */
+fun merhabaSignalingUrl(apiBase: String): String =
+    apiBase.trimEnd('/').replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/ws"

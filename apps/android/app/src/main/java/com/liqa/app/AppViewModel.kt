@@ -46,7 +46,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.matchFiltersJson = matchFilters.toJson().toString()
     }
 
+    /** Merhaba mode: the new server (JWT sign-in, /ws). Empty MERHABA_API_URL keeps the old Liqa server. */
+    private val merhaba: MerhabaApi? = MerhabaSession.api(app)
+    private fun signalingUrl(): String =
+        if (merhaba != null) merhabaSignalingUrl(BuildConfig.MERHABA_API_URL) else store.serverUrl.ifBlank { BuildConfig.DEFAULT_SIGNALING_URL }
+
     private fun serverBase(): String? {
+        // The Merhaba server has no posts/friends/chat endpoints yet, so those screens stay unavailable in Merhaba mode.
+        if (merhaba != null) return null
         val url = store.serverUrl.ifBlank { BuildConfig.DEFAULT_SIGNALING_URL }
         return if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) null else ApiClient.baseFromSignaling(url)
     }
@@ -105,13 +112,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         },
         connect = {
-            signaling.connect(
-                url = pendingUrl,
-                token = store.idToken,
-                name = store.displayName,
-                gender = store.gender,
-                region = store.region
-            )
+            if (merhaba == null) {
+                signaling.connect(url = pendingUrl, token = store.idToken, name = store.displayName, gender = store.gender, region = store.region)
+            } else {
+                // Access tokens last 15 minutes: get a fresh one off the main thread, then dial.
+                Thread {
+                    val t = merhaba.freshAccessToken()
+                    mainHandler.post {
+                        if (t == null) { statusMessage = "انتهت الجلسة. سجّل دخول من جديد."; screen = Screen.Home }
+                        else signaling.connect(url = pendingUrl, token = t, name = "", gender = "other", region = "world")
+                    }
+                }.start()
+            }
         },
         disconnect = { signaling.disconnect() },
         onState = { st ->
@@ -206,6 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         override fun onRemoteTrack() {
             callPhase = CallPhase.Connected
+            room?.let { signaling.connected(it) }
         }
 
         override fun onDataOpen(open: Boolean) {
@@ -295,7 +308,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.displayName.isNotBlank() && store.gender != "other" && store.birthDate.isNotBlank()
 
     fun startSearch() {
-        val url = store.serverUrl.ifBlank { BuildConfig.DEFAULT_SIGNALING_URL }
+        val url = signalingUrl()
         // Backend not configured yet: say so plainly instead of dialing a
         // placeholder host and showing a raw resolution exception.
         if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) {

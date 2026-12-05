@@ -141,6 +141,8 @@ class SignalingClient(private val listener: Listener) {
         send(JSONObject().put("type", "signal").put("room", room).put("session", room).put("data", data))
     }
 
+    /** Media is up: the Merhaba server marks the session active. Old servers ignore it. */
+    fun connected(room: String) = send(JSONObject().put("type", "connected").put("room", room).put("session", room))
     fun next() = send(JSONObject().put("type", "next"))
     fun leave() = send(JSONObject().put("type", "leave"))
 
