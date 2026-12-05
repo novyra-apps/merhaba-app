@@ -1,0 +1,438 @@
+package com.liqa.app.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.liqa.app.AppViewModel
+import com.liqa.app.CallPhase
+import com.liqa.app.Screen
+import kotlinx.coroutines.delay
+import org.webrtc.SurfaceViewRenderer
+
+private val Regions = listOf(
+    "world" to "العالم",
+    "mena" to "الشرق الأوسط",
+    "turkey" to "تركيا",
+    "gulf" to "الخليج",
+    "europe" to "أوروبا",
+    "americas" to "أمريكا"
+)
+
+/* ------------------------------ Onboarding ------------------------------ */
+
+@Composable
+fun OnboardingScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    var ageChecked by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val signInLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val profile = vm.auth.handleSignInResult(result.data)
+        profile.onSuccess {
+            vm.onGoogleProfile(it.idToken, it.name, it.email)
+        }.onFailure {
+            error = "تعذّر تسجيل الدخول بحساب جوجل. حاول مجدداً."
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("مرحبا", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = LiqaPrimary)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "دردشة فيديو عشوائية مع أشخاص من كل العالم",
+            fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(40.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = LiqaGold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("هذا التطبيق للبالغين فقط (+18)", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "بالتسجيل أنت تؤكد أن عمرك 18 سنة أو أكثر، وتوافق على قواعد الاستخدام: " +
+                        "ممنوع المحتوى المخالف، وممنوع مضايقة الآخرين. البلاغات تؤدي إلى حظر دائم.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {}
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = ageChecked,
+                        onCheckedChange = { ageChecked = it }
+                    )
+                    Text("أؤكد أنني فوق 18 سنة", fontSize = 14.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        Button(
+            onClick = {
+                if (!ageChecked) {
+                    error = "لازم تأكد أن عمرك فوق 18 أولاً"
+                    return@Button
+                }
+                if (!vm.auth.isConfigured) {
+                    error = "إعداد حساب جوجل غير مكتمل بعد في هذه النسخة التجريبية"
+                    return@Button
+                }
+                vm.confirmAgeAndContinue()
+                signInLauncher.launch(vm.auth.signInIntent())
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = Color(0xFF1F1F1F)
+            ),
+            enabled = true
+        ) {
+            Text("المتابعة بحساب جوجل", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+
+        error?.let {
+            Spacer(Modifier.height(14.dp))
+            Text(it, color = LiqaAccent, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "تسجيل الدخول متاح بحساب جوجل فقط",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/* ---------------------------- Profile setup ---------------------------- */
+
+/* ------------------------------- Searching ------------------------------ */
+
+@Composable
+fun SearchingScreen(vm: AppViewModel) {
+    SearchingContent(state = vm.conn, myName = vm.social.me?.displayName ?: "", avatar = vm.social.images["me"], onCancel = { vm.cancelSearch() })
+}
+
+/* --------------------------------- Call --------------------------------- */
+
+@Composable
+fun CallScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+
+    val localRenderer = remember { SurfaceViewRenderer(context) }
+    val remoteRenderer = remember { SurfaceViewRenderer(context) }
+
+    var seconds by remember { mutableStateOf(0) }
+    var micOn by remember { mutableStateOf(true) }
+    var dialog by remember { mutableStateOf("") } // "", "gift", "report", "block", "profile"
+    var chatOpen by remember { mutableStateOf(false) }
+    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var slow by remember { mutableStateOf(false) }
+    var dragOffset by remember { mutableStateOf(0f) }
+
+    DisposableEffect(Unit) {
+        localRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
+        localRenderer.setMirror(true)
+        remoteRenderer.setZOrderMediaOverlay(true)
+        remoteRenderer.setMirror(false)
+        remoteRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
+        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Blocks screenshots and screen recording by this device inside the call.
+        // It does not stop the other person from recording you by other means.
+        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        vm.onCallUiReady(localRenderer, remoteRenderer)
+        onDispose {
+            vm.onCallUiGone()
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            localRenderer.release()
+            remoteRenderer.release()
+        }
+    }
+
+    LaunchedEffect(vm.callPhase) {
+        if (vm.callPhase == CallPhase.Connected) {
+            slow = false
+            while (true) {
+                delay(1000)
+                seconds++
+            }
+        } else if (vm.callPhase == CallPhase.Connecting) {
+            slow = false
+            delay(SLOW_CALL_SECONDS * 1000L)
+            slow = true
+        }
+    }
+
+    if (vm.callPhase == CallPhase.PeerLeft) {
+        LaunchedEffect(Unit) {
+            delay(1500)
+            seconds = 0
+            vm.nextMatch()
+        }
+    }
+
+    fun next() { seconds = 0; dialog = ""; vm.nextMatch() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { boxSize = it }
+            .pointerInput(Unit) {
+                detectTapGestures { o -> if (boxSize.width > 0) vm.tapHeart(o.x / boxSize.width, o.y / boxSize.height) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (dragOffset > 250f) next()
+                        dragOffset = 0f
+                    },
+                    onHorizontalDrag = { _, dragAmount ->
+                        // RTL layout: positive dragAmount = swipe right
+                        dragOffset += -dragAmount
+                    }
+                )
+            }
+    ) {
+        // Your own camera is full screen; the other person is the small box inside the chrome.
+        AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize())
+
+        if (vm.callPhase == CallPhase.Idle) {
+            WaitingScreen(
+                title = "ندور على شخص جديد...", hint = "", myName = vm.social.me?.displayName ?: "",
+                avatar = vm.social.images["me"], onCancel = { vm.endCall() }, showTips = true
+            )
+        } else {
+            CallChrome(
+                phase = vm.callPhase,
+                peer = vm.peerInfo,
+                peerName = vm.peerName,
+                seconds = seconds,
+                micOn = micOn,
+                camOn = vm.camOn,
+                remoteCamOn = vm.remoteCamOn,
+                slow = slow,
+                notice = vm.statusMessage ?: vm.social.toast,
+                chat = vm.chat,
+                chatUnread = vm.chatUnread,
+                chatOpen = chatOpen,
+                gift = vm.giftBurst,
+                hearts = vm.hearts,
+                myName = vm.social.me?.displayName ?: "",
+                myAvatar = vm.social.images["me"],
+                remote = { AndroidView(factory = { remoteRenderer }, modifier = Modifier.fillMaxSize()) },
+                onMic = { micOn = !micOn; vm.webRtc.setMicEnabled(micOn) },
+                onCam = { vm.toggleCam() },
+                onFlip = { vm.webRtc.switchCamera() },
+                onNext = { next() },
+                onEnd = { vm.endCall() },
+                onChat = { chatOpen = !chatOpen; if (chatOpen) vm.markChatRead() },
+                onSendChat = { vm.sendChat(it) },
+                onFriend = { vm.addPeerFriend() },
+                onGift = { dialog = "gift" },
+                onReport = { dialog = "report" },
+                onProfile = { dialog = "profile"; if (vm.peerInfo.hasProfile) vm.social.loadAvatar(vm.peerInfo.id) },
+            )
+        }
+    }
+
+    if (chatOpen && vm.chatUnread > 0) vm.markChatRead()
+
+    when (dialog) {
+        "gift" -> GiftDialog(onPick = { vm.sendGift(it); dialog = "" }, onDismiss = { dialog = "" })
+        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, vm.social.images["u:${vm.peerInfo.id}"], onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
+        "report" -> ReportDialog(vm.peerName, onPick = { reason -> vm.reportCurrentPeer(reason); next() }, onDismiss = { dialog = "" })
+        "block" -> BlockDialog(vm.peerName, onConfirm = { vm.blockCurrentPeer(); next() }, onDismiss = { dialog = "" })
+    }
+}
+
+/* ------------------------------- Settings ------------------------------- */
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    var serverUrl by remember { mutableStateOf(vm.store.serverUrl) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+    ) {
+        Spacer(Modifier.height(20.dp))
+        Text("الإعدادات", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(24.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("الحساب", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(vm.store.email, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = { vm.signOut() }, shape = RoundedCornerShape(12.dp)) {
+                    Text("تسجيل الخروج")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("الخادم (للمطور)", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = {
+                        serverUrl = it
+                        vm.store.serverUrl = it.trim()
+                    },
+                    placeholder = { Text("wss://your-server/ws") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "اتركه فارغاً لاستخدام الخادم الافتراضي.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("الأمان والخصوصية", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "• التطبيق للبالغين فقط (+18).\n" +
+                        "• لا نشارك بريدك مع أي مستخدم.\n" +
+                        "• الفيديو يتنقل مباشرة بين الجهازين (P2P) كلما أمكن، وقد يرى الطرف الآخر عنوان IP لشبكتك.\n" +
+                        "• البلاغات تُسجَّل على الخادم، وعند ثلاثة بلاغات من أشخاص مختلفين يُعلَّق الحساب 24 ساعة تلقائياً. لا توجد مراجعة بشرية مضمونة بعد.\n" +
+                        "• البلد واللغة تقدير من إعدادات هاتفك (وليس موقعك) ويمكنك تغييرهما.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 20.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(
+            onClick = { vm.navigate(Screen.Profile) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("رجوع")
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "مرحبا - نسخة تجريبية 0.1.0",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}

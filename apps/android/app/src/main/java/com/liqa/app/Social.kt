@@ -1,0 +1,173 @@
+package com.liqa.app
+
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/** Arabic text for an API failure. Never shows raw exceptions. */
+fun apiErrorText(e: Api.Err): String = when {
+    e.status == -1 -> "تعذر الاتصال بالخادم. الخادم المجاني قد يحتاج حوالي دقيقة ليستيقظ، حاول مرة أخرى."
+    e.status == 401 -> "انتهت الجلسة. سجّل الدخول من جديد."
+    e.error == "storage_unavailable" -> "تعذّر حفظ التغيير الآن. أعد المحاولة بعد قليل، ولن يتكرر."
+    e.error == "not_allowed" -> "هذه تجربة خاصة وحسابك غير مصرّح له بعد."
+    e.error == "underage" -> "يجب أن يكون عمرك 18 سنة أو أكثر لاستخدام التطبيق."
+    e.error == "bad_birth_date" -> "تاريخ الميلاد غير صحيح."
+    e.error == "birth_date_locked" -> "لا يمكن تغيير تاريخ الميلاد بعد حفظه."
+    e.error == "bad_name" -> "الاسم يجب أن يكون بين 1 و24 حرفاً."
+    e.error == "missing_required" -> "أكمل الاسم وتاريخ الميلاد والجنس."
+    e.error == "unsupported_image" -> "الصورة غير مدعومة."
+    e.error == "too_large" -> "الصورة كبيرة جداً."
+    e.error == "rate_limited" -> "عمليات كثيرة، حاول بعد قليل."
+    e.error == "no_profile" -> "أكمل ملفك الشخصي أولاً."
+    e.error == "not_friends" -> "المراسلة بين الأصدقاء فقط."
+    else -> "حدث خطأ. حاول مرة أخرى."
+}
+
+sealed class Load { object Idle : Load(); object Busy : Load(); data class Failed(val message: String) : Load(); object Ready : Load() }
+
+/** UI state + background work for profile, posts, friends, chats and notifications. */
+class SocialController(
+    private val api: () -> ApiClient?,
+    private val runOnMain: (() -> Unit) -> Unit,
+) {
+    private val exec = Executors.newFixedThreadPool(2)
+
+    var me by mutableStateOf<MyProfile?>(null); private set
+    var meState by mutableStateOf<Load>(Load.Idle); private set
+    var posts by mutableStateOf<List<Post>>(emptyList()); private set
+    var postsState by mutableStateOf<Load>(Load.Idle); private set
+    var friends by mutableStateOf(FriendLists(emptyList(), emptyList(), emptyList())); private set
+    var chats by mutableStateOf<List<ChatSummary>>(emptyList()); private set
+    var messagesState by mutableStateOf<Load>(Load.Idle); private set
+    var notices by mutableStateOf(Notices(emptyList(), emptyList())); private set
+    var noticesState by mutableStateOf<Load>(Load.Idle); private set
+    var thread by mutableStateOf<List<ChatMessage>>(emptyList()); private set
+    var threadWith by mutableStateOf<PublicUser?>(null); private set
+    var toast by mutableStateOf<String?>(null)
+    val images = mutableStateMapOf<String, ImageBitmap>()
+
+    var commentsFor by mutableStateOf<Post?>(null); private set
+    var comments by mutableStateOf<List<Comment>>(emptyList()); private set
+    fun openComments(p: Post) { commentsFor = p; comments = emptyList(); reloadComments() }
+    fun closeComments() { commentsFor = null; comments = emptyList() }
+    private fun reloadComments() {
+        val p = commentsFor ?: return
+        bg({ it.comments(p.id) }) { r -> handle(r, { if (commentsFor?.id == p.id) comments = it }) }
+    }
+    fun addComment(text: String) {
+        val p = commentsFor ?: return
+        if (text.isBlank()) return
+        bg({ it.addComment(p.id, text.trim()) }) { r -> handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(comments = x.comments + 1) else x }; reloadComments() }) }
+    }
+
+    val unread get() = notices.items.count { !it.read }
+
+    private fun <T> bg(work: (ApiClient) -> T, done: (T) -> Unit) {
+        val c = api()
+        if (c == null) { runOnMain { toast = "الخادم غير مُعدّ." }; return }
+        exec.execute { val r = work(c); runOnMain { done(r) } }
+    }
+
+    private fun <T> handle(r: Api<T>, onOk: (T) -> Unit, onErr: (String) -> Unit = { toast = it }) {
+        when (r) { is Api.Ok -> onOk(r.value); is Api.Err -> onErr(apiErrorText(r)) }
+    }
+
+    fun loadMe(onDone: (Boolean) -> Unit = {}) {
+        meState = Load.Busy
+        bg({ it.getMe() }) { r ->
+            when (r) {
+                is Api.Ok -> { me = r.value; meState = Load.Ready; onDone(true) }
+                is Api.Err -> { meState = if (r.status == 404) Load.Idle else Load.Failed(apiErrorText(r)); onDone(false) }
+            }
+        }
+    }
+
+    fun saveMe(fields: JSONObject, onResult: (String?) -> Unit) {
+        bg({ it.saveMe(fields) }) { r ->
+            when (r) {
+                is Api.Ok -> { me = r.value; meState = Load.Ready; onResult(null) }
+                is Api.Err -> onResult(apiErrorText(r))
+            }
+        }
+    }
+
+    fun deleteMyData(onDone: (Boolean) -> Unit) = bg({ it.deleteMe() }) { r ->
+        handle(r, { me = null; posts = emptyList(); chats = emptyList(); friends = FriendLists(emptyList(), emptyList(), emptyList()); images.clear(); onDone(true) }, { toast = it; onDone(false) })
+    }
+
+    fun uploadAvatar(bytes: ByteArray) = bg({ it.putAvatar(bytes) }) { r ->
+        handle(r, { v -> me = me?.copy(avatarVersion = v); images.remove("me"); loadAvatar(null) })
+    }
+
+    fun refreshPosts() {
+        postsState = Load.Busy
+        bg({ it.feed() }) { r -> handle(r, { posts = it; postsState = Load.Ready }, { postsState = Load.Failed(it) }) }
+    }
+
+    fun publish(bytes: ByteArray, caption: String, onDone: (Boolean) -> Unit) = bg({ it.createPost(bytes, caption) }) { r ->
+        handle(r, { toast = "تم النشر."; refreshPosts(); onDone(true) }, { toast = it; onDone(false) })
+    }
+
+    fun toggleLike(p: Post) = bg({ it.like(p.id, !p.likedByMe) }) { r ->
+        handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })
+    }
+
+    fun deletePost(p: Post) = bg({ it.deletePost(p.id) }) { r -> handle(r, { posts = posts.filter { x -> x.id != p.id } }) }
+
+    fun reportPost(p: Post, reason: String) = bg({ it.reportPost(p.id, reason) }) { r ->
+        handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
+    }
+
+    fun block(userId: String) = bg({ it.block(userId) }) { r ->
+        handle(r, { toast = "تم الحظر."; refreshPosts(); refreshMessages() })
+    }
+
+    fun addFriend(userId: String) = bg({ it.requestFriend(userId) }) { r ->
+        handle(r, { s -> toast = if (s == "accepted") "أصبحتما صديقين." else "أُرسل طلب الصداقة."; refreshMessages() })
+    }
+
+    fun acceptFriend(userId: String) = bg({ it.acceptFriend(userId) }) { r -> handle(r, { toast = "أصبحتما صديقين."; refreshMessages() }) }
+    fun removeFriend(userId: String) = bg({ it.removeFriend(userId) }) { r -> handle(r, { refreshMessages() }) }
+
+    fun refreshMessages() {
+        messagesState = Load.Busy
+        bg({ val f = it.friends(); val c = it.chats(); f to c }) { (f, c) ->
+            if (f is Api.Ok && c is Api.Ok) { friends = f.value; chats = c.value; messagesState = Load.Ready }
+            else messagesState = Load.Failed(apiErrorText((f as? Api.Err) ?: (c as Api.Err)))
+        }
+    }
+
+    fun openThread(u: PublicUser) { threadWith = u; thread = emptyList(); refreshThread() }
+    fun closeThread() { threadWith = null; thread = emptyList() }
+    fun refreshThread() {
+        val u = threadWith ?: return
+        bg({ it.thread(u.id) }) { r -> handle(r, { if (threadWith?.id == u.id) thread = it }) }
+    }
+    fun send(text: String) {
+        val u = threadWith ?: return
+        if (text.isBlank()) return
+        bg({ it.send(u.id, text.trim()) }) { r -> handle(r, { refreshThread(); refreshMessages() }) }
+    }
+
+    fun refreshNotices() {
+        noticesState = Load.Busy
+        bg({ it.notices() }) { r -> handle(r, { notices = it; noticesState = Load.Ready }, { noticesState = Load.Failed(it) }) }
+    }
+    fun markNoticesRead() = bg({ it.markNoticesRead() }) { r -> handle(r, { notices = notices.copy(items = notices.items.map { n -> n.copy(read = true) }) }) }
+
+    /** Fetch an image once (key: "me", "u:<id>", "p:<postId>") and cache the decoded bitmap. */
+    fun loadAvatar(userId: String?) = loadImage(if (userId == null) "me" else "u:$userId") { it.avatarBytes(userId) }
+    fun loadPhoto(postId: String) = loadImage("p:$postId") { it.postPhoto(postId) }
+    private fun loadImage(key: String, fetch: (ApiClient) -> ByteArray?) {
+        if (images.containsKey(key)) return
+        bg({ fetch(it)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() } }) { img -> if (img != null) images[key] = img }
+    }
+
+    fun clearAll() { me = null; posts = emptyList(); chats = emptyList(); notices = Notices(emptyList(), emptyList()); images.clear(); meState = Load.Idle }
+}

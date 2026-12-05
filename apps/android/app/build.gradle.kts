@@ -1,0 +1,113 @@
+plugins {
+    id("com.android.application")
+    kotlin("android")
+}
+
+android {
+    namespace = "com.liqa.app"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.marhaba.app"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 2
+        versionName = "0.2.0"
+
+        // Real value comes from a Google Cloud OAuth 2.0 web client ID.
+        // Until then the sign-in button reports a config error instead of crashing.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"847844507071-tg72fad7clae88l8g50bg38kgepiuk64.apps.googleusercontent.com\"")
+        buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://marhaba-server-5qxf.onrender.com/ws\"")
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = true
+        }
+    }
+    // Stable signing key. Never committed: point LIQA_KS at the PKCS12 file and
+    // LIQA_KS_PASS_FILE at a file holding its password (see SIGNING.md).
+    // Without them the build falls back to Android's auto-generated debug key.
+    val liqaKs = System.getenv("LIQA_KS")
+    val liqaKsPassFile = System.getenv("LIQA_KS_PASS_FILE")
+    if (liqaKs != null && liqaKsPassFile != null) {
+        signingConfigs {
+            create("liqa") {
+                storeFile = file(liqaKs)
+                storeType = "PKCS12"
+                storePassword = File(liqaKsPassFile).readText().trim()
+                keyAlias = "liqa"
+                keyPassword = File(liqaKsPassFile).readText().trim()
+            }
+        }
+    }
+    buildTypes {
+        if (liqaKs != null && liqaKsPassFile != null) {
+            debug { signingConfig = signingConfigs.getByName("liqa") }
+        }
+        // Side-by-side test build: separate package so it installs next to an
+        // older Liqa signed with a different key. Needs its own Android OAuth
+        // client (package com.liqa.app.pilot + same SHA-1) for Google sign-in.
+        create("pilot") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".pilot"
+            versionNameSuffix = "-pilot"
+            matchingFallbacks += listOf("debug")
+            if (liqaKs != null && liqaKsPassFile != null) {
+                signingConfig = signingConfigs.getByName("liqa")
+            }
+        }
+        release {
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.8"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    packaging {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt",
+                "META-INF/license.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/notice.txt",
+                "META-INF/ASL2.0", "META-INF/*.kotlin_module")
+        }
+    }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.02.02"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    implementation("androidx.core:core-ktx:1.12.0")
+
+    implementation("io.getstream:stream-webrtc-android:1.3.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation(platform("androidx.compose:compose-bom:2024.02.02"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

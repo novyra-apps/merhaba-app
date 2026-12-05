@@ -1,0 +1,350 @@
+package com.liqa.app
+
+import android.content.Context
+import org.json.JSONObject
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpReceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoCapturer
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+
+/**
+ * Wraps a 1:1 WebRTC call: camera capture, peer connection, SDP/ICE exchange.
+ * Signaling messages are handed to the caller via [SignalingHandler].
+ */
+class WebRtcClient(
+    private val context: Context,
+    private val handler: SignalingHandler
+) {
+
+    interface SignalingHandler {
+        fun onLocalSdp(sdp: SessionDescription)
+        fun onLocalIceCandidate(candidate: IceCandidate)
+        fun onRemoteTrack()
+        fun onConnectionFailed()
+        fun onDataMessage(text: String) {}
+        fun onDataOpen(open: Boolean) {}
+    }
+
+    val eglBase: EglBase = EglBase.create()
+
+    private var factory: PeerConnectionFactory? = null
+    private var peerConnection: PeerConnection? = null
+    private var videoCapturer: VideoCapturer? = null
+    private var surfaceTextureHelper: SurfaceTextureHelper? = null
+    private var localVideoTrack: VideoTrack? = null
+    private var localAudioTrack: AudioTrack? = null
+    private var audioSource: AudioSource? = null
+    private var videoSource: VideoSource? = null
+
+    private var remoteVideoTrack: VideoTrack? = null
+    private var dataChannel: DataChannel? = null
+    private var pendingCandidates = mutableListOf<IceCandidate>()
+    private var remoteDescriptionSet = false
+
+    var micEnabled = true
+        private set
+
+    /**
+     * ICE servers: free Google STUN only by default.
+     *
+     * TURN (relay) is needed for users behind symmetric NATs (~10-20% of calls).
+     * We deliberately do NOT route calls through a public shared relay by
+     * default: relayed media transits that third party. Media is DTLS-SRTP
+     * encrypted end-to-end so a relay cannot read it, but we still prefer a
+     * relay we operate. Recommended: coturn on the same free VPS as the
+     * signaling server, then add it here:
+     *
+     *   PeerConnection.IceServer.builder("turn:YOUR-SERVER:3478")
+     *       .setUsername("liqa")
+     *       .setPassword("<coturn static auth secret>")
+     *       .createIceServer()
+     */
+    @Volatile private var extraIce: List<IceEntry> = emptyList()
+
+    /** Relay/STUN entries from the server; applied to the next call. */
+    fun setExtraIceServers(list: List<IceEntry>) { extraIce = list }
+
+    private fun iceServers(): List<PeerConnection.IceServer> {
+        val base = listOf(
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+        )
+        val extra = extraIce.map { e ->
+            val b = PeerConnection.IceServer.builder(e.urls)
+            if (e.username != null) b.setUsername(e.username)
+            if (e.credential != null) b.setPassword(e.credential)
+            b.createIceServer()
+        }
+        return base + extra
+    }
+
+    @Synchronized
+    fun init() {
+        if (factory != null) return
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(context)
+                .createInitializationOptions()
+        )
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
+    }
+
+    @Synchronized
+    fun startLocalMedia(localRenderer: SurfaceViewRenderer) {
+        val f = factory ?: return
+        if (localVideoTrack != null) return
+
+        surfaceTextureHelper = SurfaceTextureHelper.create("CaptureThread", eglBase.eglBaseContext)
+        val enumerator = Camera2Enumerator(context)
+        val deviceName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            ?: enumerator.deviceNames.firstOrNull()
+        val capturer = deviceName?.let { enumerator.createCapturer(it, null) } ?: return
+        videoCapturer = capturer
+
+        videoSource = f.createVideoSource(capturer.isScreencast)
+        capturer.initialize(surfaceTextureHelper, context, videoSource!!.capturerObserver)
+        capturer.startCapture(1280, 720, 30)
+
+        localVideoTrack = f.createVideoTrack("liqa_video", videoSource).apply {
+            addSink(localRenderer)
+        }
+
+        audioSource = f.createAudioSource(MediaConstraints())
+        localAudioTrack = f.createAudioTrack("liqa_audio", audioSource)
+    }
+
+    @Synchronized
+    fun createPeerConnection(remoteRenderer: SurfaceViewRenderer, initiator: Boolean = false) {
+        val f = factory ?: return
+        closePeerConnectionOnly()
+
+        val rtcConfig = PeerConnection.RTCConfiguration(iceServers()).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        }
+
+        peerConnection = f.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
+            override fun onIceCandidate(candidate: IceCandidate) {
+                handler.onLocalIceCandidate(candidate)
+            }
+
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+            override fun onAddStream(stream: MediaStream?) {}
+            override fun onRemoveStream(stream: MediaStream?) {}
+            override fun onDataChannel(channel: DataChannel?) { if (channel != null) attachChannel(channel) }
+            override fun onRenegotiationNeeded() {}
+
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                if (state == PeerConnection.IceConnectionState.FAILED ||
+                    state == PeerConnection.IceConnectionState.DISCONNECTED
+                ) {
+                    if (state == PeerConnection.IceConnectionState.FAILED) {
+                        handler.onConnectionFailed()
+                    }
+                }
+            }
+
+            override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
+                val track = receiver?.track()
+                if (track is VideoTrack) {
+                    remoteVideoTrack = track
+                    track.addSink(remoteRenderer)
+                    handler.onRemoteTrack()
+                }
+            }
+        })
+
+        if (initiator) {
+            peerConnection?.createDataChannel("liqa-chat", DataChannel.Init().apply { ordered = true })?.let { attachChannel(it) }
+        }
+
+        val streamId = "liqa_stream"
+        localVideoTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
+        localAudioTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
+    }
+
+    fun createOffer() {
+        val pc = peerConnection ?: return
+        val constraints = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+        }
+        pc.createOffer(object : SimpleSdpObserver() {
+            override fun onCreateSuccess(sdp: SessionDescription) {
+                pc.setLocalDescription(SimpleSdpObserver(), sdp)
+                handler.onLocalSdp(sdp)
+            }
+        }, constraints)
+    }
+
+    fun createAnswer() {
+        val pc = peerConnection ?: return
+        val constraints = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+        }
+        pc.createAnswer(object : SimpleSdpObserver() {
+            override fun onCreateSuccess(sdp: SessionDescription) {
+                pc.setLocalDescription(SimpleSdpObserver(), sdp)
+                handler.onLocalSdp(sdp)
+            }
+        }, constraints)
+    }
+
+    fun setRemoteDescription(sdp: SessionDescription) {
+        val pc = peerConnection ?: return
+        pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                remoteDescriptionSet = true
+                synchronized(pendingCandidates) {
+                    pendingCandidates.forEach { pc.addIceCandidate(it) }
+                    pendingCandidates.clear()
+                }
+                if (sdp.type == SessionDescription.Type.OFFER) {
+                    createAnswer()
+                }
+            }
+        }, sdp)
+    }
+
+    fun addRemoteIceCandidate(candidate: IceCandidate) {
+        val pc = peerConnection ?: return
+        if (remoteDescriptionSet) {
+            pc.addIceCandidate(candidate)
+        } else {
+            synchronized(pendingCandidates) { pendingCandidates.add(candidate) }
+        }
+    }
+
+    private fun attachChannel(ch: DataChannel) {
+        dataChannel = ch
+        ch.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(previousAmount: Long) {}
+            override fun onStateChange() { handler.onDataOpen(ch.state() == DataChannel.State.OPEN) }
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                if (buffer.binary) return
+                val bytes = ByteArray(buffer.data.remaining().coerceAtMost(4096))
+                buffer.data.get(bytes)
+                handler.onDataMessage(String(bytes, Charsets.UTF_8))
+            }
+        })
+    }
+
+    /** False when the channel is not open (nothing is queued or stored). */
+    fun sendData(text: String): Boolean {
+        val ch = dataChannel ?: return false
+        if (ch.state() != DataChannel.State.OPEN) return false
+        return ch.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8)), false))
+    }
+
+    var camEnabled = true
+        private set
+
+    fun setCameraEnabled(enabled: Boolean) {
+        camEnabled = enabled
+        localVideoTrack?.setEnabled(enabled)
+    }
+
+    fun setMicEnabled(enabled: Boolean) {
+        micEnabled = enabled
+        localAudioTrack?.setEnabled(enabled)
+    }
+
+    fun switchCamera() {
+        (videoCapturer as? CameraVideoCapturer)?.switchCamera(null)
+    }
+
+    fun handleSignalJson(data: JSONObject) {
+        when (data.optString("kind")) {
+            "sdp" -> {
+                val type = if (data.optString("type") == "offer")
+                    SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER
+                setRemoteDescription(SessionDescription(type, data.getString("sdp")))
+            }
+            "ice" -> {
+                addRemoteIceCandidate(
+                    IceCandidate(
+                        data.optString("sdpMid"),
+                        data.optInt("sdpMLineIndex"),
+                        data.optString("candidate")
+                    )
+                )
+            }
+        }
+    }
+
+    @Synchronized
+    private fun closePeerConnectionOnly() {
+        remoteDescriptionSet = false
+        synchronized(pendingCandidates) { pendingCandidates.clear() }
+        remoteVideoTrack = null
+        try { dataChannel?.unregisterObserver(); dataChannel?.close(); dataChannel?.dispose() } catch (_: Exception) {}
+        dataChannel = null
+        try {
+            peerConnection?.close()
+            peerConnection?.dispose()
+        } catch (_: Exception) {
+        }
+        peerConnection = null
+    }
+
+    @Synchronized
+    fun close() {
+        closePeerConnectionOnly()
+        try {
+            videoCapturer?.stopCapture()
+            videoCapturer?.dispose()
+        } catch (_: Exception) {
+        }
+        videoCapturer = null
+        localVideoTrack?.dispose(); localVideoTrack = null
+        localAudioTrack?.dispose(); localAudioTrack = null
+        audioSource?.dispose(); audioSource = null
+        videoSource?.dispose(); videoSource = null
+        surfaceTextureHelper?.dispose(); surfaceTextureHelper = null
+        factory?.dispose(); factory = null
+    }
+
+    open class SimpleSdpObserver : SdpObserver {
+        override fun onCreateSuccess(sdp: SessionDescription) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(error: String?) {}
+        override fun onSetFailure(error: String?) {}
+    }
+}
+
+/** Encodes an outgoing SDP as signaling JSON. */
+fun sdpToJson(sdp: SessionDescription): JSONObject =
+    JSONObject()
+        .put("kind", "sdp")
+        .put("type", sdp.type.canonicalForm())
+        .put("sdp", sdp.description)
+
+fun candidateToJson(candidate: IceCandidate): JSONObject =
+    JSONObject()
+        .put("kind", "ice")
+        .put("sdpMid", candidate.sdpMid)
+        .put("sdpMLineIndex", candidate.sdpMLineIndex)
+        .put("candidate", candidate.sdp)
