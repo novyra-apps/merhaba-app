@@ -1,3 +1,4 @@
+import { moderationEvents } from '../moderation.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -73,6 +74,7 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     await db.query("UPDATE users SET account_status='deleted', email=NULL, provider_subject=NULL, display_name='Deleted user', bio=NULL, profile_image=NULL, birth_year=NULL, country=NULL, language=NULL, gender=NULL, updated_at=now() WHERE id=$1", [uid]);
     await db.query('UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [uid]);
     await db.query('DELETE FROM matching_queue WHERE user_id=$1', [uid]);
+    moderationEvents.emit('suspended', uid);      // closes the live socket and ends the call for the peer
     return { ok: true, data: {} };
   });
 }
