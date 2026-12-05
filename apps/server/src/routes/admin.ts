@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail } from '../http.js';
+import { adminGuard, type Admin } from '../adminGuard.js';
 import { decryptSecret, hasPermission, signAdmin, verifyAdmin, verifyPassword, verifyTotp } from '../adminAuth.js';
 import { moderationEvents } from '../moderation.js';
 
@@ -11,25 +12,9 @@ const sanctionBody = z.object({ type: z.enum(['warning', 'matching_restriction',
 const decideBody = z.object({ accept: z.boolean(), note: z.string().max(1000).optional() }).strict();
 const UUID = /^[0-9a-f-]{36}$/i;
 
-interface Admin { id: string; role: string; perms: string[] }
 
 export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
-  async function audit(admin: Admin | null, action: string, type: string | null, id: string | null, meta: unknown, req: FastifyRequest) {
-    await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
-      [admin?.id ?? null, action, type, id, JSON.stringify(meta ?? {}), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
-  }
-  /** Authenticates an admin and checks one permission. Sends 401/403 and returns null on failure. */
-  async function need(req: FastifyRequest, reply: FastifyReply, perm: string | string[]): Promise<Admin | null> {
-    const h = req.headers.authorization; const t = h?.startsWith('Bearer ') ? h.slice(7) : null;
-    const id = t ? await verifyAdmin(secret, t) : null;
-    const row = id ? (await db.query('SELECT a.id, a.status, r.name role, r.permissions perms FROM admin_users a JOIN admin_roles r ON r.id=a.role_id WHERE a.id=$1', [id])).rows[0] : null;
-    if (!row || row.status !== 'active') { fail(reply, 401, 'unauthorized', 'Sign in required'); return null; }
-    const admin: Admin = { id: row.id, role: row.role, perms: row.perms };
-    const any = Array.isArray(perm) ? perm : [perm];
-    if (!any.some((p) => hasPermission(admin.perms, p))) { await audit(admin, 'permission_denied', null, null, { needed: any, path: req.url }, req); fail(reply, 403, 'forbidden', 'Not allowed'); return null; }
-    return admin;
-  }
-
+  const { audit, need } = adminGuard(db, secret);
   app.post('/v1/admin/login', async (req, reply) => {
     const b = login.safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Email and password required');
@@ -58,10 +43,14 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
   });
 
   // ---- reports
-  app.get<{ Querystring: { status?: string } }>('/v1/admin/reports', async (req, reply) => {
+  app.get<{ Querystring: { status?: string; priority?: string; q?: string; category?: string } }>('/v1/admin/reports', async (req, reply) => {
     const a = await need(req, reply, 'reports.read'); if (!a) return;
-    const st = ['pending', 'in_review', 'resolved', 'rejected', 'escalated'].includes(req.query.status ?? '') ? req.query.status : 'pending';
-    const rows = (await db.query(`SELECT id, reference, category, status, priority, created_at, reported_user_id, assigned_moderator_id FROM reports WHERE status=$1 ORDER BY priority DESC, created_at LIMIT 100`, [st])).rows;
+    const p: unknown[] = []; const where: string[] = [];
+    if (req.query.status !== 'all') { p.push(['pending', 'in_review', 'resolved', 'rejected', 'escalated'].includes(req.query.status ?? '') ? req.query.status : 'pending'); where.push(`status=$${p.length}`); }
+    if (req.query.priority === 'high') where.push('priority >= 2');
+    if (req.query.category && /^[a-z_]{1,30}$/.test(req.query.category)) { p.push(req.query.category); where.push(`category=$${p.length}`); }
+    if (req.query.q) { p.push(req.query.q.trim().slice(0, 40).toUpperCase()); where.push(`reference=$${p.length}`); }
+    const rows = (await db.query(`SELECT id, reference, category, status, priority, created_at, reported_user_id, assigned_moderator_id FROM reports ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY priority DESC, created_at LIMIT 100`, p)).rows;
     return { ok: true, data: rows.map((r) => ({ id: r.id, reference: r.reference, category: r.category, status: r.status, priority: r.priority, createdAt: r.created_at, reportedUserId: r.reported_user_id, assignedTo: r.assigned_moderator_id })) };
   });
   app.get<{ Params: { id: string } }>('/v1/admin/reports/:id', async (req, reply) => {
@@ -70,15 +59,23 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
     const r = (await db.query('SELECT r.*, ru.display_name reported_name, pu.display_name reporter_name FROM reports r JOIN users ru ON ru.id=r.reported_user_id JOIN users pu ON pu.id=r.reporter_id WHERE r.id=$1', [req.params.id])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'Not found');
     await audit(a, 'report_viewed', 'report', r.id, {}, req);
-    return { ok: true, data: { id: r.id, reference: r.reference, category: r.category, description: r.description, status: r.status, priority: r.priority, sessionId: r.session_id, reporter: { id: r.reporter_id, displayName: r.reporter_name }, reported: { id: r.reported_user_id, displayName: r.reported_name }, createdAt: r.created_at, resolvedAt: r.resolved_at } };
+    const ses = r.session_id ? (await db.query('SELECT status, started_at, ended_at, termination_reason FROM sessions WHERE id=$1', [r.session_id])).rows[0] : null;
+    const hist = (await db.query(`SELECT (SELECT count(*)::int FROM reports WHERE reported_user_id=$1) reports_against,
+      (SELECT count(*)::int FROM user_sanctions WHERE user_id=$1) sanctions`, [r.reported_user_id])).rows[0];
+    const showReporter = hasPermission(a.perms, 'users.read');      // reporter identity is limited to roles that may read user data
+    return { ok: true, data: { session: ses ? { status: ses.status, startedAt: ses.started_at, endedAt: ses.ended_at, endReason: ses.termination_reason } : null,
+      reportedHistory: { reportsAgainst: hist.reports_against, sanctions: hist.sanctions }, id: r.id, reference: r.reference, category: r.category, description: r.description, status: r.status, priority: r.priority, sessionId: r.session_id, reporter: showReporter ? { id: r.reporter_id, displayName: r.reporter_name } : null, reported: { id: r.reported_user_id, displayName: r.reported_name }, createdAt: r.created_at, resolvedAt: r.resolved_at } };
   });
   for (const [path, status] of [['assign', 'in_review'], ['resolve', 'resolved'], ['reject', 'rejected'], ['escalate', 'escalated']] as const) {
     app.post<{ Params: { id: string } }>(`/v1/admin/reports/:id/${path}`, async (req, reply) => {
       const a = await need(req, reply, 'reports.update'); if (!a) return;
       if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+      const reason = typeof (req.body as any)?.reason === 'string' ? (req.body as any).reason.trim().slice(0, 1000) : '';
+      if (path === 'reject' && !reason) return fail(reply, 400, 'reason_required', 'A reason is required to reject a report');
       const r = (await db.query(`UPDATE reports SET status=$2, assigned_moderator_id = COALESCE(assigned_moderator_id, $3), resolved_at = CASE WHEN $2 IN ('resolved','rejected') THEN now() ELSE resolved_at END WHERE id=$1 RETURNING id`, [req.params.id, status, a.id])).rows[0];
       if (!r) return fail(reply, 404, 'not_found', 'Not found');
-      await audit(a, 'report_' + path, 'report', r.id, {}, req);
+      if (reason) await db.query("INSERT INTO moderator_notes (target_type, target_id, admin_id, note) VALUES ('report',$1,$2,$3)", [r.id, a.id, (path === 'reject' ? 'Rejected: ' : '') + reason]);
+      await audit(a, 'report_' + path, 'report', r.id, reason ? { reason } : {}, req);
       return { ok: true, data: {} };
     });
   }
@@ -142,6 +139,18 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
     const a = await need(req, reply, 'appeals.read'); if (!a) return;
     const rows = (await db.query("SELECT p.id, p.user_id, p.sanction_id, p.appeal_reason, p.created_at, s.sanction_type, s.reason FROM appeals p JOIN user_sanctions s ON s.id=p.sanction_id WHERE p.status='pending' ORDER BY p.created_at LIMIT 100")).rows;
     return { ok: true, data: rows.map((r) => ({ id: r.id, userId: r.user_id, sanctionId: r.sanction_id, reason: r.appeal_reason, sanctionType: r.sanction_type, sanctionReason: r.reason, createdAt: r.created_at })) };
+  });
+  app.get<{ Params: { id: string } }>('/v1/admin/appeals/:id', async (req, reply) => {
+    const a = await need(req, reply, 'appeals.read'); if (!a) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const p = (await db.query(`SELECT p.id, p.user_id, p.appeal_reason, p.status, p.decision_note, p.created_at, s.id sid, s.sanction_type, s.reason, s.status sstatus, s.issued_at, s.expires_at, s.report_ids
+      FROM appeals p JOIN user_sanctions s ON s.id=p.sanction_id WHERE p.id=$1`, [req.params.id])).rows[0];
+    if (!p) return fail(reply, 404, 'not_found', 'Not found');
+    const reps = p.report_ids?.length ? (await db.query('SELECT id, reference, category, status, created_at FROM reports WHERE id = ANY($1::uuid[])', [p.report_ids])).rows : [];
+    await audit(a, 'appeal_viewed', 'appeal', p.id, {}, req);
+    return { ok: true, data: { id: p.id, userId: p.user_id, reason: p.appeal_reason, status: p.status, decisionNote: p.decision_note, createdAt: p.created_at,
+      sanction: { id: p.sid, type: p.sanction_type, reason: p.reason, status: p.sstatus, issuedAt: p.issued_at, expiresAt: p.expires_at },
+      relatedReports: reps.map((r: any) => ({ id: r.id, reference: r.reference, category: r.category, status: r.status, createdAt: r.created_at })) } };
   });
   app.post<{ Params: { id: string } }>('/v1/admin/appeals/:id/decide', async (req, reply) => {
     const a = await need(req, reply, 'appeals.decide'); if (!a) return;

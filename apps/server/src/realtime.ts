@@ -168,5 +168,5 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   wss.on('connection', (ws) => { alive.add(ws); ws.on('pong', () => alive.add(ws)); });
   const ka = setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.terminate(); continue; } alive.delete(ws); try { ws.ping(); } catch { /* closing */ } } }, 25_000);
   wss.on('close', () => { clearInterval(ka); moderationEvents.off('suspended', onSuspended); });
-  return { wss, queueSize: () => queue.length, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
+  return { wss, queueSize: () => queue.length, online: () => byUser.size, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
 }
