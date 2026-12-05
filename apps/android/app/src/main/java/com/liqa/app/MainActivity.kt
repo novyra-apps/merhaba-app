@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         CrashGuard.install(this)
         setContent {
             val appCtx = LocalContext.current
-            val crash = remember { mutableStateOf(CrashGuard.take(appCtx)) }
+            val crash = remember { mutableStateOf(CrashGuard.take(appCtx) ?: CrashGuard.lastAbnormalExit(appCtx)) }
             crash.value?.let { trace ->
                 AlertDialog(
                     onDismissRequest = { crash.value = null },

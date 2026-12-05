@@ -1,6 +1,9 @@
 package com.liqa.app
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -36,6 +39,56 @@ object CrashGuard {
             }
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * Last abnormal process exit reported by the system (API 30+), including
+     * the native tombstone text for native crashes. Shown once per exit.
+     */
+    fun lastAbnormalExit(context: Context): String? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val prefs = context.getSharedPreferences("crash_guard", Context.MODE_PRIVATE)
+        val shownUpTo = prefs.getLong("shown_up_to", 0L)
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 5) ?: return null
+        val interesting = setOf(
+            ApplicationExitInfo.REASON_SIGNALED,
+            ApplicationExitInfo.REASON_LOW_MEMORY,
+            ApplicationExitInfo.REASON_CRASH,
+            ApplicationExitInfo.REASON_CRASH_NATIVE,
+            ApplicationExitInfo.REASON_ANR,
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
+            ApplicationExitInfo.REASON_OTHER,
+            ApplicationExitInfo.REASON_FREEZER
+        )
+        val latest = exits.filter { it.reason in interesting && it.timestamp > shownUpTo }
+            .maxByOrNull { it.timestamp } ?: return null
+        prefs.edit().putLong("shown_up_to", latest.timestamp).apply()
+        val sb = StringBuilder()
+        sb.append("exit reason=").append(latest.reason)
+            .append(" (").append(reasonName(latest.reason)).append(")")
+            .append(" importance=").append(latest.importance).append('\n')
+        latest.description?.let { sb.append("desc: ").append(it).append('\n') }
+        try {
+            latest.traceInputStream?.use { stream ->
+                sb.append(stream.readBytes().toString(Charsets.UTF_8).take(12000))
+            }
+        } catch (_: Exception) {
+        }
+        return sb.toString()
+    }
+
+    private fun reasonName(reason: Int): String = when (reason) {
+        ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+        ApplicationExitInfo.REASON_CRASH -> "CRASH"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+        ApplicationExitInfo.REASON_ANR -> "ANR"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INIT_FAILURE"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "RESOURCE_USAGE"
+        ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
+        else -> "OTHER"
     }
 
     /** Returns and deletes the stored trace, or null when there is none. */
