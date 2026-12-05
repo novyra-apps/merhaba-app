@@ -1,0 +1,37 @@
+package com.liqa.app
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Text
+import com.liqa.app.ui.MerhabaProfileScreen
+import com.liqa.app.ui.MerhabaSignInScreen
+import java.util.concurrent.Executors
+
+/** Tokens in app-private SharedPreferences. Never logged, never sent anywhere except the Merhaba server. */
+class PrefsTokenStore(context: Context) : MTokenStore {
+    private val p = context.getSharedPreferences("merhaba_auth", Context.MODE_PRIVATE)
+    override fun load(): MTokens? { val a = p.getString("a", null); val r = p.getString("r", null); return if (a != null && r != null) MTokens(a, r) else null }
+    override fun save(t: MTokens?) { p.edit().apply { if (t == null) clear() else { putString("a", t.access); putString("r", t.refresh) } }.apply() }
+}
+
+/** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
+@Composable
+fun MerhabaRoot(home: @Composable (MProfile, () -> Unit) -> Unit) {
+    val ctx = LocalContext.current
+    val model = remember { MerhabaAuthModel(MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(ctx)), Executors.newSingleThreadExecutor()).also { it.restore() } }
+    val google = remember { GoogleAuthManager(ctx) }
+    var age by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed() })
+    }
+    when (val s = model.state) {
+        MState.SignedOut, MState.Busy -> MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
+            if (!google.isConfigured) model.googleFailed() else { age = a; if (a) launcher.launch(google.signInIntent()) else model.googleSignIn("", false) }
+        }
+        is MState.NeedsProfile -> MerhabaProfileScreen(s.profile, model.error, true, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() })
+        is MState.Ready -> home(s.profile) { model.signOut() }
+    }
+}

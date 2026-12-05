@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot()
+                    if (BuildConfig.MERHABA_API_URL.isNotEmpty()) MerhabaRoot { _, _ -> AppRoot() } else AppRoot()
                 }
             }
         }

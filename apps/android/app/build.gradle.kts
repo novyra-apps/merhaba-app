@@ -17,6 +17,8 @@ android {
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"847844507071-tg72fad7clae88l8g50bg38kgepiuk64.apps.googleusercontent.com\"")
+        // Merhaba server base URL (https://...). Empty until a backend exists: the app then keeps the old flow.
+        buildConfigField("String", "MERHABA_API_URL", "\"\"")
         buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://marhaba-server-5qxf.onrender.com/ws\"")
     }
 
