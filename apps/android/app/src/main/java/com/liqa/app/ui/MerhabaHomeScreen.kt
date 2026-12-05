@@ -20,6 +20,9 @@ import com.liqa.app.AppViewModel
 import com.liqa.app.ConnState
 import com.liqa.app.MatchFilters
 import com.liqa.app.MProfile
+import com.liqa.app.loadGooglePhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Merhaba discovery screen: profile summary, preferences, START (a real backend match request), connection status. No coins, posts or fake counts. */
 @Composable
@@ -30,11 +33,12 @@ fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, 
         if (g[Manifest.permission.CAMERA] == true && g[Manifest.permission.RECORD_AUDIO] == true) vm.startSearch()
     }
     fun has() = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+    val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) { value = withContext(Dispatchers.IO) { loadGooglePhoto(profile.profileImage) } }
     MerhabaHomeContent(profile, vm.matchFilters, vm.conn, vm.statusMessage,
         onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
         onRetry = { vm.dismissFailure(); vm.startSearch() },
         onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
-        onFilters = { showFilters = true }, onProfile = onProfile, onSupport = onSupport, signOut = signOut, deleteAccount = deleteAccount)
+        onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport, signOut = signOut, deleteAccount = deleteAccount)
     if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
 }
 
@@ -44,11 +48,14 @@ fun MerhabaHomeContent(
     profile: MProfile, filters: MatchFilters, conn: ConnState, statusMessage: String?,
     onStart: () -> Unit, onRetry: () -> Unit, onDismissNotice: () -> Unit, onFilters: () -> Unit,
     onProfile: () -> Unit, onSupport: () -> Unit, signOut: () -> Unit, deleteAccount: () -> Unit,
+    avatar: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(profile.displayName, avatar, 40.dp)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("مرحبا", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(listOfNotNull(profile.displayName, profile.country).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

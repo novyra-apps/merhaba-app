@@ -132,4 +132,10 @@ class MerhabaApiTest {
         m.appeal("s1", "mistake"); assertTrue((m.state as MState.Restricted).sent)
         assertTrue(log.any { it.startsWith("POST /v1/appeals auth=Bearer AP") })
     }
+
+    @Test fun onlyGooglePhotoHostsAreFetched() {
+        assertTrue(isGooglePhotoUrl("https://lh3.googleusercontent.com/a/abc=s96-c"))
+        for (u in listOf("http://lh3.googleusercontent.com/a", "https://evil.com/lh3.googleusercontent.com", "https://googleusercontent.com.evil.com/a",
+            "https://x@lh3.googleusercontent.com/a", "https://lh3.googleusercontent.com:8443/a", "file:///etc/passwd", "", null)) assertFalse(u.toString(), isGooglePhotoUrl(u))
+    }
 }
