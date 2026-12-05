@@ -5,6 +5,7 @@ import type { Db } from '../db.js';
 import type { GoogleVerifier } from '../google.js';
 import { ACCESS_TTL_SECONDS, REFRESH_TTL_MS, hashToken, newRefreshToken, signAccess } from '../tokens.js';
 import { fail } from '../http.js';
+import { refreshSuspension } from '../moderation.js';
 
 const googleBody = z.object({ idToken: z.string().min(1), age18: z.boolean().optional() });
 const refreshBody = z.object({ refreshToken: z.string().min(10) });
@@ -34,6 +35,7 @@ export function authRoutes(app: FastifyInstance, db: Db, google: GoogleVerifier,
       await db.query('INSERT INTO user_preferences (user_id) VALUES ($1)', [u.id]);
       isNew = true;
     }
+    u.account_status = (await refreshSuspension(db, u.id)) ?? u.account_status;
     if (u.account_status !== 'active') return fail(reply, 403, 'account_' + u.account_status, 'Account is not active');
     await db.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [u.id]);
     return { ok: true, data: { ...(await issue(db, secret, u.id, randomUUID())), isNewUser: isNew } };

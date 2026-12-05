@@ -6,6 +6,7 @@ import { compatible, normalizeFilters, type Filters } from './matching.js';
 import { closeSession, createSession, SessionError } from './routes/sessions.js';
 import { publicProfile } from './routes/profile.js';
 import type { IceServer } from './ice.js';
+import { moderationEvents, refreshSuspension } from './moderation.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
@@ -81,6 +82,10 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     return publicProfile(r);
   }
 
+  // A suspension ends the user's live socket and session at once.
+  const onSuspended = (userId: string) => { const c = byUser.get(userId); if (c) { send(c.ws, { type: 'error', message: 'account_suspended' }); c.ws.close(4003, 'suspended'); } };
+  moderationEvents.on('suspended', onSuspended);
+
   wss.on('connection', (ws) => {
     let me: Client | null = null;
     const timer = setTimeout(() => { if (!me) { send(ws, { type: 'error', message: 'hello_timeout' }); ws.close(4001, 'hello_timeout'); } }, HELLO_TIMEOUT_MS);
@@ -95,7 +100,8 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
       if (msg.type === 'hello') {
         if (me) return;
         const uid = typeof msg.token === 'string' ? await verifyAccess(secret, msg.token) : null;
-        const u = uid ? (await db.query('SELECT account_status FROM users WHERE id=$1', [uid])).rows[0] : null;
+        const status = uid ? await refreshSuspension(db, uid) : null;
+        const u = status ? { account_status: status } : null;
         if (!uid || !u) { send(ws, { type: 'error', message: 'auth_required' }); return ws.close(4001, 'auth_required'); }
         if (u.account_status !== 'active') { send(ws, { type: 'error', message: 'account_' + u.account_status }); return ws.close(4003, 'inactive'); }
         const old = byUser.get(uid);
@@ -161,6 +167,6 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => { alive.add(ws); ws.on('pong', () => alive.add(ws)); });
   const ka = setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.terminate(); continue; } alive.delete(ws); try { ws.ping(); } catch { /* closing */ } } }, 25_000);
-  wss.on('close', () => clearInterval(ka));
+  wss.on('close', () => { clearInterval(ka); moderationEvents.off('suspended', onSuspended); });
   return { wss, queueSize: () => queue.length, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
 }

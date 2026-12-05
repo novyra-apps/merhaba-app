@@ -129,7 +129,7 @@ describe('profile', () => {
     expect(d.length).toBeGreaterThanOrEqual(1);
     const s = (await db.query('SELECT status, termination_reason FROM sessions WHERE id=$1', [sid])).rows[0] as any;
     expect(s).toEqual({ status: 'ended', termination_reason: 'account_deleted' });
-    expect((await call('GET', '/v1/me', a.accessToken)).statusCode).toBe(403);
+    expect((await call('GET', '/v1/me', a.accessToken)).statusCode).toBe(401);
     expect((await post('/v1/auth/refresh', { refreshToken: a.refreshToken })).statusCode).toBe(401);
   });
 });
