@@ -3,7 +3,7 @@ export type Role = 'super_admin' | 'admin' | 'moderator' | 'support' | 'analytic
 /** UI-side hint only. The server enforces permissions on every request. */
 const grants: Record<Role, string[]> = {
   super_admin: ['*'],
-  admin: ['users.read', 'users.sanction', 'reports', 'appeals', 'analytics.read', 'settings.write'],
+  admin: ['users.read', 'users.sanction', 'reports', 'appeals', 'analytics.read', 'analytics.export', 'settings.write'],
   moderator: ['users.read', 'reports', 'appeals.read', 'users.sanction'],
   support: ['users.read.limited', 'appeals.read'],
   analytics_viewer: ['analytics.read'],
