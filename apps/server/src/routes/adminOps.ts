@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail } from '../http.js';
+import { notify } from '../notify.js';
 import { adminGuard } from '../adminGuard.js';
 import { hasPermission } from '../adminAuth.js';
 import { moderationEvents } from '../moderation.js';
@@ -105,7 +106,7 @@ export function adminOpsRoutes(app: FastifyInstance, db: Db, secret: string, liv
     if (!u || u.account_status === 'deleted') return fail(reply, 404, 'not_found', 'Not found');
     const r = await db.query("UPDATE user_sanctions SET status='reversed' WHERE user_id=$1 AND status='active' RETURNING id", [req.params.id]);
     await db.query("UPDATE users SET account_status='active', updated_at=now() WHERE id=$1 AND account_status IN ('suspended','banned')", [req.params.id]);
-    await db.query("INSERT INTO notifications (user_id, notification_type, title, message) VALUES ($1,'sanction',$2,$3)", [req.params.id, 'Account restored', 'Your account access was restored.']);
+    await notify(db, req.params.id, 'sanction', 'Account restored', 'Your account access was restored.');
     await audit(a, 'account_restored', 'user', req.params.id, { reversed: r.rows.length, previous: u.account_status }, req);
     return { ok: true, data: { reversed: r.rows.length } };
   });

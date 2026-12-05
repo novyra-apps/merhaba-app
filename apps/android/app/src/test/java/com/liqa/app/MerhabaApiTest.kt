@@ -44,6 +44,8 @@ class MerhabaApiTest {
             path == "/v1/me" && method == "PATCH" -> send(200, me.replace("\"country\":null", "\"country\":\"TR\"").replace("\"language\":null", "\"language\":\"ar\"").replace("\"gender\":null", "\"gender\":\"male\""))
             path == "/v1/reports" -> { val o = JSONObject(body); if (o.getString("category") == "dup") err(409, "duplicate_report") else send(200, """{"ok":true,"data":{"reference":"R-1"}}""") }
             path == "/v1/me/sanctions" -> send(200, """{"ok":true,"data":[{"id":"s1","type":"suspension","reason":"r","issuedAt":"x","expiresAt":null,"status":"active"}]}""")
+            path == "/v1/me/notifications" && method == "GET" -> send(200, """{"ok":true,"data":{"unread":1,"items":[{"id":"n1","type":"sanction","title":"T","message":"M","read":false,"createdAt":"2026-12-05T10:00:00Z"}]}}""")
+            path == "/v1/me/notifications/read" || path == "/v1/me/device" -> send(200, """{"ok":true,"data":{}}""")
             path == "/v1/appeals" -> send(200, """{"ok":true,"data":{}}""")
             path == "/v1/sessions/current" -> send(200, """{"ok":true,"data":null}""")
             else -> err(404, "not_found")
@@ -137,5 +139,13 @@ class MerhabaApiTest {
         assertTrue(isGooglePhotoUrl("https://lh3.googleusercontent.com/a/abc=s96-c"))
         for (u in listOf("http://lh3.googleusercontent.com/a", "https://evil.com/lh3.googleusercontent.com", "https://googleusercontent.com.evil.com/a",
             "https://x@lh3.googleusercontent.com/a", "https://lh3.googleusercontent.com:8443/a", "file:///etc/passwd", "", null)) assertFalse(u.toString(), isGooglePhotoUrl(u))
+    }
+
+    @Test fun noticesAndDeviceRegistration() {
+        val api = MerhabaApi(base, MemoryTokenStore(MTokens("A1", "R1")))
+        val r = api.notices(null) as Api.Ok
+        assertEquals(1, r.value.first); assertEquals("n1", r.value.second[0].id); assertFalse(r.value.second[0].read)
+        assertTrue(api.markNoticesRead() is Api.Ok); assertTrue(api.registerDevice("x".repeat(30)) is Api.Ok)
+        assertTrue(log.any { it.startsWith("PUT /v1/me/device auth=Bearer A1") })
     }
 }

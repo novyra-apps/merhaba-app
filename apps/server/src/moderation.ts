@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { Db } from './db.js';
+import { notify } from './notify.js';
 
 /** Tunable moderation rules. Chosen 5 Dec 2026 as defaults; change here. */
 export const REPORT_RULES = {
@@ -44,7 +45,7 @@ export async function evaluateAutoSuspend(db: Db, reportedId: string): Promise<b
      VALUES ($1,'suspension',$2,'auto_reports',$3::uuid[], now() + make_interval(hours => $4))`,
     [reportedId, `${row.n} different people reported this account within ${r.windowHours}h`, row.ids, r.suspensionHours]);
   await db.query("UPDATE users SET account_status='suspended', updated_at=now() WHERE id=$1", [reportedId]);
-  await db.query("INSERT INTO notifications (user_id, notification_type, title, message) VALUES ($1,'sanction','Account suspended','Your account is suspended while we review reports. You can appeal from the app.')", [reportedId]);
+  await notify(db, reportedId, 'sanction', 'Account suspended', 'Your account is suspended while we review reports. You can appeal from the app.');
   moderationEvents.emit('suspended', reportedId);
   return true;
 }

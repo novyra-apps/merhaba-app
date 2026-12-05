@@ -6,6 +6,8 @@ const schema = z.object({
   GOOGLE_WEB_CLIENT_ID: z.string().optional(),
   JWT_SECRET: z.string().min(32).optional(),
   ICE_SERVERS_JSON: z.string().optional(),
+  /** Firebase service account JSON for push (free). Environment only, never committed. Without it, notices stay in-app. */
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 

@@ -63,14 +63,24 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = viewModel()) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
+    var notices by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MNotice>?>(null) }
+    var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(page) { // refresh on launch and whenever the page changes; one request, not a poll
+        val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.notices(null) }
+        if (r is Api.Ok) { notices = r.value.second; unread = r.value.first
+            if (page == "notices" && r.value.first > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.markNoticesRead() } }
+    }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     when {
         vm.screen == Screen.Searching -> SearchingScreen(vm)
         vm.screen == Screen.Call -> CallScreen(vm)
         page == "profile" -> { androidx.activity.compose.BackHandler { page = "home" }
             com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }) }
+        page == "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
+            com.liqa.app.ui.MerhabaNoticesScreen(notices) { page = "home" } }
         page == "support" -> { androidx.activity.compose.BackHandler { page = "home" }
             com.liqa.app.ui.MerhabaSupportScreen({ to -> ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$to"))) }, { page = "home" }) }
-        else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" })
+        else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" })
     }
 }

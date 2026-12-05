@@ -6,6 +6,8 @@ import { authRoutes } from './routes/auth.js';
 import { profileRoutes } from './routes/profile.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { reportRoutes } from './routes/reports.js';
+import { noticeRoutes } from './routes/notices.js';
+import { fcmSender, setPushSender } from './notify.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminOpsRoutes } from './routes/adminOps.js';
 import { blockRoutes } from './routes/blocks.js';
@@ -26,6 +28,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
     if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
     let liveRef: { online: () => number; queued: () => number } | null = null;
     adminOpsRoutes(app, deps.db, cfg.JWT_SECRET, () => liveRef);
+    if (cfg.FCM_SERVICE_ACCOUNT_JSON) setPushSender(fcmSender(cfg.FCM_SERVICE_ACCOUNT_JSON));
+    noticeRoutes(app, deps.db, cfg.JWT_SECRET);
     authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
     profileRoutes(app, deps.db, cfg.JWT_SECRET);
     sessionRoutes(app, deps.db, cfg.JWT_SECRET);

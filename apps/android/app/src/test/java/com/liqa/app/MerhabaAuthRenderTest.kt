@@ -95,4 +95,13 @@ class MerhabaAuthRenderTest {
         rule.setContent { MerhabaSplashScreen(true) { retry++ } }
         rule.onNodeWithText("إعادة المحاولة").performClick(); assertEquals(1, retry)
     }
+
+    @Test fun noticesScreenListsAndShowsEmptyState() {
+        rule.setContent { MerhabaNoticesScreen(listOf(MNotice("n1", "sanction", "Account notice", "A restriction was placed", false, "2026-12-05T10:00:00Z")), {}) }
+        rule.onNodeWithText("Account notice").assertIsDisplayed(); rule.onNodeWithText("A restriction was placed").assertIsDisplayed()
+    }
+    @Test fun noticesEmptyState() {
+        rule.setContent { MerhabaNoticesScreen(emptyList(), {}) }
+        rule.onNodeWithText("لا توجد إشعارات.").assertIsDisplayed()
+    }
 }

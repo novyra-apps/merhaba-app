@@ -27,6 +27,7 @@ data class MProfile(
 data class MPeer(val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?, val gender: String?, val profileImage: String?)
 data class MSession(val id: String, val status: String, val peer: MPeer)
 data class MSignIn(val isNewUser: Boolean)
+data class MNotice(val id: String, val type: String, val title: String, val message: String, val read: Boolean, val createdAt: String)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
@@ -130,6 +131,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     }
     private fun sanctionList(o: JSONObject): List<MSanction> { val a = o.getJSONArray("data")
         return (0 until a.length()).map { val x = a.getJSONObject(it); MSanction(x.getString("id"), x.getString("type"), x.getString("reason"), s(x, "expiresAt"), x.getString("status")) } }
+    /** Notices work for restricted users too: the sanction notice explains why. */
+    fun notices(token: String? = appealToken): Api<Pair<Int, List<MNotice>>> {
+        val parse = { o: JSONObject -> val d = o.getJSONObject("data"); val a = d.getJSONArray("items")
+            d.getInt("unread") to (0 until a.length()).map { val x = a.getJSONObject(it); MNotice(x.getString("id"), x.getString("type"), x.getString("title"), x.getString("message"), x.getBoolean("read"), x.getString("createdAt")) } }
+        return if (token != null) result(call("GET", "/v1/me/notifications", null, token), parse) else authed("GET", "/v1/me/notifications", null, parse)
+    }
+    fun markNoticesRead(): Api<Boolean> = authed("POST", "/v1/me/notifications/read", JSONObject()) { true }
+    /** Registers a push token. Used once Firebase is set up; harmless before that. */
+    fun registerDevice(pushToken: String): Api<Boolean> = authed("PUT", "/v1/me/device", JSONObject().put("token", pushToken)) { true }
     fun endSession(id: String): Api<Boolean> = authed("POST", "/v1/sessions/$id/end") { true }
 
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)
