@@ -48,6 +48,19 @@ class SignalingClient(private val listener: Listener) {
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
+    /** A "matched" message from either server: Liqa's (room, peer.name, peer.sub) or Merhaba's (session, peer.displayName, peer.id). */
+    data class Matched(val room: String, val initiator: Boolean, val peerName: String, val peerSub: String, val peerJson: JSONObject) {
+        companion object {
+            fun parse(msg: JSONObject): Matched {
+                val peer = msg.optJSONObject("peer") ?: JSONObject()
+                val room = msg.optString("session", "").ifEmpty { msg.getString("room") }
+                val name = peer.optString("displayName", "").ifEmpty { peer.optString("name", "") }.ifEmpty { "ضيف" }
+                val sub = peer.optString("id", "").ifEmpty { peer.optString("sub", "") }
+                return Matched(room, msg.optBoolean("initiator", false), name, sub, peer)
+            }
+        }
+    }
+
     private var ws: WebSocket? = null
 
     val isConnected: Boolean get() = ws != null
@@ -77,14 +90,9 @@ class SignalingClient(private val listener: Listener) {
                         }
                         "queued" -> listener.onQueued()
                         "matched" -> {
-                            val peer = msg.optJSONObject("peer") ?: JSONObject()
-                            listener.onPeerInfo(PeerInfo.fromJson(peer))
-                            listener.onMatched(
-                                room = msg.getString("room"),
-                                initiator = msg.optBoolean("initiator", false),
-                                peerName = peer.optString("name", "ضيف"),
-                                peerSub = peer.optString("sub", "")
-                            )
+                            val m = Matched.parse(msg)
+                            listener.onPeerInfo(PeerInfo.fromJson(m.peerJson))
+                            listener.onMatched(room = m.room, initiator = m.initiator, peerName = m.peerName, peerSub = m.peerSub)
                         }
                         "signal" -> listener.onSignal(msg.getJSONObject("data"))
                         "peer_left" -> listener.onPeerLeft()
@@ -130,7 +138,7 @@ class SignalingClient(private val listener: Listener) {
     }
 
     fun sendSignal(room: String, data: JSONObject) {
-        send(JSONObject().put("type", "signal").put("room", room).put("data", data))
+        send(JSONObject().put("type", "signal").put("room", room).put("session", room).put("data", data))
     }
 
     fun next() = send(JSONObject().put("type", "next"))

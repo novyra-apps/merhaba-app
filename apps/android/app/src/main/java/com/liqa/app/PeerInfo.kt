@@ -18,7 +18,7 @@ data class PeerInfo(
             val ints = o.optJSONArray("interests")
             return PeerInfo(
                 id = o.optString("id", ""),
-                name = o.optString("name", "").ifBlank { "ضيف" },
+                name = o.optString("displayName", "").ifBlank { o.optString("name", "") }.ifBlank { "ضيف" },
                 gender = o.optString("gender", "other"),
                 age = o.optInt("age", 0),
                 country = o.optString("country", "").takeIf { it.length == 2 },

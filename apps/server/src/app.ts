@@ -5,6 +5,9 @@ import type { GoogleVerifier } from './google.js';
 import { authRoutes } from './routes/auth.js';
 import { profileRoutes } from './routes/profile.js';
 import { sessionRoutes } from './routes/sessions.js';
+import { blockRoutes } from './routes/blocks.js';
+import { attachRealtime } from './realtime.js';
+import { parseIceServers } from './ice.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
 
@@ -21,6 +24,9 @@ export function buildApp(cfg: Config, deps?: Deps) {
     authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
     profileRoutes(app, deps.db, cfg.JWT_SECRET);
     sessionRoutes(app, deps.db, cfg.JWT_SECRET);
+    blockRoutes(app, deps.db, cfg.JWT_SECRET);
+    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON));
+    app.addHook('onClose', async () => { await rt.close(); });
   }
   return app;
 }
