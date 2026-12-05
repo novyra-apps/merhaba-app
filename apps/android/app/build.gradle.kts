@@ -11,8 +11,8 @@ android {
         applicationId = "com.marhaba.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.
@@ -47,6 +47,7 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") { manifestPlaceholders["cleartext"] = "true" }
         if (liqaKs != null && liqaKsPassFile != null) {
             debug { signingConfig = signingConfigs.getByName("liqa") }
         }
@@ -55,6 +56,7 @@ android {
         // client (package com.liqa.app.pilot + same SHA-1) for Google sign-in.
         create("pilot") {
             initWith(getByName("debug"))
+            manifestPlaceholders["cleartext"] = "true"
             applicationIdSuffix = ".pilot"
             versionNameSuffix = "-pilot"
             matchingFallbacks += listOf("debug")
@@ -63,6 +65,7 @@ android {
             }
         }
         release {
+            manifestPlaceholders["cleartext"] = "false"
             isMinifyEnabled = false
             isShrinkResources = false
         }

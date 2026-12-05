@@ -8,6 +8,10 @@ const schema = z.object({
   ICE_SERVERS_JSON: z.string().optional(),
   /** Firebase service account JSON for push (free). Environment only, never committed. Without it, notices stay in-app. */
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  /** Requests per minute per IP across the API. 0 turns the limiter off (default in tests). Auth and admin login have stricter fixed limits. */
+  RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).optional(),
+  /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */
+  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
@@ -16,6 +20,7 @@ export type Config = z.infer<typeof schema>;
 /** Reads and validates environment variables. In production the secrets are required. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = schema.parse(env);
+  if (cfg.RATE_LIMIT_PER_MIN === undefined) cfg.RATE_LIMIT_PER_MIN = cfg.NODE_ENV === 'test' ? 0 : 300;
   if (cfg.NODE_ENV === 'production') {
     for (const k of ['DATABASE_URL', 'GOOGLE_WEB_CLIENT_ID', 'JWT_SECRET'] as const) {
       if (!cfg[k]) throw new Error(`${k} is required in production`);

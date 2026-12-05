@@ -13,7 +13,7 @@ const patch = z.object({
   gender: z.enum(['male', 'female', 'other']).nullable(),
   genderVisible: z.boolean(),
   birthYear: z.number().int(),
-  profileImage: z.string().url().max(500).refine((u) => u.startsWith('https://'), 'https only').nullable(),
+  profileImage: z.string().url().max(500).refine((u) => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(h.hostname); } catch { return false; } }, 'Only Google profile photo URLs are accepted').nullable(),
 }).partial().strict();
 const prefs = z.object({
   preferredCountry: cc.nullable(),

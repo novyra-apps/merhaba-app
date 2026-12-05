@@ -15,6 +15,8 @@ interface Client {
 const MAX_SIGNAL_BYTES = 16 * 1024;
 const MAX_SIGNALS_PER_SEC = 60;
 const HELLO_TIMEOUT_MS = 10_000;
+const MAX_MSGS_PER_SEC = 40;          // any message type, per socket: a client that floods is disconnected
+const MAX_SOCKETS_PER_IP = 8;
 
 /**
  * WebSocket matching and signaling at /ws. Protocol (JSON):
@@ -27,7 +29,7 @@ const HELLO_TIMEOUT_MS = 10_000;
  *  <- error {message}
  * The queue lives in memory (single instance). Sessions are stored in Postgres.
  */
-export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[]) {
+export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const byUser = new Map<string, Client>();
   const queue: Client[] = [];
@@ -86,12 +88,21 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const onSuspended = (userId: string) => { const c = byUser.get(userId); if (c) { send(c.ws, { type: 'error', message: 'account_suspended' }); c.ws.close(4003, 'suspended'); } };
   moderationEvents.on('suspended', onSuspended);
 
-  wss.on('connection', (ws) => {
+  const perIp = new Map<string, number>();
+  wss.on('connection', (ws, req) => {
+    const ip = (trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '') || req.socket.remoteAddress || 'unknown';
+    if ((perIp.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP) { send(ws, { type: 'error', message: 'too_many_connections' }); ws.close(4008, 'too_many'); return; }
+    perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
+    ws.on('close', () => { const n = (perIp.get(ip) ?? 1) - 1; if (n <= 0) perIp.delete(ip); else perIp.set(ip, n); });
+    let msgSec = 0, msgCount = 0;
     let me: Client | null = null;
     const timer = setTimeout(() => { if (!me) { send(ws, { type: 'error', message: 'hello_timeout' }); ws.close(4001, 'hello_timeout'); } }, HELLO_TIMEOUT_MS);
     // Messages are handled one at a time per socket so a fast client cannot interleave two finds.
     let chain: Promise<void> = Promise.resolve();
-    ws.on('message', (raw) => { chain = chain.then(() => handle(raw.toString()).catch(() => send(ws, { type: 'error', message: 'internal' }))); });
+    ws.on('message', (raw) => {
+      const sec = Math.floor(Date.now() / 1000); if (sec !== msgSec) { msgSec = sec; msgCount = 0; }
+      if (++msgCount > MAX_MSGS_PER_SEC) { send(ws, { type: 'error', message: 'rate_limited' }); ws.close(4008, 'flood'); return; }
+      chain = chain.then(() => handle(raw.toString()).catch(() => send(ws, { type: 'error', message: 'internal' }))); });
 
     async function handle(text: string) {
       let msg: any;

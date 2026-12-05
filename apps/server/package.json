@@ -8,7 +8,9 @@
     "typecheck": "tsc -p . --noEmit",
     "test": "vitest run",
     "migrate": "tsx src/migrate-cli.ts",
-    "dev": "tsx watch src/main.ts"
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/src/main.js",
+    "migrate:prod": "node dist/src/migrate-cli.js"
   },
   "dependencies": {
     "fastify": "^4.28.1",

@@ -13,11 +13,32 @@ import { adminOpsRoutes } from './routes/adminOps.js';
 import { blockRoutes } from './routes/blocks.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
+import { RateLimiter } from './ratelimit.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
 
 export function buildApp(cfg: Config, deps?: Deps) {
-  const app = Fastify({ logger: cfg.NODE_ENV !== 'test' });
+  const app = Fastify({
+    logger: cfg.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    trustProxy: cfg.TRUST_PROXY === 'true',
+    bodyLimit: 64 * 1024,
+  });
+  // Security headers on every response. The API serves JSON only.
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
+      .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  });
+  // Per-IP rate limits: general, stricter for sign-in and admin login (brute force and token farming).
+  if (cfg.RATE_LIMIT_PER_MIN) {
+    const rl = new RateLimiter();
+    const general = cfg.RATE_LIMIT_PER_MIN;
+    app.addHook('onRequest', async (req, reply) => {
+      const strict = req.url.startsWith('/v1/admin/login') ? 10 : req.url.startsWith('/v1/auth/') ? 30 : 0;
+      const ok = rl.allow('g:' + req.ip, general) && (!strict || rl.allow('s:' + req.url.split('?')[0] + ':' + req.ip, strict));
+      if (!ok) return reply.status(429).header('Retry-After', '60').send({ ok: false, error: { code: 'rate_limited', message: 'Too many requests. Try again in a minute.' } });
+    });
+    app.addHook('onClose', async () => { rl.stop(); });
+  }
   // Consistent response envelope for errors.
   app.setErrorHandler((err, _req, reply) => {
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
@@ -36,7 +57,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
-    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON));
+    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');
     liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
     app.addHook('onClose', async () => { await rt.close(); });
   }

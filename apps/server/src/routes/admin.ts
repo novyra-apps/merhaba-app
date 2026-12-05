@@ -4,13 +4,14 @@ import type { Db } from '../db.js';
 import { fail } from '../http.js';
 import { notify } from '../notify.js';
 import { adminGuard, type Admin } from '../adminGuard.js';
-import { decryptSecret, hasPermission, signAdmin, verifyAdmin, verifyPassword, verifyTotp } from '../adminAuth.js';
+import { hashPassword, decryptSecret, hasPermission, signAdmin, verifyAdmin, verifyPassword, verifyTotp } from '../adminAuth.js';
 import { moderationEvents } from '../moderation.js';
 
 const MAX_FAILS = 5, LOCK_MIN = 15;
 const login = z.object({ email: z.string().email(), password: z.string().min(1).max(200), totp: z.string().regex(/^\d{6}$/).optional() }).strict();
 const sanctionBody = z.object({ type: z.enum(['warning', 'matching_restriction', 'suspension', 'ban']), reason: z.string().trim().min(1).max(1000), hours: z.number().int().min(1).max(24 * 365).optional(), reportIds: z.array(z.string().uuid()).max(50).optional() }).strict();
 const decideBody = z.object({ accept: z.boolean(), note: z.string().max(1000).optional() }).strict();
+const DUMMY_HASH = hashPassword('not-a-real-password');
 const UUID = /^[0-9a-f-]{36}$/i;
 
 
@@ -22,7 +23,7 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
     const a = (await db.query('SELECT id, password_hash, mfa_secret_encrypted, status, failed_logins, locked_until FROM admin_users WHERE lower(email)=lower($1)', [b.data.email])).rows[0];
     // Same answer for unknown email, wrong password and wrong code, so the form does not reveal which part failed.
     const bad = async () => { await audit(a ? { id: a.id, role: '', perms: [] } : null, 'login_failed', 'admin', a?.id ?? null, {}, req); return fail(reply, 401, 'invalid_credentials', 'Wrong email, password or code'); };
-    if (!a || a.status !== 'active') return bad();
+    if (!a || a.status !== 'active') { verifyPassword(b.data.password, DUMMY_HASH); return bad(); }   // same work as a real check, so timing does not reveal which emails exist
     if (a.locked_until && new Date(a.locked_until).getTime() > Date.now()) return fail(reply, 429, 'locked', 'Too many attempts. Try again later.');
     let ok = verifyPassword(b.data.password, a.password_hash);
     if (ok && a.mfa_secret_encrypted) { const s = decryptSecret(secret, a.mfa_secret_encrypted); ok = !!s && !!b.data.totp && verifyTotp(s, b.data.totp); }
