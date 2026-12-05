@@ -78,7 +78,7 @@ fun MerhabaHomeContent(
         }
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("حذف الحساب؟") },
-        text = { Text("سيُحذف حسابك وبياناتك ولا يمكن التراجع.") },
+        text = { Text("سيتوقف حسابك فوراً. عندك 14 يوماً: إذا سجّلت الدخول بجوجل خلالها يرجع حسابك، وبعدها تُحذف بياناتك نهائياً.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text("حذف") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
 }

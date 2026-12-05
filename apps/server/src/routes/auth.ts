@@ -5,6 +5,7 @@ import type { Db } from '../db.js';
 import type { GoogleVerifier } from '../google.js';
 import { ACCESS_TTL_SECONDS, REFRESH_TTL_MS, hashToken, newRefreshToken, signAccess } from '../tokens.js';
 import { fail } from '../http.js';
+import { DELETION_GRACE_DAYS, purgeUser } from '../accountDeletion.js';
 import { refreshSuspension } from '../moderation.js';
 
 const googleBody = z.object({ idToken: z.string().min(1), age18: z.boolean().optional() });
@@ -25,7 +26,15 @@ export function authRoutes(app: FastifyInstance, db: Db, google: GoogleVerifier,
     const id = await google(body.data.idToken);
     if (!id) return fail(reply, 401, 'invalid_token', 'Google token rejected');
     let u = (await db.query("SELECT id, account_status FROM users WHERE auth_provider='google' AND provider_subject=$1", [id.sub])).rows[0];
-    let isNew = false;
+    let isNew = false, restored = false;
+    // Deleted inside the grace period: signing in again brings the account back. Past it, the data is purged and this is a new account.
+    if (u?.account_status === 'pending_deletion') {
+      const at = (await db.query('SELECT deletion_requested_at at FROM users WHERE id=$1', [u.id])).rows[0]?.at;
+      if (at && Date.now() - new Date(at).getTime() < DELETION_GRACE_DAYS * 86400_000) {
+        await db.query("UPDATE users SET account_status='active', deletion_requested_at=NULL, updated_at=now() WHERE id=$1", [u.id]);
+        u.account_status = 'active'; restored = true;
+      } else { await purgeUser(db, u.id); u = undefined; }
+    }
     if (!u) {
       if (body.data.age18 !== true) return fail(reply, 403, 'age_declaration_required', 'You must declare you are 18 or older');
       const name = (id.name ?? id.email?.split('@')[0] ?? 'User').slice(0, 40) || 'User';
@@ -43,7 +52,7 @@ export function authRoutes(app: FastifyInstance, db: Db, google: GoogleVerifier,
       return fail(reply, 403, code, 'Account is not active');
     }
     await db.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [u.id]);
-    return { ok: true, data: { ...(await issue(db, secret, u.id, randomUUID())), isNewUser: isNew } };
+    return { ok: true, data: { ...(await issue(db, secret, u.id, randomUUID())), isNewUser: isNew, restored } };
   });
 
   // Rotating refresh tokens. Reusing a rotated token revokes the whole family.

@@ -119,14 +119,14 @@ describe('profile', () => {
     const p = (await call('GET', '/v1/me', a.accessToken)).json().data.preferences;
     expect(p).toEqual({ preferredCountry: 'DE', preferredLanguage: null, preferredGender: 'female', interests: ['music'] });
   });
-  it('delete wipes personal data, ends open sessions and revokes tokens', async () => {
+  it('delete suspends the account, ends open sessions and revokes tokens', async () => {
     const a = await login('d1', 'del'); await login('d2', 'peer');
     const sid = await createSession(dbx, (await uid('d1')).id, (await uid('d2')).id);
     expect((await call('DELETE', '/v1/me', a.accessToken)).statusCode).toBe(200);
     const u = (await db.query("SELECT account_status, email, display_name, provider_subject FROM users WHERE id=$1", [(await uid('d2')).id])).rows[0] as any;
     expect(u.account_status).toBe('active');
-    const d = (await db.query("SELECT account_status, email, display_name FROM users WHERE display_name='Deleted user' AND email IS NULL")).rows;
-    expect(d.length).toBeGreaterThanOrEqual(1);
+    const d = (await db.query("SELECT account_status, email, display_name FROM users WHERE id=$1", [(await uid('d1')).id])).rows[0] as any;
+    expect(d.account_status).toBe('pending_deletion'); expect(d.display_name).toBe('del'); // data kept during the grace period
     const s = (await db.query('SELECT status, termination_reason FROM sessions WHERE id=$1', [sid])).rows[0] as any;
     expect(s).toEqual({ status: 'ended', termination_reason: 'account_deleted' });
     expect((await call('GET', '/v1/me', a.accessToken)).statusCode).toBe(401);

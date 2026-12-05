@@ -14,6 +14,7 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply, db: 
   const uid = token ? await verifyAccess(secret, token) : null;
   if (!uid) { fail(reply, 401, 'unauthorized', 'Missing or invalid access token'); return null; }
   const status = await refreshSuspension(db, uid);     // lifts a suspension that has run out
+  if (status === 'pending_deletion') { fail(reply, 401, 'account_pending_deletion', 'Account is scheduled for deletion'); return null; }
   if (!status || status === 'deleted') { fail(reply, 401, 'unauthorized', 'Unknown user'); return null; }
   if (status !== 'active' && !allowInactive) { fail(reply, 403, 'account_' + status, 'Account is not active'); return null; }
   return uid;

@@ -1,3 +1,4 @@
+import { DELETION_GRACE_DAYS } from '../accountDeletion.js';
 import { moderationEvents } from '../moderation.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -67,14 +68,16 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     return { ok: true, data: {} };
   });
 
-  // Delete account: soft delete, strip personal data, revoke all sessions' tokens.
+  // Delete account: the account stops working at once (sessions end, tokens revoked, hidden from matching) but the data is kept
+  // for DELETION_GRACE_DAYS. Signing in with Google again inside that time restores it. After that it is purged.
   app.delete('/v1/me', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     await db.query("UPDATE sessions SET status='ended', ended_at=now(), termination_reason='account_deleted' WHERE status IN ('connecting','active') AND $1 IN (participant_one_id, participant_two_id)", [uid]);
-    await db.query("UPDATE users SET account_status='deleted', email=NULL, provider_subject=NULL, display_name='Deleted user', bio=NULL, profile_image=NULL, birth_year=NULL, country=NULL, language=NULL, gender=NULL, updated_at=now() WHERE id=$1", [uid]);
+    await db.query("UPDATE users SET account_status='pending_deletion', deletion_requested_at=now(), updated_at=now() WHERE id=$1", [uid]);
     await db.query('UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [uid]);
     await db.query('DELETE FROM matching_queue WHERE user_id=$1', [uid]);
+    await db.query('DELETE FROM device_tokens WHERE user_id=$1', [uid]);       // no push to a phone that signed out
     moderationEvents.emit('suspended', uid);      // closes the live socket and ends the call for the peer
-    return { ok: true, data: {} };
+    return { ok: true, data: { graceDays: DELETION_GRACE_DAYS } };
   });
 }

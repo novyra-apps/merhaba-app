@@ -81,7 +81,7 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
         }
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
-        title = { Text("حذف الحساب؟") }, text = { Text("سيتم مسح بياناتك الشخصية ولا يمكن التراجع.") },
+        title = { Text("حذف الحساب؟") }, text = { Text("سيتوقف حسابك فوراً. عندك 14 يوماً ليرجع إذا سجّلت الدخول بجوجل، وبعدها تُمسح بياناتك نهائياً.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("احذف") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
 }
