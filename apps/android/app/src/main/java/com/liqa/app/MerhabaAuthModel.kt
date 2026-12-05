@@ -9,6 +9,8 @@ import java.util.concurrent.Executor
 sealed class MState {
     object SignedOut : MState()
     object Busy : MState()
+    /** Sign-in refused: suspended or banned. The appeal screen uses the short token the server returned. */
+    data class Restricted(val sanctions: List<MSanction>, val sent: Boolean = false) : MState()
     data class NeedsProfile(val profile: MProfile) : MState()
     data class Ready(val profile: MProfile) : MState()
 }
@@ -19,6 +21,7 @@ fun mMessage(code: String) = when (code) {
     "age_declaration_required" -> "لازم تأكد إنك 18 سنة أو أكثر."
     "invalid_token" -> "تعذّر تسجيل الدخول بحساب Google."
     "account_suspended", "account_banned" -> "هذا الحساب موقوف."
+    "appeal_pending" -> "اعتراضك قيد المراجعة."
     "under_age" -> "لازم يكون عمرك 18 سنة أو أكثر."
     "invalid_request" -> "في معلومة غير صحيحة. راجع الحقول."
     "signed_out" -> "انتهت الجلسة. سجّل دخول من جديد."
@@ -44,7 +47,12 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         error = null; state = MState.Busy
         io.execute {
             when (val r = api.signInWithGoogle(idToken, age18)) {
-                is Api.Err -> { error = mMessage(r.error); state = MState.SignedOut }
+                is Api.Err -> {
+                    if ((r.error == "account_suspended" || r.error == "account_banned") && api.appealToken != null) {
+                        val list = (api.sanctions() as? Api.Ok)?.value?.filter { it.status == "active" } ?: emptyList()
+                        error = mMessage(r.error); state = MState.Restricted(list)
+                    } else { error = mMessage(r.error); state = MState.SignedOut }
+                }
                 is Api.Ok -> when (val m = api.me()) {
                     is Api.Ok -> state = landing(m.value)
                     is Api.Err -> { error = mMessage(m.error); state = MState.SignedOut }
@@ -52,6 +60,17 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
             }
         }
     }
+
+    fun appeal(sanctionId: String, reason: String) {
+        val cur = state as? MState.Restricted ?: return
+        if (reason.isBlank()) { error = "اكتب سبب الاعتراض."; return }
+        error = null
+        io.execute { when (val r = api.appeal(sanctionId, reason.trim())) {
+            is Api.Ok -> state = cur.copy(sent = true)
+            is Api.Err -> error = if (r.error == "appeal_pending") "اعتراضك قيد المراجعة." else mMessage(r.error)
+        } }
+    }
+    fun leaveRestricted() { error = null; state = MState.SignedOut }
 
     fun googleFailed() { error = "تعذّر تسجيل الدخول بحساب Google."; state = MState.SignedOut }
 

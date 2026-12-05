@@ -36,7 +36,12 @@ export function authRoutes(app: FastifyInstance, db: Db, google: GoogleVerifier,
       isNew = true;
     }
     u.account_status = (await refreshSuspension(db, u.id)) ?? u.account_status;
-    if (u.account_status !== 'active') return fail(reply, 403, 'account_' + u.account_status, 'Account is not active');
+    if (u.account_status !== 'active') {
+      // No session. A suspended or banned user gets one short access token that only works on the appeal endpoints.
+      const code = 'account_' + u.account_status;
+      if (u.account_status === 'suspended' || u.account_status === 'banned') return reply.code(403).send({ ok: false, error: { code, message: 'Account is not active' }, appealToken: await signAccess(secret, u.id) });
+      return fail(reply, 403, code, 'Account is not active');
+    }
     await db.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [u.id]);
     return { ok: true, data: { ...(await issue(db, secret, u.id, randomUUID())), isNewUser: isNew } };
   });

@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import com.liqa.app.ui.MerhabaProfileScreen
+import com.liqa.app.ui.MerhabaAppealScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import java.util.concurrent.Executors
 
@@ -41,6 +42,7 @@ fun MerhabaRoot(home: @Composable (MProfile, () -> Unit) -> Unit) {
             if (!google.isConfigured) model.googleFailed() else { age = a; if (a) launcher.launch(google.signInIntent()) else model.googleSignIn("", false) }
         }
         is MState.NeedsProfile -> MerhabaProfileScreen(s.profile, model.error, true, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() })
+        is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
         is MState.Ready -> home(s.profile) { model.signOut() }
     }
 }

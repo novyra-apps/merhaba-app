@@ -93,4 +93,14 @@ describe('admin', () => {
     expect((await app.inject({ method: 'POST', url: `/v1/admin/users/${x.id}/sanction`, headers: H(mod), payload: { type: 'ban', reason: 'r' } })).statusCode).toBe(403);
     expect((await app.inject({ method: 'POST', url: `/v1/admin/users/${x.id}/sanction`, headers: H(adm), payload: { type: 'ban', reason: 'r' } })).statusCode).toBe(200);
   });
+  it('a suspended user who signs in gets only an appeal token', async () => {
+    const adm = await atoken('adm3@x.io', 'admin'); const x = await acct('adm_sus');
+    const s = await app.inject({ method: 'POST', url: `/v1/admin/users/${x.id}/sanction`, headers: H(adm), payload: { type: 'suspension', reason: 'r', hours: 5 } });
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/google', payload: { idToken: 'tok:adm_sus', age18: true } });
+    expect(r.statusCode).toBe(403); expect(r.json().error.code).toBe('account_suspended');
+    const tk = r.json().appealToken as string; expect(tk).toBeTruthy();
+    expect((await app.inject({ method: 'GET', url: '/v1/me', headers: H(tk) })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: '/v1/me/sanctions', headers: H(tk) })).json().data[0].id).toBe(s.json().data.sanctionId);
+    expect((await app.inject({ method: 'POST', url: '/v1/appeals', headers: H(tk), payload: { sanctionId: s.json().data.sanctionId, reason: 'please' } })).statusCode).toBe(200);
+  });
 });

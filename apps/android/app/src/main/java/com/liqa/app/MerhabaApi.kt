@@ -27,6 +27,12 @@ data class MProfile(
 data class MPeer(val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?, val gender: String?, val profileImage: String?)
 data class MSession(val id: String, val status: String, val peer: MPeer)
 data class MSignIn(val isNewUser: Boolean)
+data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
+
+/** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
+fun reportCategory(label: String) = when (label) {
+    "محتوى مخالف" -> "inappropriate"; "تحرش أو إساءة" -> "harassment"; "قاصر" -> "underage"; "احتيال" -> "scam"; else -> "other"
+}
 
 /**
  * Blocking client for the Merhaba server (/v1). Call from a background thread.
@@ -39,6 +45,8 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     private class Raw(val code: Int, val body: JSONObject?)
 
     val signedIn get() = store.load() != null
+    /** Set when a sign-in was refused because the account is suspended or banned. Only good for the appeal calls below, about 15 minutes. */
+    @Volatile var appealToken: String? = null; private set
 
     private fun call(method: String, path: String, body: JSONObject?, bearer: String?): Raw {
         val rb = if (method == "GET") null else (body?.toString() ?: "{}").toRequestBody(json)
@@ -78,6 +86,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     /** Google-only sign-in. [age18] must be true the first time (a new account is refused without it). */
     fun signInWithGoogle(idToken: String, age18: Boolean): Api<MSignIn> {
         val r = call("POST", "/v1/auth/google", JSONObject().put("idToken", idToken).put("age18", age18), null)
+        appealToken = if (r.code == 403) r.body?.optString("appealToken")?.takeIf { it.isNotEmpty() } else null
         val res = result(r) { o -> val d = o.getJSONObject("data"); store.save(MTokens(d.getString("accessToken"), d.getString("refreshToken"))); MSignIn(d.optBoolean("isNewUser")) }
         return res
     }
@@ -104,6 +113,20 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun savePrefs(fields: JSONObject): Api<Boolean> = authed("PUT", "/v1/me/preferences", fields) { true }
     fun deleteMe(): Api<Boolean> = authed("DELETE", "/v1/me") { store.save(null); true }
     fun currentSession(): Api<MSession?> = authed("GET", "/v1/sessions/current") { o -> o.optJSONObject("data")?.let { session(it) } }
+    /** Reports the other person of session [sessionId]. The server derives who that is; the app never names a user id. */
+    fun report(sessionId: String, category: String): Api<Boolean> = authed("POST", "/v1/reports", JSONObject().put("sessionId", sessionId).put("category", category)) { true }
+    /** Sanctions and appeals work for suspended users: [token] is the signed-in access token, or the appeal token after a refused sign-in. */
+    fun sanctions(token: String? = appealToken): Api<List<MSanction>> {
+        val r = if (token != null) call("GET", "/v1/me/sanctions", null, token) else return authed("GET", "/v1/me/sanctions") { sanctionList(it) }
+        return result(r) { sanctionList(it) }
+    }
+    fun appeal(sanctionId: String, reason: String, token: String? = appealToken): Api<Boolean> {
+        val b = JSONObject().put("sanctionId", sanctionId).put("reason", reason)
+        if (token == null) return authed("POST", "/v1/appeals", b) { true }
+        return result(call("POST", "/v1/appeals", b, token)) { true }
+    }
+    private fun sanctionList(o: JSONObject): List<MSanction> { val a = o.getJSONArray("data")
+        return (0 until a.length()).map { val x = a.getJSONObject(it); MSanction(x.getString("id"), x.getString("type"), x.getString("reason"), s(x, "expiresAt"), x.getString("status")) } }
     fun endSession(id: String): Api<Boolean> = authed("POST", "/v1/sessions/$id/end") { true }
 
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)

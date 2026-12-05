@@ -472,7 +472,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reportCurrentPeer(reason: String) {
-        room?.let { signaling.report(it, reason) }
+        val r = room ?: return
+        // The Merhaba server takes reports over REST (room is the session id). The old Liqa server takes them over the socket.
+        if (merhaba != null) Thread {
+            val res = merhaba.report(r, reportCategory(reason))
+            val ok = res is Api.Ok || (res is Api.Err && res.error == "duplicate_report")
+            mainHandler.post { social.toast = if (ok) "وصل بلاغك." else "لم يُحفظ البلاغ. أعد الإبلاغ بعد قليل." }
+        }.start()
+        else signaling.report(r, reason)
     }
 
     fun blockCurrentPeer() {

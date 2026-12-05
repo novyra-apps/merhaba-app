@@ -33,6 +33,7 @@ class MerhabaApiTest {
         when {
             path == "/v1/auth/google" -> { val o = JSONObject(body)
                 if (o.getString("idToken") == "bad") err(401, "invalid_token")
+                else if (o.getString("idToken") == "sus") send(403, """{"ok":false,"error":{"code":"account_suspended","message":"x"},"appealToken":"AP"}""")
                 else if (!o.optBoolean("age18")) err(403, "age_declaration_required")
                 else send(200, """{"ok":true,"data":{"accessToken":"A1","refreshToken":"R1","expiresIn":900,"isNewUser":true}}""") }
             path == "/v1/auth/refresh" -> { refreshCalls++
@@ -41,6 +42,9 @@ class MerhabaApiTest {
             auth != "Bearer $accessOk" -> err(401, "unauthorized")
             path == "/v1/me" && method == "GET" -> send(200, me)
             path == "/v1/me" && method == "PATCH" -> send(200, me.replace("\"country\":null", "\"country\":\"TR\"").replace("\"language\":null", "\"language\":\"ar\"").replace("\"gender\":null", "\"gender\":\"male\""))
+            path == "/v1/reports" -> { val o = JSONObject(body); if (o.getString("category") == "dup") err(409, "duplicate_report") else send(200, """{"ok":true,"data":{"reference":"R-1"}}""") }
+            path == "/v1/me/sanctions" -> send(200, """{"ok":true,"data":[{"id":"s1","type":"suspension","reason":"r","issuedAt":"x","expiresAt":null,"status":"active"}]}""")
+            path == "/v1/appeals" -> send(200, """{"ok":true,"data":{}}""")
             path == "/v1/sessions/current" -> send(200, """{"ok":true,"data":null}""")
             else -> err(404, "not_found")
         }
@@ -109,5 +113,23 @@ class MerhabaApiTest {
     @Test fun restoreWithSavedTokensGoesToServer() {
         val m = MerhabaAuthModel(MerhabaApi(base, MemoryTokenStore(MTokens("A1", "R1"))), direct)
         m.restore(); assertTrue(m.state is MState.NeedsProfile)
+    }
+
+    @Test fun reportMapsLabelsAndTreatsDuplicateAsDone() {
+        val api = MerhabaApi(base, MemoryTokenStore(MTokens("A1", "R1")))
+        assertEquals("harassment", reportCategory("تحرش أو إساءة")); assertEquals("other", reportCategory("???"))
+        assertTrue(api.report("5b0f0c1e-0000-4000-8000-000000000000", "scam") is Api.Ok)
+        assertEquals(409, (api.report("5b0f0c1e-0000-4000-8000-000000000000", "dup") as Api.Err).status)
+        assertTrue(log.any { it.startsWith("POST /v1/reports auth=Bearer A1") })
+    }
+    @Test fun suspendedSignInLandsOnAppealAndSendsIt() {
+        accessOk = "AP"
+        val m = MerhabaAuthModel(MerhabaApi(base, MemoryTokenStore()), direct)
+        m.googleSignIn("sus", true)
+        val st = m.state as MState.Restricted
+        assertEquals("s1", st.sanctions[0].id)
+        m.appeal("s1", "  "); assertFalse((m.state as MState.Restricted).sent)
+        m.appeal("s1", "mistake"); assertTrue((m.state as MState.Restricted).sent)
+        assertTrue(log.any { it.startsWith("POST /v1/appeals auth=Bearer AP") })
     }
 }
