@@ -1,0 +1,14 @@
+package com.liqa.app
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PushTest {
+    @Test fun pushIsOffWithoutAnApiKey() { assertFalse(Push.configured("")); assertFalse(Push.configured("  ")); assertTrue(Push.configured("k")) }
+    @Test fun channelMatchesTheServer() {
+        assertEquals("merhaba_notices", Push.CHANNEL_ID)
+        val server = java.io.File("../../server/src/notify.ts").takeIf { it.exists() }?.readText()
+        if (server != null) assertTrue(server.contains("channel_id: 'merhaba_notices'"))
+    }
+    @Test fun lockScreenTextIsGeneric() { assertFalse(Push.GENERIC_TEXT.contains("حظر")); assertFalse(Push.GENERIC_TEXT.contains("إيقاف")); assertTrue(Push.GENERIC_TEXT.length < 30) }
+}

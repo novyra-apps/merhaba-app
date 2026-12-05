@@ -71,6 +71,13 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         if (r is Api.Ok) { notices = r.value.second; unread = r.value.first
             if (page == "notices" && r.value.first > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.markNoticesRead() } }
     }
+    // Ask for the notification permission once (Android 13+), then register this device for push if Firebase is configured.
+    val askPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (!Push.configured()) return@LaunchedEffect
+        if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        MerhabaSession.api(ctx)?.let { Push.register(ctx, it) }
+    }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     when {
         vm.screen == Screen.Searching -> SearchingScreen(vm)

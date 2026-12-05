@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -11,14 +13,22 @@ android {
         applicationId = "com.marhaba.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"847844507071-tg72fad7clae88l8g50bg38kgepiuk64.apps.googleusercontent.com\"")
         // Merhaba server base URL (https://...). Empty until a backend exists: the app then keeps the old flow.
         buildConfigField("String", "MERHABA_API_URL", "\"\"")
+        // Firebase (project merhaba-568d8, free Spark plan). The API key lives in app/firebase.properties (gitignored) or FIREBASE_API_KEY.
+        // Without it push stays off and the app works as before. App and project ids are not secret.
+        val fbProps = Properties().also { p -> file("firebase.properties").takeIf { it.exists() }?.inputStream()?.use { p.load(it) } }
+        val fbKey = System.getenv("FIREBASE_API_KEY") ?: fbProps.getProperty("FIREBASE_API_KEY") ?: ""
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$fbKey\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"1:178428755630:android:2fbf8843a01940f07cf73f\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"merhaba-568d8\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"178428755630\"")
         buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://marhaba-server-5qxf.onrender.com/ws\"")
     }
 
@@ -114,5 +124,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.12.2")
     testImplementation(platform("androidx.compose:compose-bom:2024.02.02"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    implementation("com.google.firebase:firebase-messaging:23.4.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
