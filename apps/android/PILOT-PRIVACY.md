@@ -13,3 +13,5 @@ Proposal
 
 ## Recommended evidence-retention scope (decision for the owner, code unchanged)
 Keep for the pilot: live-call reports, bans, blocks and reports about a user, even after that user deletes their data, so a safety review is possible. Do not keep: profile, photos, posts, DMs, which delete-my-data removes. Open point: post-reports the user filed are currently deleted by delete-my-data; recommended to keep them, needs a one-line code change after approval.
+
+> Note: this is our own draft, never legally reviewed. See docs/LEGAL-NOTE.md.
