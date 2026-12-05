@@ -1,7 +1,14 @@
 import Fastify from 'fastify';
 import type { Config } from './config.js';
+import type { Db } from './db.js';
+import type { GoogleVerifier } from './google.js';
+import { authRoutes } from './routes/auth.js';
+import { profileRoutes } from './routes/profile.js';
+import { sessionRoutes } from './routes/sessions.js';
 
-export function buildApp(cfg: Config) {
+export interface Deps { db: Db; google: GoogleVerifier }
+
+export function buildApp(cfg: Config, deps?: Deps) {
   const app = Fastify({ logger: cfg.NODE_ENV !== 'test' });
   // Consistent response envelope for errors.
   app.setErrorHandler((err, _req, reply) => {
@@ -9,5 +16,11 @@ export function buildApp(cfg: Config) {
     reply.status(status).send({ ok: false, error: { code: status === 500 ? 'internal' : 'bad_request', message: status === 500 ? 'Internal error' : err.message } });
   });
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
+  if (deps) {
+    if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
+    authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
+    profileRoutes(app, deps.db, cfg.JWT_SECRET);
+    sessionRoutes(app, deps.db, cfg.JWT_SECRET);
+  }
   return app;
 }

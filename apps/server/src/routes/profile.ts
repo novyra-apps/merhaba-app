@@ -1,0 +1,78 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Db } from '../db.js';
+import { fail, requireUser } from '../http.js';
+
+const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
+const patch = z.object({
+  displayName: z.string().trim().min(1).max(40),
+  bio: z.string().max(280).nullable(),
+  country: cc.nullable(),
+  language: z.string().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/).nullable(),
+  gender: z.enum(['male', 'female', 'other']).nullable(),
+  genderVisible: z.boolean(),
+  birthYear: z.number().int(),
+  profileImage: z.string().url().max(500).refine((u) => u.startsWith('https://'), 'https only').nullable(),
+}).partial().strict();
+const prefs = z.object({
+  preferredCountry: cc.nullable(),
+  preferredLanguage: z.string().max(10).nullable(),
+  preferredGender: z.enum(['any', 'male', 'female']),
+  interests: z.array(z.string().trim().min(1).max(30)).max(10),
+}).partial().strict();
+
+const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, profile_image, verification_status, created_at';
+const mine = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender, genderVisible: r.gender_visible, birthYear: r.birth_year, profileImage: r.profile_image, verificationStatus: r.verification_status, createdAt: r.created_at });
+/** What another user may see: gender only when its owner made it visible. No birth year, email or exact age. */
+export const publicProfile = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender_visible ? r.gender : null, profileImage: r.profile_image });
+
+export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
+  app.get('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const r = (await db.query(`SELECT ${COLS} FROM users WHERE id=$1`, [uid])).rows[0];
+    const p = (await db.query('SELECT preferred_country, preferred_language, preferred_gender, interests FROM user_preferences WHERE user_id=$1', [uid])).rows[0];
+    return { ok: true, data: { ...mine(r), preferences: p ? { preferredCountry: p.preferred_country, preferredLanguage: p.preferred_language, preferredGender: p.preferred_gender, interests: p.interests } : null } };
+  });
+
+  app.patch('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const b = patch.safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
+    const d = b.data;
+    if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
+    const map: Record<string, string> = { displayName: 'display_name', bio: 'bio', country: 'country', language: 'language', gender: 'gender', genderVisible: 'gender_visible', birthYear: 'birth_year', profileImage: 'profile_image' };
+    const sets: string[] = []; const vals: unknown[] = [];
+    for (const [k, col] of Object.entries(map)) if ((d as any)[k] !== undefined) { vals.push((d as any)[k]); sets.push(`${col}=$${vals.length}`); }
+    if (!sets.length) return fail(reply, 400, 'invalid_request', 'Nothing to update');
+    vals.push(uid);
+    const r = (await db.query(`UPDATE users SET ${sets.join(', ')}, updated_at=now() WHERE id=$${vals.length} RETURNING ${COLS}`, vals)).rows[0];
+    return { ok: true, data: mine(r) };
+  });
+
+  app.put('/v1/me/preferences', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const b = prefs.safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
+    const d = b.data;
+    await db.query(
+      `INSERT INTO user_preferences (user_id, preferred_country, preferred_language, preferred_gender, interests)
+       VALUES ($1,$2::char(2),$3::text,COALESCE($4::text,'any'),COALESCE($5::text[],'{}'::text[]))
+       ON CONFLICT (user_id) DO UPDATE SET
+         preferred_country = CASE WHEN $6::boolean THEN $2::char(2) ELSE user_preferences.preferred_country END,
+         preferred_language = CASE WHEN $7::boolean THEN $3::text ELSE user_preferences.preferred_language END,
+         preferred_gender = COALESCE($4::text, user_preferences.preferred_gender),
+         interests = COALESCE($5::text[], user_preferences.interests)`,
+      [uid, d.preferredCountry ?? null, d.preferredLanguage ?? null, d.preferredGender ?? null, d.interests ?? null, d.preferredCountry !== undefined, d.preferredLanguage !== undefined]);
+    return { ok: true, data: {} };
+  });
+
+  // Delete account: soft delete, strip personal data, revoke all sessions' tokens.
+  app.delete('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    await db.query("UPDATE sessions SET status='ended', ended_at=now(), termination_reason='account_deleted' WHERE status IN ('connecting','active') AND $1 IN (participant_one_id, participant_two_id)", [uid]);
+    await db.query("UPDATE users SET account_status='deleted', email=NULL, provider_subject=NULL, display_name='Deleted user', bio=NULL, profile_image=NULL, birth_year=NULL, country=NULL, language=NULL, gender=NULL, updated_at=now() WHERE id=$1", [uid]);
+    await db.query('UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [uid]);
+    await db.query('DELETE FROM matching_queue WHERE user_id=$1', [uid]);
+    return { ok: true, data: {} };
+  });
+}
