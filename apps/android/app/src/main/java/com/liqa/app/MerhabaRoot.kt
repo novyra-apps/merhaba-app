@@ -29,7 +29,7 @@ object MerhabaSession {
 
 /** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
 @Composable
-fun MerhabaRoot(home: @Composable (MProfile, () -> Unit) -> Unit) {
+fun MerhabaRoot(home: @Composable (MProfile, () -> Unit, () -> Unit) -> Unit) {
     val ctx = LocalContext.current
     val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.restore() } }
     val google = remember { GoogleAuthManager(ctx) }
@@ -43,6 +43,6 @@ fun MerhabaRoot(home: @Composable (MProfile, () -> Unit) -> Unit) {
         }
         is MState.NeedsProfile -> MerhabaProfileScreen(s.profile, model.error, true, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
-        is MState.Ready -> home(s.profile) { model.signOut() }
+        is MState.Ready -> home(s.profile, { model.signOut() }, { model.deleteAccount() })
     }
 }

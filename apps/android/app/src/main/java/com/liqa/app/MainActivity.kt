@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liqa.app.ui.CallScreen
@@ -31,7 +32,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (BuildConfig.MERHABA_API_URL.isNotEmpty()) MerhabaRoot { _, _ -> AppRoot() } else AppRoot()
+                    if (BuildConfig.MERHABA_API_URL.isNotEmpty()) MerhabaRoot { profile, out, del -> MerhabaApp(profile, out, del) } else AppRoot()
                 }
             }
         }
@@ -52,5 +53,16 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.Notifications -> NotificationsScreen(vm)
         Screen.PhotoFilters -> PhotoFilterScreen(vm)
         Screen.Thread -> ThreadScreen(vm)
+    }
+}
+
+/** Merhaba mode: discovery home plus the existing search and call screens. The old Liqa shell (posts, messages, coins) is not reachable. */
+@Composable
+fun MerhabaApp(profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit, vm: AppViewModel = viewModel()) {
+    LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
+    when (vm.screen) {
+        Screen.Searching -> SearchingScreen(vm)
+        Screen.Call -> CallScreen(vm)
+        else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, signOut, deleteAccount)
     }
 }

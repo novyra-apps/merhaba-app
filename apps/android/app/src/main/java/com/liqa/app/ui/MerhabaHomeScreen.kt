@@ -1,0 +1,66 @@
+package com.liqa.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.liqa.app.AppViewModel
+import com.liqa.app.MProfile
+
+/** Merhaba discovery screen: profile summary, preferences, START (a real backend match request), connection status. No coins, posts or fake counts. */
+@Composable
+fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit) {
+    val context = LocalContext.current
+    var showFilters by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { g ->
+        if (g[Manifest.permission.CAMERA] == true && g[Manifest.permission.RECORD_AUDIO] == true) vm.startSearch()
+    }
+    fun has() = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("مرحبا", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(listOfNotNull(profile.displayName, profile.country).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "القائمة") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
+                    DropdownMenuItem(text = { Text("حذف الحساب") }, onClick = { menu = false; confirmDelete = true })
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            MatchingContent(
+                filters = vm.matchFilters, conn = vm.conn, statusMessage = vm.statusMessage,
+                onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
+                onRetry = { vm.dismissFailure(); vm.startSearch() },
+                onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
+            )
+        }
+        Button(onClick = { showFilters = true }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(46.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
+            Text(if (vm.matchFilters.activeCount > 0) "تفضيلات المطابقة (${vm.matchFilters.activeCount})" else "تفضيلات المطابقة")
+        }
+    }
+    if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("حذف الحساب؟") },
+        text = { Text("سيُحذف حسابك وبياناتك ولا يمكن التراجع.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text("حذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
+}
