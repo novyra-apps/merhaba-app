@@ -160,8 +160,13 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                 Button(
                     onClick = {
                         if (step < 4) step += 1 else {
+                            // New accounts arrive with country/language unset; the server
+                            // counts the profile complete only when both are set, so infer
+                            // them from the phone's regional settings (never overwriting a
+                            // value the server already has).
+                            val inf = com.liqa.app.LocaleInference.infer(java.util.Locale.getDefault())
                             val fields = JSONObject().put("displayName", name.trim())
-                                .put("country", profile.country ?: JSONObject.NULL).put("language", profile.language ?: JSONObject.NULL)
+                                .put("country", profile.country ?: inf.country ?: JSONObject.NULL).put("language", profile.language ?: inf.language ?: JSONObject.NULL)
                                 .put("gender", gender).put("genderVisible", genderVisible)
                                 .put("birthYear", year).put("birthDate", com.liqa.app.AgeRules.format(year!!, month!!, day!!))
                                 .put("profileImage", if (useGooglePhoto) profile.profileImage ?: JSONObject.NULL else JSONObject.NULL)
