@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liqa.app.ui.CallScreen
 import com.liqa.app.ui.HomeScreen
@@ -205,7 +206,15 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         if (page == "home" || page == "messages" || page == "posts") {
             val navSel = page
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                // Floating glass nav bar (design A "نيون ليلي").
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+                    tonalElevation = 6.dp,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                NavigationBar(containerColor = Color.Transparent) {
                     val itemColors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MerhabaPrimary, selectedTextColor = MerhabaPrimary,
                         indicatorColor = MerhabaPrimary.copy(alpha = 0.16f),
@@ -217,6 +226,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         icon = { Icon(Icons.Filled.Home, null) }, label = { Text("الرئيسية") })
                     NavigationBarItem(selected = navSel == "posts", onClick = { page = "posts" }, colors = itemColors,
                         icon = { Icon(com.liqa.app.ui.MerhabaIconPhoto, null) }, label = { Text("المنشورات") })
+                }
                 }
             }
         }

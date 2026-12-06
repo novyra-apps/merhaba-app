@@ -58,30 +58,32 @@ data class MerhabaPalette(
     val bg: Color, val surface: Color, val surface2: Color, val surface3: Color,
     val primary: Color, val primaryDeep: Color, val gold: Color, val goldDeep: Color,
     val onSurface: Color, val muted: Color, val danger: Color, val outline: Color, val videoBg: Color,
+    /** Second gradient stop for primary CTAs (the "neon" look). */
+    val accent: Color,
 )
 
 private val PaletteEmerald = MerhabaPalette(
     bg = Color(0xFF0B1310), surface = Color(0xFF14211B), surface2 = Color(0xFF1D2E25), surface3 = Color(0xFF24382E),
     primary = Color(0xFF35C89F), primaryDeep = Color(0xFF0E7A60), gold = Color(0xFFE9BE62), goldDeep = Color(0xFFB98A2E),
-    onSurface = Color(0xFFF0F5F1), muted = Color(0xFF96AFA3), danger = Color(0xFFE5606C), outline = Color(0xFF385048), videoBg = Color(0xFF0A100D),
+    onSurface = Color(0xFFF0F5F1), muted = Color(0xFF96AFA3), danger = Color(0xFFE5606C), outline = Color(0xFF385048), videoBg = Color(0xFF0A100D), accent = Color(0xFF35C89F),
 )
 
 private val PaletteNeon = MerhabaPalette(
     bg = Color(0xFF0C0913), surface = Color(0xFF181124), surface2 = Color(0xFF241C33), surface3 = Color(0xFF2F2544),
     primary = Color(0xFF8B5CF6), primaryDeep = Color(0xFF6D28D9), gold = Color(0xFFF5C044), goldDeep = Color(0xFFB98A2E),
-    onSurface = Color(0xFFF4F2FA), muted = Color(0xFF8E86A3), danger = Color(0xFFE5484D), outline = Color(0xFF2A2138), videoBg = Color(0xFF0C0913),
+    onSurface = Color(0xFFF4F2FA), muted = Color(0xFF8E86A3), danger = Color(0xFFE5484D), outline = Color(0xFF2A2138), videoBg = Color(0xFF0C0913), accent = Color(0xFFEC4899),
 )
 
 private val PaletteLight = MerhabaPalette(
     bg = Color(0xFFFFFFFF), surface = Color(0xFFF6F7F9), surface2 = Color(0xFFF3F4F6), surface3 = Color(0xFFE9EBEF),
     primary = Color(0xFF2563EB), primaryDeep = Color(0xFF1D4ED8), gold = Color(0xFFD97706), goldDeep = Color(0xFFB45309),
-    onSurface = Color(0xFF111827), muted = Color(0xFF6B7280), danger = Color(0xFFE5484D), outline = Color(0xFFE5E7EB), videoBg = Color(0xFF0B1220),
+    onSurface = Color(0xFF111827), muted = Color(0xFF6B7280), danger = Color(0xFFE5484D), outline = Color(0xFFE5E7EB), videoBg = Color(0xFF0B1220), accent = Color(0xFF2563EB),
 )
 
 private val PaletteGold = MerhabaPalette(
     bg = Color(0xFF14110B), surface = Color(0xFF1B1710), surface2 = Color(0xFF241E12), surface3 = Color(0xFF2E2617),
     primary = Color(0xFFE3B341), primaryDeep = Color(0xFFB98A2E), gold = Color(0xFFE3B341), goldDeep = Color(0xFFB98A2E),
-    onSurface = Color(0xFFF5EFE3), muted = Color(0xFF9C8F78), danger = Color(0xFFE5484D), outline = Color(0xFF33291A), videoBg = Color(0xFF14110B),
+    onSurface = Color(0xFFF5EFE3), muted = Color(0xFF9C8F78), danger = Color(0xFFE5484D), outline = Color(0xFF33291A), videoBg = Color(0xFF14110B), accent = Color(0xFFF5D67B),
 )
 
 fun merhabaPalette(design: MerhabaDesign): MerhabaPalette = when (design) {
@@ -92,7 +94,7 @@ fun merhabaPalette(design: MerhabaDesign): MerhabaPalette = when (design) {
 }
 
 /** The active design. Set once at app start; screens read the colors below. */
-var MerhabaActiveDesign = MerhabaDesign.EMERALD
+var MerhabaActiveDesign = MerhabaDesign.NEON
 private val P: MerhabaPalette get() = merhabaPalette(MerhabaActiveDesign)
 
 val MerhabaBg get() = P.bg
@@ -110,7 +112,8 @@ val MerhabaOutline get() = P.outline
 /** Video-call chrome behind cameras: same family as the app background, darker. */
 val MerhabaVideoBg get() = P.videoBg
 
-val MerhabaGradient: Brush get() = Brush.linearGradient(listOf(MerhabaPrimaryDeep, MerhabaPrimary))
+val MerhabaAccent get() = P.accent
+val MerhabaGradient: Brush get() = Brush.linearGradient(listOf(MerhabaPrimary, MerhabaAccent))
 val MerhabaGoldGradient: Brush get() = Brush.linearGradient(listOf(MerhabaGoldDeep, MerhabaGold))
 
 private val MerhabaColors get() = (
