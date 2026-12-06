@@ -253,9 +253,10 @@ fun CallChrome(
                     Text(String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            // Clear of the self-view box (top-right, 100dp + 148dp tall) before the side buttons.
+            Spacer(Modifier.height(178.dp))
 
-            // Side buttons under the box. Layout is RTL: start = right edge.
+            // Side buttons under the self-view box. Layout is RTL: start = right edge.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     when (friendStatus) {
