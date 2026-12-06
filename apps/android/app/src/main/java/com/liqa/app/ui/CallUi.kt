@@ -116,7 +116,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                     val v = p.value
                     Box(Modifier.size((110 + 190 * v).dp).alpha((1f - v) * 0.55f).border(2.dp, MerhabaPrimary, CircleShape))
                 }
-                Box(Modifier.size(118.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaDanger))).padding(4.dp)) {
+                Box(Modifier.size(118.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(4.dp)) {
                     Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF152019))) { Avatar(myName, avatar, size = 110.dp) }
                 }
             }
@@ -262,7 +262,7 @@ fun CallChrome(
             // Bottom bar
             Surface(color = Color(0xCC0C1411), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    RoundAction("⏭", "التالي", onNext, MerhabaPrimary, size = 54)
+                    RoundAction("⏭", "التالي", onNext, MerhabaGold, size = 58)
                     RoundAction(if (camOn) "📷" else "🚫", if (camOn) "إيقاف الكاميرا" else "تشغيل الكاميرا", onCam, if (camOn) Dark else Color(0xE6B3263E))
                     RoundAction(if (micOn) "🎤" else "🔇", if (micOn) "إيقاف المايك" else "تشغيل المايك", onMic, if (micOn) Dark else Color(0xE6B3263E))
                     RoundAction("💬", "محادثة", onChat, if (chatOpen) MerhabaPrimary.copy(alpha = 0.7f) else Dark, badge = chatUnread)

@@ -4,27 +4,36 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.liqa.app.AppViewModel
 import com.liqa.app.ConnState
-import com.liqa.app.MatchFilters
 import com.liqa.app.MProfile
+import com.liqa.app.MatchFilters
+import com.liqa.app.loadGooglePhoto
 import com.liqa.app.loadGooglePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Merhaba discovery screen: profile summary, preferences, START (a real backend match request), connection status. No coins, posts or fake counts. */
+/** Merhaba discovery screen: greeting header, hero start button with a pulse, filter chips, quick actions. */
 @Composable
 fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit, onProfile: () -> Unit = {}, onSupport: () -> Unit = {}, unread: Int = 0, onNotices: () -> Unit = {}, onFriends: () -> Unit = {}) {
     val context = LocalContext.current
@@ -52,30 +61,83 @@ fun MerhabaHomeContent(
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(profile.displayName, avatar, 40.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("مرحبا", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(listOfNotNull(profile.displayName, profile.country).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "القائمة") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("ملفي") }, onClick = { menu = false; onProfile() })
-                    DropdownMenuItem(text = { Text(if (unread > 0) "الإشعارات ($unread)" else "الإشعارات") }, onClick = { menu = false; onNotices() })
-                    DropdownMenuItem(text = { Text("الأصدقاء") }, onClick = { menu = false; onFriends() })
-                    DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
-                    DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
-                    DropdownMenuItem(text = { Text("حذف الحساب") }, onClick = { menu = false; confirmDelete = true })
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize()) {
+            // Header: who I am, bell with unread, menu
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clickable(onClick = onProfile), verticalAlignment = Alignment.CenterVertically) {
+                    MerhabaRingAvatar(profile.displayName, avatar, 44)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("أهلاً، ${profile.displayName}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        Text(listOfNotNull(profile.country?.let { countryName(it) }, profile.language?.let { "لغتك: $it" }).joinToString(" · ").ifBlank { "أكمل ملفك الشخصي" },
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                Box {
+                    IconButton(onClick = onNotices) { Icon(Icons.Filled.Notifications, contentDescription = "الإشعارات", tint = MaterialTheme.colorScheme.onSurface) }
+                    if (unread > 0) Box(Modifier.align(Alignment.TopStart).offset(x = 6.dp, y = 6.dp).clip(CircleShape).background(MerhabaGold).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                        Text(if (unread > 9) "9+" else unread.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A05))
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "القائمة", tint = MaterialTheme.colorScheme.onSurface) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text("ملفي") }, onClick = { menu = false; onProfile() })
+                        DropdownMenuItem(text = { Text("الأصدقاء") }, onClick = { menu = false; onFriends() })
+                        DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
+                        DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
+                        DropdownMenuItem(text = { Text("حذف الحساب") }, onClick = { menu = false; confirmDelete = true })
+                    }
                 }
             }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) { MatchingContent(filters, conn, statusMessage, onStart, onRetry, onDismissNotice) }
-        Button(onClick = onFilters, modifier = Modifier.fillMaxWidth().padding(16.dp).height(46.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
-            Text(if (filters.activeCount > 0) "تفضيلات المطابقة (${filters.activeCount})" else "تفضيلات المطابقة")
+
+            if (conn.failure != null || statusMessage != null) {
+                Box(Modifier.padding(horizontal = 20.dp)) { ConnectionNotice(conn, statusMessage, onRetry, onDismissNotice) }
+                Spacer(Modifier.height(8.dp))
+            }
+
+            // Hero: pulsing start
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(contentAlignment = Alignment.Center) {
+                        MerhabaPulseRing(168)
+                        Box(Modifier.size(208.dp).background(MerhabaPrimary.copy(alpha = 0.10f), CircleShape))
+                        Box(Modifier.size(186.dp).background(MerhabaPrimary.copy(alpha = 0.14f), CircleShape))
+                        Box(
+                            Modifier.size(160.dp).background(MerhabaGradient, CircleShape).clickable(onClick = onStart),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF06251D), modifier = Modifier.size(30.dp))
+                                Spacer(Modifier.height(4.dp))
+                                Text("ابدأ الدردشة", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06251D))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Surface(onClick = onFilters, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                            Icon(Icons.Filled.Settings, contentDescription = null, tint = MerhabaPrimary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(filterSummary(filters) + if (filters.activeCount > 0) " (${filters.activeCount})" else "", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("سيُطلب إذن الكاميرا والميكروفون عند أول استخدام", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+
+            // Quick actions
+            Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                MerhabaIconTile(Icons.Filled.Face, "الأصدقاء", onFriends)
+                MerhabaIconTile(Icons.Filled.Notifications, "الإشعارات", onNotices, tint = MerhabaGold, badge = unread)
+                MerhabaIconTile(Icons.Filled.Settings, "الفلاتر", onFilters)
+                MerhabaIconTile(Icons.Filled.MailOutline, "الدعم", onSupport)
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.padding(horizontal = 20.dp)) { SafetyCard() }
+            Spacer(Modifier.height(14.dp))
         }
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("حذف الحساب؟") },

@@ -1,6 +1,11 @@
 package com.liqa.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -18,14 +23,16 @@ import com.liqa.app.MerhabaConfig
 /** Launch screen: brand, a spinner while the backend is checked, and a retry when it does not answer. */
 @Composable
 fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
-        Spacer(Modifier.height(28.dp))
-        if (offline) {
-            Text("ما قدرنا نتصل بالسيرفر. تأكد من الإنترنت وجرّب مرة ثانية.", textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            MerhabaPrimaryButton("إعادة المحاولة", onRetry)
-        } else CircularProgressIndicator(color = MerhabaPrimary)
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
+            Spacer(Modifier.height(28.dp))
+            if (offline) {
+                Text("ما قدرنا نتصل بالسيرفر. تأكد من الإنترنت وجرّب مرة ثانية.", textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                MerhabaPrimaryButton("إعادة المحاولة", onRetry)
+            } else CircularProgressIndicator(color = MerhabaPrimary)
+        }
     }
 }
 
@@ -33,17 +40,39 @@ fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
 @Composable
 fun MerhabaConsentScreen(onAccept: () -> Unit) {
     var tos by remember { mutableStateOf(false) }; var privacy by remember { mutableStateOf(false) }; var rules by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MerhabaScreenHeader("أهلاً بك في مرحبا", subtitle = "دردشة فيديو عشوائية مع أشخاص جدد. للبالغين فقط (18+).")
-        Text("تُستخدم الكاميرا والميكروفون فقط أثناء المكالمة، ولا نسجّل المكالمات.")
-        Text("نحتاج إذن الإشعارات لنخبرك بقرارات الإشراف على حسابك.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MerhabaCard {
-            Check("أوافق على شروط الاستخدام", tos) { tos = it }
-            Check("أوافق على سياسة الخصوصية", privacy) { privacy = it }
-            Check("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال", rules) { rules = it }
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+            MerhabaScreenHeader("أهلاً بك في مرحبا", subtitle = "دردشة فيديو عشوائية مع أشخاص جدد. للبالغين فقط (18+).")
+            Spacer(Modifier.height(16.dp))
+            FeatureRow(Icons.Filled.PlayArrow, "الكاميرا والمايك بس أثناء المكالمة", "ولا نسجّل المكالمات أبداً")
+            FeatureRow(Icons.Filled.Lock, "أمان أولاً", "إبلاغ وحظر بأي لحظة، وإشراف على المخالفات")
+            FeatureRow(Icons.Filled.Notifications, "الإشعارات", "نحتاج إذنها لنخبرك بطلبات الصداقة وقرارات الإشراف")
+            Spacer(Modifier.height(16.dp))
+            GlassCard {
+                Check("أوافق على شروط الاستخدام", tos) { tos = it }
+                Check("أوافق على سياسة الخصوصية", privacy) { privacy = it }
+                Check("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال", rules) { rules = it }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(MerhabaConfig.LEGAL_DRAFT_NOTE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            MerhabaPrimaryButton("متابعة", onAccept, enabled = tos && privacy && rules)
+            Spacer(Modifier.height(20.dp))
         }
-        Text(MerhabaConfig.LEGAL_DRAFT_NOTE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MerhabaPrimaryButton("متابعة", onAccept, enabled = tos && privacy && rules)
+    }
+}
+
+@Composable
+private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = MerhabaPrimary, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -58,12 +87,13 @@ private fun Check(label: String, on: Boolean, set: (Boolean) -> Unit) {
 @Composable
 fun MerhabaSupportScreen(onMail: (String) -> Unit, onBack: () -> Unit) {
     MerhabaScreen("الدعم", onBack = onBack) {
-        MerhabaCard {
-            Text("لأي مشكلة أو سؤال راسلنا على:")
-            Spacer(Modifier.height(6.dp))
+        MerhabaEmptyState(Icons.Filled.MailOutline, "نحنا هون للمساعدة", "لأي مشكلة أو سؤال راسلنا على البريد، ومنرد بأقرب وقت.")
+        GlassCard {
+            Text("بريد الدعم", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
             Text(MerhabaConfig.SUPPORT_EMAIL, fontWeight = FontWeight.SemiBold, color = MerhabaPrimary)
         }
-        Spacer(Modifier.height(12.dp))
-        MerhabaPrimaryButton("إرسال بريد", { onMail(MerhabaConfig.SUPPORT_EMAIL) })
+        Spacer(Modifier.height(14.dp))
+        MerhabaPrimaryButton("إرسال بريد", { onMail(MerhabaConfig.SUPPORT_EMAIL) }, icon = Icons.Filled.Email)
     }
 }

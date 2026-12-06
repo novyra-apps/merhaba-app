@@ -89,7 +89,7 @@ class MerhabaScreensShotTest {
             incoming = listOf(MPeer("i1", "Lina", "أهلاً", "LB", "ar", "female", null)),
             outgoing = listOf(MPeer("o1", "Kareem", null, "EG", "ar", null, null)),
         )
-        screen { MerhabaFriendsScreen(data, {}, {}) {} }
+        screen { MerhabaFriendsScreen(data, {}, {}, {}) }
         shot("m-friends")
     }
 

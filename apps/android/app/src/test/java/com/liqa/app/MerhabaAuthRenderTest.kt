@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import com.liqa.app.ui.*
 import com.liqa.app.ui.MerhabaProfileScreen
@@ -48,9 +49,9 @@ class MerhabaAuthRenderTest {
         var sent: String? = null
         val p = MProfile("u1", "Ali", null, "TR", "ar", "male", false, null, null, null)
         rule.setContent { MerhabaProfileScreen(p, null, false, { sent = it.toString() }, {}, {}) }
-        rule.onNodeWithText("حفظ").assertIsEnabled().performClick()
+        rule.onNodeWithText("حفظ").performScrollTo().assertIsEnabled().performClick()
         assert(sent!!.contains("\"country\":\"TR\"") && sent!!.contains("\"gender\":\"male\""))
-        rule.onNodeWithText("تسجيل الخروج").assertIsEnabled()
+        rule.onNodeWithText("تسجيل الخروج").performScrollTo().assertIsEnabled()
     }
 
     private val prof = MProfile("u1", "Ali", null, "TR", "ar", "male", false, null, null, null)
@@ -58,13 +59,12 @@ class MerhabaAuthRenderTest {
     @Test fun homeShowsProfileStartAndHasNoCoinsOrPosts() {
         var started = 0; var support = 0
         rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, { started++ }, {}, {}, {}, {}, { support++ }, {}, {}) }
-        rule.onNodeWithText("Ali · TR").assertIsDisplayed()
-        rule.onNodeWithText("ابدأ\nالدردشة").performClick()
+        rule.onNodeWithText("أهلاً، Ali").assertIsDisplayed()
+        rule.onNodeWithText("ابدأ الدردشة").performClick()
         assertEquals(1, started)
-        rule.onNodeWithText("تفضيلات المطابقة").assertIsDisplayed()
+        rule.onNodeWithText("الفلاتر").assertIsDisplayed()
         rule.onNodeWithText("المنشورات").assertDoesNotExist(); rule.onNodeWithText("الرسائل").assertDoesNotExist()
-        rule.onNodeWithContentDescription("القائمة").performClick()
-        rule.onNodeWithText("الدعم").performClick(); assertEquals(1, support)
+        rule.onNodeWithContentDescription("الدعم").performClick(); assertEquals(1, support)
     }
     @Test fun homeDeleteNeedsConfirmation() {
         var deleted = 0
@@ -102,6 +102,6 @@ class MerhabaAuthRenderTest {
     }
     @Test fun noticesEmptyState() {
         rule.setContent { MerhabaNoticesScreen(emptyList(), {}) }
-        rule.onNodeWithText("لا توجد إشعارات.").assertIsDisplayed()
+        rule.onNodeWithText("لا توجد إشعارات").assertIsDisplayed()
     }
 }

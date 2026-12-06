@@ -1,6 +1,12 @@
 package com.liqa.app.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,11 +14,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,14 +30,62 @@ import androidx.compose.ui.unit.sp
 
 /** Shared Merhaba components: one look on every screen. Colors come from MerhabaTheme. */
 
+/** Soft aurora: two dim emerald/gold glows floating over the background. Sits behind content. */
+@Composable
+fun MerhabaAurora(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(MerhabaPrimary.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(size.width * 0.85f, size.height * 0.12f), radius = size.width * 0.75f,
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(MerhabaGold.copy(alpha = 0.08f), Color.Transparent),
+                center = Offset(size.width * 0.1f, size.height * 0.55f), radius = size.width * 0.65f,
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(MerhabaPrimaryDeep.copy(alpha = 0.14f), Color.Transparent),
+                center = Offset(size.width * 0.5f, size.height * 1.05f), radius = size.width * 0.9f,
+            )
+        )
+    }
+}
+
+/** Full-screen scaffold: background color + aurora glows + content. */
+@Composable
+fun MerhabaCanvas(content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        MerhabaAurora()
+        content()
+    }
+}
+
+/** Frosted card for content that floats over the aurora or video. */
+@Composable
+fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.055f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+    ) { Column(Modifier.padding(16.dp), content = content) }
+}
+
 /** Brand mark: emerald roundel with the gold م, then the word and (optionally) a tagline. */
 @Composable
 fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(if (large) 96.dp else 72.dp).clip(CircleShape).background(MerhabaGradient),
-            contentAlignment = Alignment.Center,
-        ) { Text("م", fontSize = if (large) 44.sp else 34.sp, fontWeight = FontWeight.Bold, color = MerhabaGold) }
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (large) 112.dp else 86.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.12f)))
+            Box(
+                Modifier.size(if (large) 92.dp else 70.dp).clip(CircleShape).background(MerhabaGradient),
+                contentAlignment = Alignment.Center,
+            ) { Text("م", fontSize = if (large) 42.sp else 32.sp, fontWeight = FontWeight.Bold, color = MerhabaGold) }
+        }
         Spacer(Modifier.height(14.dp))
         Text("مرحبا", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
         Text("MERHABA", fontSize = 11.sp, color = MerhabaGold, letterSpacing = 4.sp)
@@ -40,7 +98,7 @@ fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
 
 /** Primary action: full-width gradient pill. */
 @Composable
-fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, modifier: Modifier = Modifier, gold: Boolean = false) {
+fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, modifier: Modifier = Modifier, gold: Boolean = false, icon: ImageVector? = null) {
     Button(
         onClick = onClick, enabled = enabled && !busy,
         shape = RoundedCornerShape(28.dp),
@@ -51,23 +109,29 @@ fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = t
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         contentPadding = PaddingValues(vertical = 14.dp),
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().height(54.dp),
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF06251D))
-        else Text(text, style = MaterialTheme.typography.labelLarge)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)) }
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
 /** Quiet secondary action, same pill shape. */
 @Composable
-fun MerhabaGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
+fun MerhabaGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, icon: ImageVector? = null) {
     OutlinedButton(
         onClick = onClick, shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (danger) MaterialTheme.colorScheme.error.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline),
         contentPadding = PaddingValues(vertical = 13.dp),
         modifier = modifier.fillMaxWidth().height(50.dp),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    } }
 }
 
 /** Screen header: optional back chevron (right side in RTL) plus the title. */
@@ -87,13 +151,15 @@ fun MerhabaScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: S
     }
 }
 
-/** Standard screen body: background, padding, header, then content. */
+/** Standard screen body: aurora canvas, padding, header, then content. */
 @Composable
 fun MerhabaScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        MerhabaScreenHeader(title, onBack, subtitle)
-        Spacer(Modifier.height(16.dp))
-        content()
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+            MerhabaScreenHeader(title, onBack, subtitle)
+            Spacer(Modifier.height(16.dp))
+            content()
+        }
     }
 }
 
@@ -102,7 +168,7 @@ fun MerhabaScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
 fun MerhabaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) { Column(Modifier.padding(14.dp), content = content) }
 }
@@ -113,4 +179,72 @@ fun MerhabaBadge(text: String, color: Color = MerhabaGold) {
     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.18f))) {
         Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
+}
+
+/** Section label with a small gold tick, used to organize lists and forms. */
+@Composable
+fun MerhabaSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(MerhabaGold))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Quick-action tile: icon in a tonal roundel above a label. */
+@Composable
+fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = MerhabaPrimary, badge: Int = 0) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Surface(
+                onClick = onClick,
+                shape = RoundedCornerShape(20.dp),
+                color = tint.copy(alpha = 0.14f),
+                modifier = Modifier.size(64.dp),
+            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp)) } }
+            if (badge > 0) Box(Modifier.align(Alignment.TopStart).clip(CircleShape).background(MerhabaGold).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                Text(if (badge > 9) "9+" else badge.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A05))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Avatar with a thin emerald-gold gradient ring. */
+@Composable
+fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56) {
+    Box(
+        Modifier.size((size + 6).dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(2.5.dp),
+        contentAlignment = Alignment.Center,
+    ) { Avatar(name, image, size.dp) }
+}
+
+/** Polished empty state: icon in a glow, headline, hint, optional action. */
+@Composable
+fun MerhabaEmptyState(icon: ImageVector, title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size(120.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.10f)))
+            Box(Modifier.size(88.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = MerhabaPrimary, modifier = Modifier.size(38.dp))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(16.dp))
+            MerhabaPrimaryButton(actionLabel, onAction, modifier = Modifier.padding(horizontal = 40.dp))
+        }
+    }
+}
+
+/** Slow pulsing ring behind a hero element, e.g. the start button. */
+@Composable
+fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
+    val t = rememberInfiniteTransition(label = "pulse")
+    val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200), RepeatMode.Restart), label = "pv")
+    Box(Modifier.size((size + 60 * v).dp).border(2.dp, color.copy(alpha = (1f - v) * 0.5f), CircleShape))
 }

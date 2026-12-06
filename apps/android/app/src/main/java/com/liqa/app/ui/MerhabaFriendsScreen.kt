@@ -3,6 +3,13 @@ package com.liqa.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,42 +20,59 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.MFriends
 import com.liqa.app.MPeer
 
-/** Friends, incoming requests (accept/decline) and my sent requests (cancel). */
+/** Friends and requests in two organized tabs. Empty states point back to starting a call. */
 @Composable
-fun MerhabaFriendsScreen(data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit) {
+fun MerhabaFriendsScreen(data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit, onStartCall: () -> Unit = {}) {
+    var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الأصدقاء", onBack = onBack, subtitle = "أضف أصدقاء من شاشة المكالمة") {
         when {
             data == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
-            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (data.incoming.isNotEmpty()) {
-                    item { SectionTitle("طلبات صداقة واردة (${data.incoming.size})") }
-                    items(data.incoming, key = { "in:" + it.id }) { p ->
-                        FriendCard(p, badge = null) {
-                            TextButton(onClick = { onAccept(p) }) { Text("قبول", color = MerhabaPrimary, fontWeight = FontWeight.Bold) }
-                            TextButton(onClick = { onRemove(p) }) { Text("حذف", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else -> {
+                val requests = data.incoming.size + data.outgoing.size
+                TabRow(
+                    selectedTabIndex = tab,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = MerhabaPrimary,
+                    
+                    
+                ) {
+                    Tab(tab == 0, { tab = 0 }) { Text("الأصدقاء (${data.friends.size})", modifier = Modifier.padding(vertical = 12.dp), fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal, color = if (tab == 0) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Tab(tab == 1, { tab = 1 }) { Text("الطلبات ($requests)", modifier = Modifier.padding(vertical = 12.dp), fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal, color = if (tab == 1) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                Spacer(Modifier.height(12.dp))
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (tab == 0) {
+                        if (data.friends.isEmpty()) item {
+                            MerhabaEmptyState(Icons.Filled.Face, "لا يوجد أصدقاء بعد",
+                                "أثناء المكالمة اضغط «إضافة صديق». إذا قبل الطرف الآخر يظهر هنا، وبيظهر شعار «صديق» الذهبي بجانبه بالمكالمات.",
+                                "ابدأ مكالمة", onStartCall)
                         }
-                    }
-                }
-                item { SectionTitle("الأصدقاء (${data.friends.size})") }
-                if (data.friends.isEmpty() && data.incoming.isEmpty() && data.outgoing.isEmpty()) {
-                    item {
-                        MerhabaCard {
-                            Text("لا يوجد أصدقاء بعد.", fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(4.dp))
-                            Text("أثناء المكالمة اضغط «إضافة صديق»، وإذا قبل الطرف الآخر يظهر هنا وبيظهر شعار «صديق» بجانبه بالمكالمات الجاية.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items(data.friends, key = { "fr:" + it.id }) { p ->
+                            FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }) {
+                                IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
                         }
-                    }
-                }
-                items(data.friends, key = { "fr:" + it.id }) { p ->
-                    FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }) {
-                        TextButton(onClick = { onRemove(p) }) { Text("حذف", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                }
-                if (data.outgoing.isNotEmpty()) {
-                    item { SectionTitle("طلبات مرسلة (${data.outgoing.size})") }
-                    items(data.outgoing, key = { "out:" + it.id }) { p ->
-                        FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }) {
-                            TextButton(onClick = { onRemove(p) }) { Text("إلغاء", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        if (data.incoming.isEmpty() && data.outgoing.isEmpty()) item {
+                            MerhabaEmptyState(Icons.Filled.Add, "لا طلبات صداقة",
+                                "طلبات الصداقة الواردة والمرسلة بتظهر هنا.")
+                        }
+                        if (data.incoming.isNotEmpty()) {
+                            item { MerhabaSectionTitle("واردة (${data.incoming.size})") }
+                            items(data.incoming, key = { "in:" + it.id }) { p ->
+                                FriendCard(p, badge = null) {
+                                    IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = "قبول", tint = MerhabaPrimary) }
+                                    IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
+                        }
+                        if (data.outgoing.isNotEmpty()) {
+                            item { MerhabaSectionTitle("مرسلة (${data.outgoing.size})") }
+                            items(data.outgoing, key = { "out:" + it.id }) { p ->
+                                FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }) {
+                                    TextButton(onClick = { onRemove(p) }) { Text("إلغاء", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
                         }
                     }
                 }
@@ -58,24 +82,20 @@ fun MerhabaFriendsScreen(data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-}
-
-@Composable
 private fun FriendCard(p: MPeer, badge: (@Composable () -> Unit)?, actions: @Composable RowScope.() -> Unit) {
     MerhabaCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(p.displayName, null, 44.dp)
-            Spacer(Modifier.width(10.dp))
+            MerhabaRingAvatar(p.displayName, null, 46)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(p.displayName, fontWeight = FontWeight.Bold)
                     badge?.invoke()
                 }
-                if (!p.bio.isNullOrBlank()) Text(p.bio, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                val sub = listOfNotNull(p.country?.let { countryName(it) }, p.bio?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Row(content = actions)
+            Row(content = actions, verticalAlignment = Alignment.CenterVertically)
         }
     }
 }
