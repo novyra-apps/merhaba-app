@@ -13,6 +13,8 @@ import { adminOpsRoutes } from './routes/adminOps.js';
 import { blockRoutes } from './routes/blocks.js';
 import { friendRoutes } from './routes/friends.js';
 import { matchHistoryRoutes } from './routes/matchHistory.js';
+import { postRoutes } from './routes/posts.js';
+import { chatRoutes } from './routes/chats.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
 import { RateLimiter } from './ratelimit.js';
@@ -27,9 +29,12 @@ export function buildApp(cfg: Config, deps?: Deps) {
   });
   // Security headers on every response. The API serves JSON only.
   app.addHook('onSend', async (_req, reply) => {
-    reply.header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
+    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer')
       .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'no-store');
   });
+  // Post photos upload as a raw byte stream (see routes/posts.ts); JSON stays the default everywhere else.
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
   // Per-IP rate limits: general, stricter for sign-in and admin login (brute force and token farming).
   if (cfg.RATE_LIMIT_PER_MIN) {
     const rl = new RateLimiter();
@@ -44,7 +49,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
   // Consistent response envelope for errors.
   app.setErrorHandler((err, _req, reply) => {
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
-    reply.status(status).send({ ok: false, error: { code: status === 500 ? 'internal' : 'bad_request', message: status === 500 ? 'Internal error' : err.message } });
+    const code = status === 500 ? 'internal' : status === 413 ? 'too_large' : 'bad_request';
+    reply.status(status).send({ ok: false, error: { code, message: status === 500 ? 'Internal error' : err.message } });
   });
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
   if (deps) {
@@ -59,6 +65,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     friendRoutes(app, deps.db, cfg.JWT_SECRET);
     matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
+    postRoutes(app, deps.db, cfg.JWT_SECRET);
+    chatRoutes(app, deps.db, cfg.JWT_SECRET);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');
