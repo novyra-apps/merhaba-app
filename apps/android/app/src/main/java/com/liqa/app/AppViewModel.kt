@@ -447,7 +447,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun markChatRead() { chatUnread = 0 }
 
-    fun addPeerFriend() { if (peerInfo.hasProfile) social.addFriend(peerInfo.id) else statusMessage = "ما عنده ملف شخصي محفوظ بعد." }
+    fun addPeerFriend() {
+        if (!peerInfo.hasProfile) { statusMessage = "ما عنده ملف شخصي محفوظ بعد."; return }
+        if (merhaba != null) {
+            val id = peerInfo.id
+            Thread {
+                val res = merhaba.requestFriend(id)
+                mainHandler.post {
+                    statusMessage = when {
+                        res is Api.Ok && res.value == "friends" -> "أنتما صديقان."
+                        res is Api.Ok && res.value == "accepted" -> "أصبحتما صديقين."
+                        res is Api.Ok -> "أُرسل طلب الصداقة."
+                        res is Api.Err && res.error == "blocked" -> "تعذّر إرسال طلب الصداقة."
+                        res is Api.Err && res.error == "signed_out" -> "انتهت الجلسة. سجّل دخول من جديد."
+                        else -> "لم يُرسل الطلب. حاول بعد قليل."
+                    }
+                }
+            }.start()
+        } else social.addFriend(peerInfo.id)
+    }
 
     fun nextMatch() {
         callPhase = CallPhase.Idle

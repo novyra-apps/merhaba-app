@@ -28,6 +28,7 @@ data class MPeer(val id: String, val displayName: String, val bio: String?, val 
 data class MSession(val id: String, val status: String, val peer: MPeer)
 data class MSignIn(val isNewUser: Boolean)
 data class MNotice(val id: String, val type: String, val title: String, val message: String, val read: Boolean, val createdAt: String)
+data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
@@ -142,13 +143,23 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun registerDevice(pushToken: String): Api<Boolean> = authed("PUT", "/v1/me/device", JSONObject().put("token", pushToken)) { true }
     fun endSession(id: String): Api<Boolean> = authed("POST", "/v1/sessions/$id/end") { true }
 
+    /** Friend requests. [requestFriend] returns "requested", "accepted" (they had asked us first) or "friends". */
+    fun friends(): Api<MFriends> = authed("GET", "/v1/friends") { o -> val d = o.getJSONObject("data")
+        MFriends(peers(d.getJSONArray("friends")), peers(d.getJSONArray("incoming")), peers(d.getJSONArray("outgoing"))) }
+    fun requestFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id") { it.getJSONObject("data").getString("status") }
+    fun acceptFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id/accept") { it.getJSONObject("data").getString("status") }
+    /** Declines an incoming request, cancels my own, or unfriends: one call for all three. */
+    fun removeFriend(id: String): Api<Boolean> = authed("DELETE", "/v1/friends/$id") { true }
+
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)
     private fun profile(o: JSONObject) = MProfile(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"),
         o.optBoolean("genderVisible"), if (o.isNull("birthYear")) null else o.getInt("birthYear"), s(o, "profileImage"),
         o.optJSONObject("preferences")?.let { p -> MPrefs(s(p, "preferredCountry"), s(p, "preferredLanguage"), p.getString("preferredGender"), strs(p.optJSONArray("interests"))) })
     private fun strs(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
+    private fun peer(o: JSONObject) = MPeer(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"), s(o, "profileImage"))
+    private fun peers(a: JSONArray) = (0 until a.length()).map { peer(a.getJSONObject(it)) }
     private fun session(o: JSONObject): MSession { val p = o.getJSONObject("peer")
-        return MSession(o.getString("id"), o.getString("status"), MPeer(p.getString("id"), p.getString("displayName"), s(p, "bio"), s(p, "country"), s(p, "language"), s(p, "gender"), s(p, "profileImage"))) }
+        return MSession(o.getString("id"), o.getString("status"), peer(p)) }
 }
 
 /** Expiry of a JWT in epoch ms, or 0 when it cannot be read (then the caller treats it as expired). */

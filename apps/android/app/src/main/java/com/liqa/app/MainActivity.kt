@@ -87,8 +87,14 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
     var notices by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MNotice>?>(null) }
     var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(page) { // refresh on launch and whenever the page changes; one request, not a poll
+    var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
+    var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(page, friendsTick) { // refresh on launch and whenever the page changes; one request, not a poll
         val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
+        if (page == "friends") {
+            val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
+            if (f is Api.Ok) friends = f.value
+        }
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.notices(null) }
         if (r is Api.Ok) { notices = r.value.second; unread = r.value.first
             if (page == "notices" && r.value.first > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.markNoticesRead() } }
@@ -108,8 +114,17 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }) }
         page == "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
             com.liqa.app.ui.MerhabaNoticesScreen(notices) { page = "home" } }
+        page == "friends" -> { androidx.activity.compose.BackHandler { page = "home" }
+            val api = MerhabaSession.api(ctx)
+            val act: (MPeer, Boolean) -> Unit = { p, accept ->
+                Thread {
+                    val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                    if (r is Api.Ok) friendsTick += 1
+                }.start()
+            }
+            com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }) { page = "home" } }
         page == "support" -> { androidx.activity.compose.BackHandler { page = "home" }
             com.liqa.app.ui.MerhabaSupportScreen({ to -> ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$to"))) }, { page = "home" }) }
-        else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" })
+        else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" })
     }
 }

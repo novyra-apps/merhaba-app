@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 
 /** Merhaba discovery screen: profile summary, preferences, START (a real backend match request), connection status. No coins, posts or fake counts. */
 @Composable
-fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit, onProfile: () -> Unit = {}, onSupport: () -> Unit = {}, unread: Int = 0, onNotices: () -> Unit = {}) {
+fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit, onProfile: () -> Unit = {}, onSupport: () -> Unit = {}, unread: Int = 0, onNotices: () -> Unit = {}, onFriends: () -> Unit = {}) {
     val context = LocalContext.current
     var showFilters by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { g ->
@@ -38,7 +38,7 @@ fun MerhabaHomeScreen(vm: AppViewModel, profile: MProfile, signOut: () -> Unit, 
         onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
         onRetry = { vm.dismissFailure(); vm.startSearch() },
         onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
-        onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport, unread = unread, onNotices = onNotices, signOut = signOut, deleteAccount = deleteAccount)
+        onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport, unread = unread, onNotices = onNotices, onFriends = onFriends, signOut = signOut, deleteAccount = deleteAccount)
     if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
 }
 
@@ -48,7 +48,7 @@ fun MerhabaHomeContent(
     profile: MProfile, filters: MatchFilters, conn: ConnState, statusMessage: String?,
     onStart: () -> Unit, onRetry: () -> Unit, onDismissNotice: () -> Unit, onFilters: () -> Unit,
     onProfile: () -> Unit, onSupport: () -> Unit, signOut: () -> Unit, deleteAccount: () -> Unit,
-    avatar: androidx.compose.ui.graphics.ImageBitmap? = null, unread: Int = 0, onNotices: () -> Unit = {},
+    avatar: androidx.compose.ui.graphics.ImageBitmap? = null, unread: Int = 0, onNotices: () -> Unit = {}, onFriends: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -65,6 +65,7 @@ fun MerhabaHomeContent(
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("ملفي") }, onClick = { menu = false; onProfile() })
                     DropdownMenuItem(text = { Text(if (unread > 0) "الإشعارات ($unread)" else "الإشعارات") }, onClick = { menu = false; onNotices() })
+                    DropdownMenuItem(text = { Text("الأصدقاء") }, onClick = { menu = false; onFriends() })
                     DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
                     DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
                     DropdownMenuItem(text = { Text("حذف الحساب") }, onClick = { menu = false; confirmDelete = true })
