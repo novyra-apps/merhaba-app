@@ -15,6 +15,8 @@ object CallWire {
     const val MAX_CHAT = 500
     /** Free visual gifts only. Anything else received is dropped. */
     val Gifts = listOf("🌹", "❤️", "⭐", "🎉")
+    /** Display prices; the server owns the real price list and balance. */
+    val GiftPrices = mapOf("❤️" to 5, "🌹" to 10, "🎉" to 15, "⭐" to 20)
 
     fun encode(m: CallMsg): String = when (m) {
         is CallMsg.Chat -> JSONObject().put("t", "chat").put("x", m.text.take(MAX_CHAT)).toString()

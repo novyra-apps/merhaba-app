@@ -132,7 +132,7 @@ class MerhabaScreensShotTest {
         shot("m-thread")
     }
 
-    @Test fun coins() { screen { com.liqa.app.ui.MerhabaCoinsScreen {} }; shot("m-coins") }
+    @Test fun coins() { screen { com.liqa.app.ui.MerhabaCoinsScreen(123, false, {}, {}) }; shot("m-coins") }
 
     @Test fun history() {
         val items = listOf(

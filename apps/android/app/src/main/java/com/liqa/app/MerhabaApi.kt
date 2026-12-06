@@ -17,9 +17,11 @@ class MemoryTokenStore(var tokens: MTokens? = null) : MTokenStore {
 }
 
 data class MPrefs(val preferredCountry: String?, val preferredLanguage: String?, val preferredGender: String, val interests: List<String>)
+data class MCoins(val coins: Int, val claimAvailableAt: String?, val dailyAmount: Int, val giftPrices: Map<String, Int>)
 data class MProfile(
     val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?,
     val gender: String?, val genderVisible: Boolean, val birthYear: Int?, val profileImage: String?, val prefs: MPrefs?,
+    val coins: Int = 50, val lastCoinClaim: String? = null,
 ) {
     /** A profile is ready for matching once it has a name, country, language and gender. */
     val complete get() = displayName.isNotBlank() && country != null && language != null && gender != null && birthYear != null
@@ -156,6 +158,13 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun health(): Boolean { val r = call("GET", "/v1/health", null, null); return r.code in 200..299 && r.body?.optBoolean("ok") == true }
 
     fun me(): Api<MProfile> = authed("GET", "/v1/me") { profile(it.getJSONObject("data")) }
+
+    /** Balance, next-claim time and server gift prices. */
+    fun coins(): Api<MCoins> = authed("GET", "/v1/coins") { coinsInfo(it.getJSONObject("data")) }
+    /** +25 once per interval; Err("claim_too_early") when not ready. */
+    fun claimDaily(): Api<MCoins> = authed("POST", "/v1/coins/claim-daily") { coinsInfo(it.getJSONObject("data")) }
+    /** Debit the gift price; Err("insufficient_coins") when short. Returns the new balance. */
+    fun spendGift(gift: String): Api<Int> = authed("POST", "/v1/coins/spend", JSONObject().put("gift", gift)) { it.getJSONObject("data").getInt("coins") }
     /** [fields] holds only changed fields: displayName, bio, country, language, gender, genderVisible, birthYear, profileImage. */
     fun saveMe(fields: JSONObject): Api<MProfile> = authed("PATCH", "/v1/me", fields) { profile(it.getJSONObject("data")) }
     fun savePrefs(fields: JSONObject): Api<Boolean> = authed("PUT", "/v1/me/preferences", fields) { true }
@@ -242,7 +251,12 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)
     private fun profile(o: JSONObject) = MProfile(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"),
         o.optBoolean("genderVisible"), if (o.isNull("birthYear")) null else o.getInt("birthYear"), s(o, "profileImage"),
-        o.optJSONObject("preferences")?.let { p -> MPrefs(s(p, "preferredCountry"), s(p, "preferredLanguage"), p.getString("preferredGender"), strs(p.optJSONArray("interests"))) })
+        o.optJSONObject("preferences")?.let { p -> MPrefs(s(p, "preferredCountry"), s(p, "preferredLanguage"), p.getString("preferredGender"), strs(p.optJSONArray("interests"))) },
+        o.optInt("coins", 50), s(o, "lastCoinClaim"))
+    private fun coinsInfo(o: JSONObject): MCoins {
+        val prices = o.optJSONObject("giftPrices")?.let { p -> p.keys().asSequence().associateWith { k -> p.getInt(k) } } ?: emptyMap()
+        return MCoins(o.getInt("coins"), s(o, "claimAvailableAt"), o.optInt("dailyAmount", 25), prices)
+    }
     private fun strs(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
     private fun peer(o: JSONObject) = MPeer(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"), s(o, "profileImage"))
     private fun peers(a: JSONArray) = (0 until a.length()).map { peer(a.getJSONObject(it)) }

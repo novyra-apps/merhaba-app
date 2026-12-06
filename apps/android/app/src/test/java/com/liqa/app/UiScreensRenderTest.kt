@@ -170,10 +170,10 @@ class UiScreensRenderTest {
         shot("waiting-next")
         rule.onNodeWithText("إلغاء").performClick(); assertEquals(1, cancelled)
     }
-    @Test fun giftDialogOffersOnlyFreeGifts() {
+    @Test fun giftDialogShowsPricesAndPicks() {
         val picked = mutableListOf<String>()
         rule.setContent { LiqaTheme { GiftDialog({ picked += it }, {}) } }
-        rule.onNodeWithText("هدايا مجانية للعرض فقط على شاشة الطرف الآخر. لا تُخصم ولا تُشترى.").assertIsDisplayed()
+        rule.onNodeWithText("الهدية بتظهر على شاشة الطرف الآخر وبتنخصم من رصيدك بالعملات.").assertIsDisplayed()
         rule.onNodeWithText("\uD83C\uDF39").performClick(); assertEquals(listOf("\uD83C\uDF39"), picked)
     }
     @Test fun peerProfileDialogShowsFactsAndFriendButton() {

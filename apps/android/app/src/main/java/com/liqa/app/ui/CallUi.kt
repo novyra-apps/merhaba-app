@@ -387,10 +387,15 @@ fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
         title = { Text("أرسل هدية") },
         text = {
             Column {
-                Text("هدايا مجانية للعرض فقط على شاشة الطرف الآخر. لا تُخصم ولا تُشترى.", fontSize = 12.sp, color = MerhabaMuted)
+                Text("الهدية بتظهر على شاشة الطرف الآخر وبتنخصم من رصيدك بالعملات.", fontSize = 12.sp, color = MerhabaMuted)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    CallWire.Gifts.forEach { e -> Text(e, fontSize = 40.sp, modifier = Modifier.clickable { onPick(e) }.padding(6.dp)) }
+                    CallWire.Gifts.forEach { e ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(e) }.padding(6.dp)) {
+                            Text(e, fontSize = 40.sp)
+                            Text("${CallWire.GiftPrices[e] ?: 0}", fontSize = 12.sp, color = MerhabaGold, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         },

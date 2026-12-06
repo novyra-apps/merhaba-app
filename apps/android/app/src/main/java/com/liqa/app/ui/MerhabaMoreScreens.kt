@@ -18,13 +18,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import com.liqa.app.CallWire
 import com.liqa.app.MHistory
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
 
 
 @Composable
-fun MerhabaCoinsScreen(onBack: () -> Unit) {
+fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBack: () -> Unit) {
     MerhabaScreen("العملات", onBack = onBack) {
         MerhabaCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -32,15 +34,38 @@ fun MerhabaCoinsScreen(onBack: () -> Unit) {
                     Icon(Icons.Filled.Star, contentDescription = null, tint = MerhabaGold, modifier = Modifier.size(30.dp))
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("0", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MerhabaGold)
+                Text(coins.toString(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MerhabaGold)
                 Text("رصيدك الحالي", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
-            Text("الشراء غير متوفر حالياً", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("مكافأة يومية", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Text("مرحبا تطبيق مجاني بالكامل: لا توجد مشتريات ولا اشتراكات. ميزات العملات (مثل الهدايا) بتتوفر مجاناً مع التحديثات القادمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("اجمع 25 عملة مجاناً كل يوم واستخدمها بإرسال الهدايا أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = Color(0xFF231A04)), modifier = Modifier.fillMaxWidth()) {
+                Text(if (claiming) "لحظة…" else "اجمع 25 عملة", fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        MerhabaCard {
+            Text("أسعار الهدايا", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                CallWire.Gifts.forEach { g ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(g, fontSize = 28.sp)
+                        Text("${CallWire.GiftPrices[g] ?: 0}", fontSize = 12.sp, color = MerhabaGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        MerhabaCard {
+            Text("الشراء غير متوفر", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("مرحبا تطبيق مجاني بالكامل: لا توجد مشتريات ولا اشتراكات. العملات تنحصل فقط من المكافأة اليومية.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

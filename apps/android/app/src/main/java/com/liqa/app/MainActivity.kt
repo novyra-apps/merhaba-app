@@ -192,14 +192,17 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }
                     social.threadWith?.let { com.liqa.app.ui.MerhabaThreadScreen(social, it) { page = "messages" } } }
                 "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
-                    com.liqa.app.ui.MerhabaCoinsScreen { page = "home" } }
+                    com.liqa.app.ui.MerhabaCoinsScreen(vm.coins, vm.coinsClaiming, { vm.claimDailyCoins() }, { page = "home" }) }
                 "history" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaHistoryScreen(history) { page = "home" } }
                 "photofilters" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaPhotoFiltersScreen(vm) { page = "home" } }
                 "support" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaSupportScreen({ to -> ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$to"))) }, { page = "home" }) }
-                else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, signOut, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" }, { page = "coins" }, { page = "history" }, { page = "photofilters" })
+                else -> {
+                    androidx.compose.runtime.LaunchedEffect(profile.id) { vm.refreshCoins() }
+                    com.liqa.app.ui.MerhabaHomeScreen(vm, profile, signOut, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" }, { page = "coins" }, { page = "history" }, { page = "photofilters" })
+                }
             }
         }
         // Bottom bar: messages on the left, home in the center, posts on the right (order fixed LTR).

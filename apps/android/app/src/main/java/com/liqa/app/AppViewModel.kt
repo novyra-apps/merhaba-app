@@ -30,6 +30,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         VideoFilterState.current = runCatching { MFilter.valueOf(store.beautyFilter) }.getOrDefault(MFilter.NONE)
     }
 
+    /** Server-authoritative coin balance; the local value is only a cache. */
+    fun refreshCoins() {
+        val m = merhaba ?: return
+        if (!m.signedIn) return
+        Thread {
+            val r = m.coins()
+            if (r is Api.Ok) mainHandler.post { coins = r.value.coins; store.coins = r.value.coins }
+        }.start()
+    }
+
+    var coinsClaiming by mutableStateOf(false); private set
+    /** Daily +25. Server refuses when the interval has not passed. */
+    fun claimDailyCoins() {
+        val m = merhaba ?: return
+        if (coinsClaiming) return
+        coinsClaiming = true
+        Thread {
+            val r = m.claimDaily()
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> { coins = r.value.coins; store.coins = r.value.coins; statusMessage = "انضافت ${r.value.dailyAmount} عملة لرصيدك." }
+                    is Api.Err -> statusMessage = if (r.status == 429 || r.error == "claim_too_early") "مكافأتك اليومية لسا بدري عليها، جرّب بعد شوي." else "تعذر جمع المكافأة، تحقق من الاتصال."
+                }
+                coinsClaiming = false
+            }
+        }.start()
+    }
+
     /** Choose the camera beauty filter; persists across restarts. */
     fun setBeautyFilter(f: MFilter) {
         webRtc.beautyFilter = f
@@ -456,8 +484,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun sendGift(emoji: String) {
-        if (webRtc.sendData(CallWire.encode(CallMsg.Gift(emoji)))) giftBurst = GiftBurst(emoji, true, (giftBurst?.n ?: 0) + 1)
-        else statusMessage = "الهدية لم تُرسل: الاتصال لم يكتمل بعد."
+        val m = merhaba
+        if (m == null) { statusMessage = "الهدايا تحتاج اتصالاً بالخادم."; return }
+        Thread {
+            val r = m.spendGift(emoji)
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> {
+                        coins = r.value; store.coins = r.value
+                        if (webRtc.sendData(CallWire.encode(CallMsg.Gift(emoji)))) giftBurst = GiftBurst(emoji, true, (giftBurst?.n ?: 0) + 1)
+                        else statusMessage = "الهدية لم تُرسل: الاتصال لم يكتمل بعد."
+                    }
+                    is Api.Err -> statusMessage = if (r.status == 402 || r.error == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات."
+                        else "تعذر إرسال الهدية، تحقق من الاتصال."
+                }
+            }
+        }.start()
     }
 
     fun toggleCam() {

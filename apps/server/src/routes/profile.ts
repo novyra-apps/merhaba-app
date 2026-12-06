@@ -26,8 +26,8 @@ const prefs = z.object({
   interests: z.array(z.string().trim().min(1).max(30)).max(10),
 }).partial().strict();
 
-const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, birth_date, profile_image, verification_status, created_at';
-const mine = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender, genderVisible: r.gender_visible, birthYear: r.birth_year, birthDate: r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null, profileImage: r.profile_image, verificationStatus: r.verification_status, createdAt: r.created_at });
+const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, birth_date, profile_image, verification_status, created_at, coins, last_coin_claim';
+const mine = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender, genderVisible: r.gender_visible, birthYear: r.birth_year, birthDate: r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null, profileImage: r.profile_image, verificationStatus: r.verification_status, createdAt: r.created_at, coins: r.coins ?? 50, lastCoinClaim: r.last_coin_claim ?? null });
 /** What another user may see: gender only when its owner made it visible. No birth year, email or exact age. */
 export const publicProfile = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender_visible ? r.gender : null, profileImage: r.profile_image });
 
