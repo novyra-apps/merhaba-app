@@ -1,18 +1,64 @@
-# MERHABA
+# MERHABA (مرحبا)
 
-Random video chat for adults. Monorepo.
+Random 1:1 video chat for adults (18+). Google sign-in only. Monorepo.
 
-- `apps/android`: Android app (current 0.2.0 pilot code, being migrated phase by phase)
-- `apps/server`: new TypeScript backend (foundation only: config, migrations runner, health endpoint)
+Current version: **Android 0.6.0** (versionCode 13), backend 0.6.0.
+
+## Layout
+
+- `apps/android`: Android app (Kotlin + Jetpack Compose, WebRTC, minSdk 26, target 34)
+- `apps/server`: TypeScript backend (Fastify, Postgres/Neon, JWT auth, WebSocket signaling)
 - `apps/admin`: admin dashboard (foundation only)
-- `db/migrations`: SQL schema, applied in order
+- `db/migrations`: SQL schema, applied in order (`0001` … `0006`)
 - `infra`: local development files
 
-Status: phase 02 (foundation). Nothing here is deployed. The running pilot server is still the old `marhaba-server`.
+## Deployed state
 
-## Run the checks
-    cd apps/server && npm ci && npm test      # schema and safety-rule tests run on an in-process Postgres (PGlite)
-    cd apps/admin  && npm ci && npm test && npm run build
-    cd apps/android && gradle :app:testDebugUnitTest   # needs JDK 17 and the Android SDK
-The Gradle wrapper jar is not included. Use a local Gradle 8.4 or the CI action.
-Signing keys are never stored in the repo (see apps/android/SIGNING.md).
+- Backend: Render free web service `merhaba-server`, auto-deploys from this repo's `main` (`apps/server` root). Free tier sleeps when idle; the app retries automatically.
+- Database: Neon free Postgres (EU). Migrations are run **manually** with `npm run migrate` against the Neon URL; they are not run by deploys.
+- TURN: Metered free tier (only TURN; no paid relay).
+- Push: Firebase Cloud Messaging when configured; the app works without it.
+
+## Features (0.6.0)
+
+- Animated splash during the sign-in check, then Google sign-in (one tap, Google button with logo).
+- 5-step onboarding: profile info (name + Google photo, editable, no uploads), birth date via day/month/year pickers (18+ enforced client and server side), gender cards, interest cards, permissions explainer.
+- Camera-first home: live front camera behind the UI, big pulsing start button, filters pill (gender / local / preferred + excluded countries / languages), profile avatar + coins (top-right), notifications / camera filters / match history (top-left).
+- Bottom bar: messages (left), home (center), posts (right).
+- Matching: radar search screen with your photo, rotating tips and the active filter state ("global" vs filtered).
+- Call: peer video full screen, self-view small box top-right, peer identity (name, gender icon, age, country flag) on top, peer avatar chip opens their profile, swipe or "next" to skip, in-call text chat, report/block, add friend, gifts.
+- Match history: every connected call is recorded (`/v1/match-history`) and listed in the app with time and duration.
+- Notifications screen split into app activity vs system (warnings/sanctions).
+- Friends: requests, accept/remove; friends tab inside messages.
+- Moderation: auto-suspend at 3 distinct reporters in 24h, sanctions + appeal flow, 14-day account-deletion grace.
+
+## Honest gaps (not built yet)
+
+- Posts feed: placeholder screen only ("coming next update"). No backend.
+- Friend-to-friend messaging: placeholder; only in-call text chat exists. Friends list itself is real.
+- Camera beauty filters: placeholder page; no filter engine.
+- Coins: balance display only. No purchases, no paywall, by design.
+- Device verification: releases are checked with unit tests and JVM renders, not on-device QA.
+
+## Build and test
+
+Server:
+
+    cd apps/server && npm ci && npm test          # runs on in-process Postgres (PGlite)
+    npm run typecheck
+    npm run migrate                               # needs DATABASE_URL in the environment
+
+Android (needs JDK 17, Android SDK 34, Gradle 8.4; `local.properties` with `sdk.dir`):
+
+    cd apps/android && gradle --max-workers=1 --no-daemon assembleDebug testDebugUnitTest
+
+- Unit + JVM render tests: 118 tests, and `app/build/shots2/` holds a rendered PNG per screen.
+- Debug APKs land in `app/build/outputs/apk/debug/` (arm64-v8a, x86_64, universal).
+- The Gradle wrapper jar is not included; use a local Gradle 8.4.
+- Signing keys are never stored in the repo (see `apps/android/SIGNING.md`).
+
+## Rules that shape this repo
+
+- Free tools only: no paid hosting, no in-app purchases, no paywall.
+- Privacy: no photo uploads (Google photo URL only), no screenshot/screen-record inside calls (FLAG_SECURE), notices shown in-app only.
+- Legal texts (privacy, terms, community rules) are in-app drafts, not lawyer-reviewed.
