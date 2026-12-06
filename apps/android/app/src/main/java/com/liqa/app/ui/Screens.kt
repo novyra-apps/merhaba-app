@@ -347,7 +347,7 @@ fun CallScreen(vm: AppViewModel) {
                 filter = vm.webRtc.beautyFilter,
                 showFilters = showFilters,
                 onToggleFilters = { showFilters = !showFilters },
-                onFilter = { vm.webRtc.beautyFilter = it },
+                onFilter = { vm.setBeautyFilter(it) },
             )
         }
     }

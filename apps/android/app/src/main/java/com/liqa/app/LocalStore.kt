@@ -37,6 +37,11 @@ class LocalStore(context: Context) {
         get() = prefs.getInt("coins", 50) // starter balance
         set(v) = prefs.edit().putInt("coins", v).apply()
 
+    /** Last chosen camera beauty filter (MFilter.name). */
+    var beautyFilter: String
+        get() = prefs.getString("beauty_filter", "NONE") ?: "NONE"
+        set(v) = prefs.edit().putString("beauty_filter", v).apply()
+
     var serverUrl: String
         get() = prefs.getString("server_url", "") ?: ""
         set(v) = prefs.edit().putString("server_url", v).apply()

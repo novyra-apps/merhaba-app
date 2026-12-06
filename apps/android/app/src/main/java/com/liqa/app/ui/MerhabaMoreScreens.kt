@@ -109,7 +109,7 @@ fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit)
                 Surface(
                     color = if (selected) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.clickable { vm.webRtc.beautyFilter = f }
+                    modifier = Modifier.clickable { vm.setBeautyFilter(f) }
                 ) {
                     Text(
                         f.label,

@@ -100,7 +100,7 @@ fun MerhabaHomeContent(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Surface(onClick = onCoins, shape = RoundedCornerShape(20.dp), color = Color(0xB3202823)) {
+            Surface(onClick = onCoins, shape = RoundedCornerShape(20.dp), color = MerhabaSurface2.copy(alpha = 0.85f)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Star, contentDescription = "العملات", tint = MerhabaGold, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
@@ -124,17 +124,19 @@ fun MerhabaHomeContent(
         // Center: connection notice (if any) and the big start button.
         Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (statusMessage != null) {
-                Surface(color = Color(0xF2152019), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                Surface(color = MerhabaSurface2.copy(alpha = 0.95f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                     Text(statusMessage, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.scale(heroScale)) {
-                Box(Modifier.size(168.dp).clip(CircleShape).background(Brush.radialGradient(listOf(MerhabaPrimary.copy(alpha = 0.35f), Color.Transparent))))
-                Surface(onClick = onStart, shape = CircleShape, color = MerhabaPrimary, modifier = Modifier.size(128.dp)) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF06251D), modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.height(2.dp))
-                        Text("ابدأ المطابقة", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06251D), textAlign = TextAlign.Center)
+                Box(Modifier.size(176.dp).clip(CircleShape).background(Brush.radialGradient(listOf(MerhabaAccent.copy(alpha = 0.45f), MerhabaPrimary.copy(alpha = 0.18f), Color.Transparent))))
+                Surface(onClick = onStart, shape = CircleShape, modifier = Modifier.size(132.dp), color = Color.Transparent) {
+                    Box(Modifier.fillMaxSize().background(MerhabaGradient), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(2.dp))
+                            Text("ابدأ المطابقة", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
@@ -142,7 +144,7 @@ fun MerhabaHomeContent(
 
         // Above the bottom bar: match filters button.
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(onClick = onFilters, shape = RoundedCornerShape(20.dp), color = Color(0xB3202823)) {
+            Surface(onClick = onFilters, shape = RoundedCornerShape(20.dp), color = MerhabaSurface2.copy(alpha = 0.85f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Icon(Icons.Filled.Settings, contentDescription = null, tint = MerhabaPrimary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))

@@ -25,6 +25,16 @@ data class GiftBurst(val emoji: String, val mine: Boolean, val n: Int)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val store = LocalStore(app)
+
+    init {
+        VideoFilterState.current = runCatching { MFilter.valueOf(store.beautyFilter) }.getOrDefault(MFilter.NONE)
+    }
+
+    /** Choose the camera beauty filter; persists across restarts. */
+    fun setBeautyFilter(f: MFilter) {
+        webRtc.beautyFilter = f
+        store.beautyFilter = f.name
+    }
     val auth = GoogleAuthManager(app)
 
     var screen by mutableStateOf(
