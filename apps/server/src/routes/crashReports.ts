@@ -21,6 +21,8 @@ export function crashReportRoutes(app: FastifyInstance, db: Db, secret: string) 
     if (!b.success) return fail(reply, 400, 'invalid_request', 'appVersion and trace required');
     await db.query('INSERT INTO crash_reports (user_id, kind, app_version, android_sdk, trace) VALUES ($1,$2,$3,$4,$5)',
       [uid, b.data.kind, b.data.appVersion, b.data.androidSdk, b.data.trace]);
+    // Retention: diagnostics expire after 30 days, enforced on every insert (no cron needed).
+    await db.query("DELETE FROM crash_reports WHERE created_at < now() - interval '30 days'");
     return { ok: true, data: {} };
   });
 }

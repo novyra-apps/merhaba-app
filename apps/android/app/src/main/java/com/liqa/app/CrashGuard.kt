@@ -9,9 +9,11 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 /**
- * Debug builds only: capture uncaught exceptions (and guarded call-start
- * failures) to a file so the next launch can show the trace. Privacy: the
- * file stays on the device, is never uploaded, and is deleted once shown.
+ * Captures uncaught exceptions (and last abnormal system exit) to a private file.
+ * The next launch uploads it once as diagnostics via Diag (/v1/crash-report,
+ * 30-day retention, own account only) and deletes the local copy after upload.
+ * Traces are stack traces and fixed event names only: no message content,
+ * no contact identifiers, no profile data.
  */
 object CrashGuard {
     private const val FILE = "last_crash.txt"

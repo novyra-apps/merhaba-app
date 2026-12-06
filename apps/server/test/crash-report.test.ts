@@ -36,4 +36,24 @@ describe('crash reports', () => {
     const anon = await app.inject({ method: 'POST', url: '/v1/crash-report', payload: { appVersion: '0.6.1', trace: 'x'.repeat(20) } });
     expect(anon.statusCode).toBe(401);
   });
+
+  it('expires diagnostics older than 30 days on the next insert', async () => {
+    const t = await acct('cr_b');
+    await db.query("INSERT INTO crash_reports (user_id, kind, app_version, android_sdk, trace, created_at) VALUES (NULL,'crash','0.5.0',30,$1, now() - interval '31 days')", ['old trace older than retention']);
+    await db.query("INSERT INTO crash_reports (user_id, kind, app_version, android_sdk, trace, created_at) VALUES (NULL,'crash','0.5.9',30,$1, now() - interval '29 days')", ['recent trace inside retention']);
+    const ok = await app.inject({ method: 'POST', url: '/v1/crash-report', headers: H(t), payload: { kind: 'crash', appVersion: '0.6.4', androidSdk: 34, trace: 'fresh crash trace body' } });
+    expect(ok.statusCode).toBe(200);
+    const traces = (await db.query('SELECT trace FROM crash_reports')).rows.map((r: any) => r.trace as string);
+    expect(traces.some((x: string) => x.includes('31 days') || x === 'old trace older than retention')).toBe(false);
+    expect(traces).toContain('recent trace inside retention');
+    expect(traces).toContain('fresh crash trace body');
+  });
+
+  it('offers no read endpoint for crash data', async () => {
+    const t = await acct('cr_c');
+    for (const url of ['/v1/crash-report', '/v1/crash-reports', '/v1/me/crash-reports']) {
+      const r = await app.inject({ method: 'GET', url, headers: H(t) });
+      expect(r.statusCode).toBe(404);
+    }
+  });
 });
