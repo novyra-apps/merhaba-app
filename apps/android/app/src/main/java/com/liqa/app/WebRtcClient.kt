@@ -107,8 +107,8 @@ class WebRtcClient(
         )
         // Diagnostic build: software codecs only (no MediaCodec), to rule out hardware encoder crashes.
         factory = PeerConnectionFactory.builder()
-            .setVideoEncoderFactory(org.webrtc.SoftwareVideoEncoderFactory())
-            .setVideoDecoderFactory(org.webrtc.SoftwareVideoDecoderFactory())
+            .setVideoEncoderFactory(Vp8OnlyEncoderFactory())
+            .setVideoDecoderFactory(Vp8OnlyDecoderFactory())
             .createPeerConnectionFactory()
         cr("factory_ready")
     }
@@ -364,3 +364,21 @@ fun candidateToJson(candidate: IceCandidate): JSONObject =
         .put("sdpMid", candidate.sdpMid)
         .put("sdpMLineIndex", candidate.sdpMLineIndex)
         .put("candidate", candidate.sdp)
+
+
+/** Only VP8 in software: one codec on both sides, no MediaCodec, no VP9/AV1 paths. */
+class Vp8OnlyEncoderFactory : org.webrtc.VideoEncoderFactory {
+    private val d = org.webrtc.SoftwareVideoEncoderFactory()
+    override fun createEncoder(info: org.webrtc.VideoCodecInfo): org.webrtc.VideoEncoder? =
+        if (info.name.equals("VP8", true)) d.createEncoder(info) else null
+    override fun getSupportedCodecs(): Array<org.webrtc.VideoCodecInfo> =
+        d.supportedCodecs.filter { it.name.equals("VP8", true) }.toTypedArray()
+}
+
+class Vp8OnlyDecoderFactory : org.webrtc.VideoDecoderFactory {
+    private val d = org.webrtc.SoftwareVideoDecoderFactory()
+    override fun createDecoder(info: org.webrtc.VideoCodecInfo): org.webrtc.VideoDecoder? =
+        if (info.name.equals("VP8", true)) d.createDecoder(info) else null
+    override fun getSupportedCodecs(): Array<org.webrtc.VideoCodecInfo> =
+        d.supportedCodecs.filter { it.name.equals("VP8", true) }.toTypedArray()
+}
