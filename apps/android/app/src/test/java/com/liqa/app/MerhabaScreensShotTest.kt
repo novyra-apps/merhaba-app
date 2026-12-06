@@ -65,7 +65,7 @@ class MerhabaScreensShotTest {
         shot("m-home")
     }
 
-    @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null, {}, filtersLine = "بحث عالمي: مع الجميع") }; shot("m-searching") }
+    @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null, filtersLine = "بحث عالمي: مع الجميع") {} }; shot("m-searching") }
 
     private val sara = PeerInfo(id = "ab12ab12ab12ab12", name = "Sara", gender = "female", age = 24, country = "TR", interests = listOf("Music"))
 

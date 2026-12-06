@@ -135,8 +135,9 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {
-        com.liqa.app.ui.SearchingContent(vm.conn, profile.displayName, myPhoto, { vm.cancelSearch() },
-            filtersLine = if (vm.matchFilters.isDefault) "بحث عالمي: مع الجميع" else "بحث بفلاتر: " + com.liqa.app.ui.filterSummary(vm.matchFilters))
+        com.liqa.app.ui.SearchingContent(vm.conn, profile.displayName, myPhoto,
+            filtersLine = if (vm.matchFilters.isDefault) "بحث عالمي: مع الجميع" else "بحث بفلاتر: " + com.liqa.app.ui.filterSummary(vm.matchFilters),
+            onCancel = { vm.cancelSearch() })
         return
     }
     if (vm.screen == Screen.Call) { CallScreen(vm); return }
