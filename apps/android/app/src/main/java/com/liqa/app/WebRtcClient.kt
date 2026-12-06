@@ -95,23 +95,29 @@ class WebRtcClient(
         return base + extra
     }
 
+    private fun cr(l: String) = CrashGuard.crumb(context, l)
+
     @Synchronized
     fun init() {
         if (factory != null) return
+        cr("factory_init_begin")
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(context)
                 .createInitializationOptions()
         )
+        // Diagnostic build: software codecs only (no MediaCodec), to rule out hardware encoder crashes.
         factory = PeerConnectionFactory.builder()
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
-            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .setVideoEncoderFactory(org.webrtc.SoftwareVideoEncoderFactory())
+            .setVideoDecoderFactory(org.webrtc.SoftwareVideoDecoderFactory())
             .createPeerConnectionFactory()
+        cr("factory_ready")
     }
 
     @Synchronized
     fun startLocalMedia(localRenderer: SurfaceViewRenderer) {
         val f = factory ?: return
         if (localVideoTrack != null) return
+        cr("local_media_begin")
 
         surfaceTextureHelper = SurfaceTextureHelper.create("CaptureThread", eglBase.eglBaseContext)
         val enumerator = Camera2Enumerator(context)
@@ -122,19 +128,22 @@ class WebRtcClient(
 
         videoSource = f.createVideoSource(capturer.isScreencast)
         capturer.initialize(surfaceTextureHelper, context, videoSource!!.capturerObserver)
-        capturer.startCapture(1280, 720, 30)
+        cr("capture_start"); capturer.startCapture(640, 480, 24); cr("capture_started")
 
         localVideoTrack = f.createVideoTrack("liqa_video", videoSource).apply {
             addSink(localRenderer)
         }
 
+        cr("audio_begin")
         audioSource = f.createAudioSource(MediaConstraints())
         localAudioTrack = f.createAudioTrack("liqa_audio", audioSource)
+        cr("local_media_ready")
     }
 
     @Synchronized
     fun createPeerConnection(remoteRenderer: SurfaceViewRenderer, initiator: Boolean = false) {
         val f = factory ?: return
+        cr("pc_create_begin")
         closePeerConnectionOnly()
 
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers()).apply {
@@ -157,6 +166,7 @@ class WebRtcClient(
             override fun onRenegotiationNeeded() {}
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                cr("ice_" + state)
                 if (state == PeerConnection.IceConnectionState.FAILED ||
                     state == PeerConnection.IceConnectionState.DISCONNECTED
                 ) {
@@ -168,6 +178,7 @@ class WebRtcClient(
 
             override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
                 val track = receiver?.track()
+                cr("remote_track")
                 if (track is VideoTrack) {
                     remoteVideoTrack = track
                     track.addSink(remoteRenderer)
@@ -180,6 +191,7 @@ class WebRtcClient(
             peerConnection?.createDataChannel("liqa-chat", DataChannel.Init().apply { ordered = true })?.let { attachChannel(it) }
         }
 
+        cr("pc_created")
         val streamId = "liqa_stream"
         localVideoTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
         localAudioTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
@@ -187,6 +199,7 @@ class WebRtcClient(
 
     fun createOffer() {
         val pc = peerConnection ?: return
+        cr("offer_begin")
         val constraints = MediaConstraints().apply {
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
@@ -201,6 +214,7 @@ class WebRtcClient(
 
     fun createAnswer() {
         val pc = peerConnection ?: return
+        cr("answer_begin")
         val constraints = MediaConstraints().apply {
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
@@ -312,6 +326,7 @@ class WebRtcClient(
 
     @Synchronized
     fun close() {
+        cr("close_begin")
         closePeerConnectionOnly()
         try {
             videoCapturer?.stopCapture()
@@ -325,6 +340,7 @@ class WebRtcClient(
         videoSource?.dispose(); videoSource = null
         surfaceTextureHelper?.dispose(); surfaceTextureHelper = null
         factory?.dispose(); factory = null
+        cr("call_closed")
     }
 
     open class SimpleSdpObserver : SdpObserver {

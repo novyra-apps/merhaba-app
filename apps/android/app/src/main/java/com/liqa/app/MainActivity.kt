@@ -39,9 +39,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashGuard.install(this)
+        CrashGuard.crumb(this, "app_start")
         setContent {
             val appCtx = LocalContext.current
-            val crash = remember { mutableStateOf(CrashGuard.take(appCtx) ?: CrashGuard.lastAbnormalExit(appCtx)) }
+            val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.take(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
             crash.value?.let { trace ->
                 AlertDialog(
                     onDismissRequest = { crash.value = null },

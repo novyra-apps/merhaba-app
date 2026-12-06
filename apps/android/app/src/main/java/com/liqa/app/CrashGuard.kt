@@ -91,6 +91,31 @@ object CrashGuard {
         else -> "OTHER"
     }
 
+    private const val CRUMBS = "crumbs.txt"
+
+    /** Appends a step marker; survives native crashes because it is written immediately. */
+    @Synchronized
+    fun crumb(context: Context, label: String) {
+        try {
+            val f = File(context.applicationContext.filesDir, CRUMBS)
+            if (f.exists() && f.length() > 8000) f.writeText(f.readLines().takeLast(30).joinToString("\n") + "\n")
+            f.appendText(System.currentTimeMillis().toString().takeLast(7) + " " + label + "\n")
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Last steps of a previous run that did not end cleanly; deleted once read. */
+    fun takeCrumbs(context: Context): String? {
+        val f = File(context.filesDir, CRUMBS)
+        if (!f.exists()) return null
+        val lines = try { f.readLines() } catch (_: Exception) { emptyList() }
+        f.delete()
+        if (lines.isEmpty()) return null
+        val last = lines.last()
+        if (last.endsWith("call_closed") || last.endsWith("app_start")) return null
+        return "last steps before exit:\n" + lines.takeLast(15).joinToString("\n")
+    }
+
     /** Returns and deletes the stored trace, or null when there is none. */
     fun take(context: Context): String? {
         val f = File(context.filesDir, FILE)
