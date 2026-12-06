@@ -189,6 +189,39 @@ fun MerhabaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
     ) { Column(Modifier.padding(14.dp), content = content) }
 }
 
+/** Arabic relative time for server ISO timestamps: الآن، قبل ٥ د، قبل ساعتين، أمس، then the date. */
+fun relTime(iso: String): String {
+    val t = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull() ?: return iso.take(16).replace('T', ' ')
+    val m = (System.currentTimeMillis() - t) / 60000
+    return when {
+        m < 1 -> "الآن"
+        m < 60 -> "قبل $m د"
+        m < 60 * 24 -> "قبل ${m / 60} س"
+        m < 60 * 48 -> "أمس"
+        else -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(t))
+    }
+}
+
+/** Pulsing placeholder card shown while a feed loads (Instagram-style skeleton). */
+@Composable
+fun MerhabaSkeletonCard() {
+    val t = rememberInfiniteTransition(label = "sk")
+    val a by t.animateFloat(0.4f, 0.9f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ska")
+    MerhabaCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = a)))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Box(Modifier.width(120.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = a)))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(70.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = a)))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = a)))
+    }
+}
+
 /** Segmented control: one selected pill sliding inside a rounded track. */
 @Composable
 fun MerhabaSubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {

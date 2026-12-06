@@ -61,7 +61,7 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(n.message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.height(3.dp))
-                                    Text(n.createdAt.take(16).replace('T', ' '), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(relTime(n.createdAt), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

@@ -64,7 +64,7 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
                                 h.peerCountry?.let { flagEmoji(it).takeIf { f -> f.isNotEmpty() }?.let { f -> parts += f } }
                                 Text((h.peerName ?: "ضيف") + if (parts.isEmpty()) "" else "، " + parts.joinToString(" "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(2.dp))
-                                Text(h.connectedAt.take(16).replace('T', ' ') + (h.durationSeconds?.let { " · ${it / 60}:${"%02d".format(it % 60)}" } ?: ""), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(relTime(h.connectedAt) + (h.durationSeconds?.let { " · ${it / 60}:${"%02d".format(it % 60)}" } ?: ""), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
