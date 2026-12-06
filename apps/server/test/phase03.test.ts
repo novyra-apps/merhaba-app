@@ -112,6 +112,12 @@ describe('profile', () => {
     expect((await call('PATCH', '/v1/me', a.accessToken, { accountStatus: 'banned' })).statusCode).toBe(400);
     expect((await call('PATCH', '/v1/me', a.accessToken, {})).statusCode).toBe(400);
   });
+  it('accepts Arabic-Indic digits in birthDate (old Android locale bug)', async () => {
+    const a = await login('p3', 'locale');
+    const r = await call('PATCH', '/v1/me', a.accessToken, { birthDate: '١٩٩٦-٠٨-٠٥', birthYear: 1996 });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().data.birthDate).toBe('1996-08-05');
+  });
   it('updates preferences with partial semantics', async () => {
     const a = await login('p3', 'pref');
     await call('PUT', '/v1/me/preferences', a.accessToken, { preferredCountry: 'de', interests: ['music'] });

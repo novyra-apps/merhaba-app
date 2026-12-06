@@ -6,6 +6,8 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 
 const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
+/** Older Android builds formatted dates with the phone locale, producing Arabic-Indic digits. Normalize to ASCII before validating. */
+const asciiDigits = (s: string) => s.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0));
 const patch = z.object({
   displayName: z.string().trim().min(1).max(40),
   bio: z.string().max(280).nullable(),
@@ -39,7 +41,9 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
 
   app.patch('/v1/me', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
-    const b = patch.safeParse(req.body);
+    const body = req.body as Record<string, unknown>;
+    if (body && typeof body.birthDate === 'string') body.birthDate = asciiDigits(body.birthDate);
+    const b = patch.safeParse(body);
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
     if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');

@@ -163,7 +163,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                             val fields = JSONObject().put("displayName", name.trim())
                                 .put("country", profile.country ?: JSONObject.NULL).put("language", profile.language ?: JSONObject.NULL)
                                 .put("gender", gender).put("genderVisible", genderVisible)
-                                .put("birthYear", year).put("birthDate", "%04d-%02d-%02d".format(year!!, month!!, day!!))
+                                .put("birthYear", year).put("birthDate", com.liqa.app.AgeRules.format(year!!, month!!, day!!))
                                 .put("profileImage", if (useGooglePhoto) profile.profileImage ?: JSONObject.NULL else JSONObject.NULL)
                             val prefs = JSONObject().put("interests", org.json.JSONArray(interests.toList()))
                             onDone(fields, prefs)
