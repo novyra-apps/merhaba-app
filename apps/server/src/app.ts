@@ -12,6 +12,7 @@ import { adminRoutes } from './routes/admin.js';
 import { adminOpsRoutes } from './routes/adminOps.js';
 import { blockRoutes } from './routes/blocks.js';
 import { friendRoutes } from './routes/friends.js';
+import { matchHistoryRoutes } from './routes/matchHistory.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
 import { RateLimiter } from './ratelimit.js';
@@ -57,6 +58,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     sessionRoutes(app, deps.db, cfg.JWT_SECRET);
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     friendRoutes(app, deps.db, cfg.JWT_SECRET);
+    matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');

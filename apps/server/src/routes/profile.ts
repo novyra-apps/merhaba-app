@@ -14,6 +14,7 @@ const patch = z.object({
   gender: z.enum(['male', 'female', 'other']).nullable(),
   genderVisible: z.boolean(),
   birthYear: z.number().int(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   profileImage: z.string().url().max(500).refine((u) => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(h.hostname); } catch { return false; } }, 'Only Google profile photo URLs are accepted').nullable(),
 }).partial().strict();
 const prefs = z.object({
@@ -42,7 +43,12 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
     if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
-    const map: Record<string, string> = { displayName: 'display_name', bio: 'bio', country: 'country', language: 'language', gender: 'gender', genderVisible: 'gender_visible', birthYear: 'birth_year', profileImage: 'profile_image' };
+    if (d.birthDate !== undefined) {
+      const bd = new Date(d.birthDate + 'T00:00:00Z');
+      const age = (Date.now() - bd.getTime()) / (365.25 * 24 * 3600 * 1000);
+      if (Number.isNaN(bd.getTime()) || age < 18 || age > 120) return fail(reply, 400, 'under_age', 'You must be 18 or older');
+    }
+    const map: Record<string, string> = { displayName: 'display_name', bio: 'bio', country: 'country', language: 'language', gender: 'gender', genderVisible: 'gender_visible', birthYear: 'birth_year', birthDate: 'birth_date', profileImage: 'profile_image' };
     const sets: string[] = []; const vals: unknown[] = [];
     for (const [k, col] of Object.entries(map)) if ((d as any)[k] !== undefined) { vals.push((d as any)[k]); sets.push(`${col}=$${vals.length}`); }
     if (!sets.length) return fail(reply, 400, 'invalid_request', 'Nothing to update');
