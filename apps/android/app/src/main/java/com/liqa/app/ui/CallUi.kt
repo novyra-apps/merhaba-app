@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,11 +151,11 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
 }
 
 @Composable
-private fun RoundAction(glyph: String, label: String, onClick: () -> Unit, tint: Color = Dark, size: Int = 50, badge: Int = 0, testTag: String = "") {
+private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, tint: Color = Dark, size: Int = 50, badge: Int = 0, testTag: String = "") {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(2.dp)) {
         Box(contentAlignment = Alignment.TopEnd) {
             Box(Modifier.size(size.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-                Text(glyph, fontSize = (size * 0.42f).sp, color = Color.White)
+                Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size((size * 0.46f).dp))
             }
             if (badge > 0) Box(Modifier.size(18.dp).clip(CircleShape).background(MerhabaDanger), contentAlignment = Alignment.Center) {
                 Text(if (badge > 9) "9+" else badge.toString(), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
@@ -264,16 +265,16 @@ fun CallChrome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     when (friendStatus) {
-                        "friends" -> RoundAction("♥", "صديق", {}, MerhabaGold)
-                        "requested" -> RoundAction("✓", "طلب مُرسل", {}, MerhabaMuted)
-                        else -> RoundAction("＋", "إضافة صديق", onFriend, MerhabaPrimary)
+                        "friends" -> RoundAction(MIcons.Heart, "صديق", {}, MerhabaGold)
+                        "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, MerhabaMuted)
+                        else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, MerhabaPrimary)
                     }
-                    RoundAction("🎁", "هدية", onGift, Dark)
+                    RoundAction(MIcons.Gift, "هدية", onGift, Dark)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    RoundAction("⚑", "إبلاغ", onReport, Color(0xE6B3263E))
-                    RoundAction("⟲", "قلب الكاميرا", onFlip, Dark)
-                    if (onToggleFilters != null) RoundAction("✨", "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) MerhabaPrimary else Dark)
+                    RoundAction(MIcons.Flag, "إبلاغ", onReport, Color(0xE6B3263E))
+                    RoundAction(MIcons.Flip, "قلب الكاميرا", onFlip, Dark)
+                    if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) MerhabaPrimary else Dark)
                 }
             }
 
@@ -302,11 +303,11 @@ fun CallChrome(
             // Bottom bar
             Surface(color = Color(0xCC0C1411), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    RoundAction("⏭", "التالي", onNext, MerhabaGold, size = 58)
-                    RoundAction(if (camOn) "📷" else "🚫", if (camOn) "إيقاف الكاميرا" else "تشغيل الكاميرا", onCam, if (camOn) Dark else Color(0xE6B3263E))
-                    RoundAction(if (micOn) "🎤" else "🔇", if (micOn) "إيقاف المايك" else "تشغيل المايك", onMic, if (micOn) Dark else Color(0xE6B3263E))
-                    RoundAction("💬", "محادثة", onChat, if (chatOpen) MerhabaPrimary.copy(alpha = 0.7f) else Dark, badge = chatUnread)
-                    RoundAction("✕", "خروج", onEnd, MerhabaDanger)
+                    RoundAction(MIcons.Next, "التالي", onNext, MerhabaGold, size = 58)
+                    RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) "إيقاف الكاميرا" else "تشغيل الكاميرا", onCam, if (camOn) Dark else Color(0xE6B3263E))
+                    RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) "إيقاف المايك" else "تشغيل المايك", onMic, if (micOn) Dark else Color(0xE6B3263E))
+                    RoundAction(MIcons.Chat, "محادثة", onChat, if (chatOpen) MerhabaPrimary.copy(alpha = 0.7f) else Dark, badge = chatUnread)
+                    RoundAction(MIcons.Close, "خروج", onEnd, MerhabaDanger)
                 }
             }
         }
