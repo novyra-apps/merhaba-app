@@ -32,10 +32,11 @@ Current version: **Android 0.6.0** (versionCode 13), backend 0.6.0.
 - Friends: requests, accept/remove; friends tab inside messages.
 - Moderation: auto-suspend at 3 distinct reporters in 24h, sanctions + appeal flow, 14-day account-deletion grace.
 
+- Posts feed: real photo posts (JPEG/PNG, server-checked), likes, comments, delete, report with auto-hide after 3 distinct reporters in 24h, add-friend/message from a post. Blocked users never see each other's posts.
+- Friend-to-friend messaging: real text chats between friends only, incremental sync, chat list with the last message.
+
 ## Honest gaps (not built yet)
 
-- Posts feed: placeholder screen only ("coming next update"). No backend.
-- Friend-to-friend messaging: placeholder; only in-call text chat exists. Friends list itself is real.
 - Camera beauty filters: placeholder page; no filter engine.
 - Coins: balance display only. No purchases, no paywall, by design.
 - Device verification: releases are checked with unit tests and JVM renders, not on-device QA.

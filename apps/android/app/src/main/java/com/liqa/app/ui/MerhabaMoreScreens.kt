@@ -17,75 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liqa.app.MFriends
 import com.liqa.app.MHistory
-import com.liqa.app.MPeer
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
 
-/** Messages tab of the home shell: chats are not built yet, so this shows friends and an honest empty state. */
-@Composable
-fun MerhabaMessagesScreen(friends: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onFriends: () -> Unit) {
-    var tab by remember { mutableStateOf(0) }
-    MerhabaScreen("الرسائل") {
-        SubTabs(listOf("الدردشات", "الأصدقاء" + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
-        Spacer(Modifier.height(10.dp))
-        if (tab == 0) {
-            MerhabaEmptyState(
-                Icons.Filled.MailOutline, "لا توجد دردشات بعد",
-                "المراسلة النصية مع الأصدقاء جايّة بالتحديث القادم. حالياً تقدر تدردش نصياً داخل المكالمة.",
-                actionLabel = "أصدقائي", onAction = onFriends,
-            )
-        } else when {
-            friends == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
-            friends.friends.isEmpty() && friends.incoming.isEmpty() -> MerhabaEmptyState(
-                Icons.Filled.Face, "لا يوجد أصدقاء بعد",
-                "أضف أصدقاء من شاشة المكالمة بزر «إضافة صديق».",
-            )
-            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(friends.incoming, key = { "in:" + it.id }) { p ->
-                    MerhabaCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            MerhabaRingAvatar(p.displayName, null, size = 40)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text("أرسل لك طلب صداقة", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            TextButton(onClick = { onAccept(p) }) { Text("قبول") }
-                            TextButton(onClick = { onRemove(p) }) { Text("رفض", color = MaterialTheme.colorScheme.error) }
-                        }
-                    }
-                }
-                items(friends.friends, key = { it.id }) { p ->
-                    MerhabaCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            MerhabaRingAvatar(p.displayName, null, size = 40)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(listOfNotNull(genderMark(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).filter { it.isNotEmpty() }.joinToString(" ").ifBlank { "صديق" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
-/** Posts tab: the feed backend is not built yet, so this is an honest placeholder, not a fake feed. */
-@Composable
-fun MerhabaPostsScreen() {
-    MerhabaScreen("المنشورات") {
-        MerhabaEmptyState(
-            Icons.Filled.Share, "المنشورات قادمة قريباً",
-            "هون رح تشارك لحظاتك وتشوف منشورات الآخرين. الميزة قيد التطوير وبتتوفر بتحديث قادم.",
-        )
-    }
-}
-
-/** Coins: balance only. There is no purchase, no paywall and no way to spend money in the app. */
 @Composable
 fun MerhabaCoinsScreen(onBack: () -> Unit) {
     MerhabaScreen("العملات", onBack = onBack) {

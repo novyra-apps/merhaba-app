@@ -114,11 +114,16 @@ class MerhabaScreensShotTest {
             incoming = listOf(MPeer("i1", "Lina", null, "LB", "ar", "female", null)),
             outgoing = emptyList(),
         )
-        screen { com.liqa.app.ui.MerhabaMessagesScreen(data, {}, {}, {}) }
+        screen { com.liqa.app.ui.MerhabaMessagesScreen(MerhabaSocial({ null }) { it() }, data, {}, {}, {}, {}) }
         shot("m-messages")
     }
 
-    @Test fun posts() { screen { com.liqa.app.ui.MerhabaPostsScreen() }; shot("m-posts") }
+    @Test fun posts() { screen { com.liqa.app.ui.MerhabaPostsScreen(MerhabaSocial({ null }) { it() }, emptySet(), {}, {}) }; shot("m-posts") }
+
+    @Test fun thread() {
+        screen { com.liqa.app.ui.MerhabaThreadScreen(MerhabaSocial({ null }) { it() }, MPeer("f1", "Sara", null, "TR", "ar", "female", null)) {} }
+        shot("m-thread")
+    }
 
     @Test fun coins() { screen { com.liqa.app.ui.MerhabaCoinsScreen {} }; shot("m-coins") }
 

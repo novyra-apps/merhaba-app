@@ -31,6 +31,10 @@ data class MNotice(val id: String, val type: String, val title: String, val mess
 data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
+data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean)
+data class MComment(val author: MPeer?, val text: String, val at: String)
+data class MChat(val with: MPeer?, val last: String, val at: String)
+data class MMessage(val id: Long, val mine: Boolean, val text: String, val at: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
 fun reportCategory(label: String) = when (label) {
@@ -74,6 +78,29 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         if (r.code in 200..299 && d != null) { store.save(MTokens(d.getString("accessToken"), d.getString("refreshToken"))); return true }
         if (r.code != -1) store.save(null)                    // refused: sign in again. Network trouble keeps the tokens.
         return false
+    }
+
+    private fun callRaw(method: String, path: String, body: ByteArray?, contentType: String?, headers: Map<String, String>, bearer: String?): Pair<Int, ByteArray> {
+        val rb = if (method == "GET") null else (body ?: ByteArray(0)).toRequestBody((contentType ?: "application/json").toMediaType())
+        val b = Request.Builder().url(baseUrl.trimEnd('/') + path).method(method, rb)
+        if (bearer != null) b.header("Authorization", "Bearer $bearer")
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return try {
+            http.newCall(b.build()).execute().use { r -> r.code to (r.body?.bytes() ?: ByteArray(0)) }
+        } catch (e: Exception) { -1 to ByteArray(0) }
+    }
+
+    /** authed() for byte bodies (post photo upload). Refreshes once on 401 like authed(). */
+    private fun <T> authedBytes(method: String, path: String, body: ByteArray, contentType: String, headers: Map<String, String>, parse: (JSONObject) -> T): Api<T> {
+        val t = store.load() ?: return Api.Err(401, "signed_out")
+        var r = callRaw(method, path, body, contentType, headers, t.access)
+        if (r.first == 401) {
+            if (!refresh(t.access)) return if (store.load() == null) Api.Err(401, "signed_out") else Api.Err(-1, "network")
+            r = callRaw(method, path, body, contentType, headers, store.load()!!.access)
+        }
+        if (r.first == -1) return Api.Err(-1, "network")
+        val o = try { JSONObject(String(r.second)) } catch (e: Exception) { return Api.Err(r.first, "bad_response") }
+        return if (r.first in 200..299 && o.optBoolean("ok")) Api.Ok(parse(o)) else Api.Err(r.first, o.optJSONObject("error")?.optString("code") ?: "error")
     }
 
     private fun <T> authed(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): Api<T> {
@@ -162,6 +189,47 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun acceptFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id/accept") { it.getJSONObject("data").getString("status") }
     /** Declines an incoming request, cancels my own, or unfriends: one call for all three. */
     fun removeFriend(id: String): Api<Boolean> = authed("DELETE", "/v1/friends/$id") { true }
+
+    /** Declined/cancelled/unfriended; blocks are one call per side. */
+    fun block(id: String): Api<Boolean> = authed("POST", "/v1/blocks/$id") { true }
+
+    // ---- posts (photo feed)
+    fun feed(before: String? = null): Api<List<MPost>> = authed("GET", "/v1/posts" + (if (before != null) "?before=" + java.net.URLEncoder.encode(before, "UTF-8") else "")) { o ->
+        val a = o.getJSONObject("data").getJSONArray("posts")
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i)
+            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine")) }
+    }
+    /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
+    fun createPost(image: ByteArray, caption: String): Api<String> {
+        val cap = java.net.URLEncoder.encode(caption, "UTF-8")
+        return authedBytes("POST", "/v1/posts", image, "application/octet-stream", mapOf("x-caption" to cap)) { o -> o.getJSONObject("data").getString("id") }
+    }
+    /** Photo bytes of a post, or null on 404/network. */
+    fun postPhoto(id: String): ByteArray? {
+        val t = store.load() ?: return null
+        var r = callRaw("GET", "/v1/posts/$id/photo", null, null, emptyMap(), t.access)
+        if (r.first == 401 && refresh(t.access)) r = callRaw("GET", "/v1/posts/$id/photo", null, null, emptyMap(), store.load()!!.access)
+        return if (r.first == 200) r.second else null
+    }
+    fun deletePost(id: String): Api<Boolean> = authed("DELETE", "/v1/posts/$id") { true }
+    fun likePost(id: String, on: Boolean): Api<Int> = authed(if (on) "POST" else "DELETE", "/v1/posts/$id/like") { it.getJSONObject("data").getInt("likes") }
+    fun comments(id: String): Api<List<MComment>> = authed("GET", "/v1/posts/$id/comments") { o ->
+        val a = o.getJSONObject("data").getJSONArray("comments")
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MComment(x.optJSONObject("author")?.let { peer(it) }, x.getString("text"), x.getString("at")) }
+    }
+    fun addComment(id: String, text: String): Api<Boolean> = authed("POST", "/v1/posts/$id/comments", JSONObject().put("text", text)) { true }
+    fun reportPost(id: String, reason: String): Api<Boolean> = authed("POST", "/v1/posts/$id/report", JSONObject().put("reason", reason)) { true }
+
+    // ---- friend-to-friend messaging
+    fun chats(): Api<List<MChat>> = authed("GET", "/v1/chats") { o ->
+        val a = o.getJSONObject("data").getJSONArray("chats")
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MChat(x.optJSONObject("with")?.let { peer(it) }, x.getString("last"), x.getString("at")) }
+    }
+    fun thread(withId: String, afterId: Long = 0): Api<List<MMessage>> = authed("GET", "/v1/chats/$withId/messages?after=$afterId") { o ->
+        val a = o.getJSONObject("data").getJSONArray("messages")
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at")) }
+    }
+    fun sendMessage(withId: String, text: String): Api<Boolean> = authed("POST", "/v1/chats/$withId/messages", JSONObject().put("text", text)) { true }
 
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)
     private fun profile(o: JSONObject) = MProfile(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"),
