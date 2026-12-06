@@ -202,6 +202,10 @@ fun CallChrome(
     onGift: () -> Unit,
     onReport: () -> Unit,
     onProfile: () -> Unit,
+    filter: com.liqa.app.MFilter = com.liqa.app.MFilter.NONE,
+    showFilters: Boolean = false,
+    onToggleFilters: (() -> Unit)? = null,
+    onFilter: (com.liqa.app.MFilter) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         // The other person fills the screen behind the chrome.
@@ -269,6 +273,7 @@ fun CallChrome(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     RoundAction("⚑", "إبلاغ", onReport, Color(0xE6B3263E))
                     RoundAction("⟲", "قلب الكاميرا", onFlip, Dark)
+                    if (onToggleFilters != null) RoundAction("✨", "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) MerhabaPrimary else Dark)
                 }
             }
 
@@ -278,6 +283,21 @@ fun CallChrome(
                 Text(notice, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             }
             if (chatOpen) ChatPanel(chat, onSendChat, onChat)
+
+            if (showFilters) Surface(color = Color(0xE60C1411), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Row(Modifier.padding(8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    com.liqa.app.MFilter.values().forEach { f ->
+                        val selected = f == filter
+                        Surface(
+                            color = if (selected) MerhabaPrimary else Color(0x33FFFFFF),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.clickable { onFilter(f) }
+                        ) {
+                            Text(f.label, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                    }
+                }
+            }
 
             // Bottom bar
             Surface(color = Color(0xCC0C1411), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {

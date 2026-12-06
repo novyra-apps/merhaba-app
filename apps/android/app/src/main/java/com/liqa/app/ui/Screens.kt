@@ -217,6 +217,7 @@ fun CallScreen(vm: AppViewModel) {
     var micOn by remember { mutableStateOf(true) }
     var dialog by remember { mutableStateOf("") } // "", "gift", "report", "block", "profile"
     var chatOpen by remember { mutableStateOf(false) }
+    var showFilters by remember { mutableStateOf(false) }
     var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var slow by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableStateOf(0f) }
@@ -343,6 +344,10 @@ fun CallScreen(vm: AppViewModel) {
                 onGift = { dialog = "gift" },
                 onReport = { dialog = "report" },
                 onProfile = { dialog = "profile"; if (vm.peerInfo.hasProfile) vm.social.loadAvatar(vm.peerInfo.id) },
+                filter = vm.webRtc.beautyFilter,
+                showFilters = showFilters,
+                onToggleFilters = { showFilters = !showFilters },
+                onFilter = { vm.webRtc.beautyFilter = it },
             )
         }
     }

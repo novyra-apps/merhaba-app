@@ -61,6 +61,13 @@ class WebRtcClient(
     var micEnabled = true
         private set
 
+    /** Beauty-filter hook for the outgoing camera frames (peer sees the filter). */
+    private val beautyProcessor = BeautyProcessor()
+
+    var beautyFilter: MFilter
+        get() = VideoFilterState.current
+        set(f) { VideoFilterState.current = f }
+
     /**
      * ICE servers: free Google STUN only by default.
      *
@@ -127,6 +134,7 @@ class WebRtcClient(
         videoCapturer = capturer
 
         videoSource = f.createVideoSource(capturer.isScreencast)
+        try { videoSource!!.setVideoProcessor(beautyProcessor) } catch (_: Exception) { cr("processor_unsupported") }
         capturer.initialize(surfaceTextureHelper, context, videoSource!!.capturerObserver)
         cr("capture_start"); capturer.startCapture(640, 480, 24); cr("capture_started")
 

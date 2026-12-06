@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,13 +75,56 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
     }
 }
 
-/** Camera beauty filters: honest placeholder until a real filter engine ships. */
+/** Camera beauty filters: live preview on the local camera; the chosen filter is seen by the peer during calls. */
 @Composable
-fun MerhabaPhotoFiltersScreen(onBack: () -> Unit) {
+fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val renderer = remember { org.webrtc.SurfaceViewRenderer(context) }
+    val filter = com.liqa.app.VideoFilterState.current
+    DisposableEffect(Unit) {
+        renderer.init(vm.webRtc.eglBase.eglBaseContext, null)
+        renderer.setMirror(true)
+        vm.webRtc.attachLocalSink(renderer)
+        onDispose {
+            vm.webRtc.detachLocalSink(renderer)
+            renderer.release()
+        }
+    }
     MerhabaScreen("فلاتر الكاميرا", onBack = onBack) {
-        MerhabaEmptyState(
-            Icons.Filled.Face, "الفلاتر قادمة قريباً",
-            "فلاتر التجميل والأقنعة للكاميرا قيد التطوير وبتتوفر داخل المكالمة بتحديث قادم.",
+        Text(
+            "جرّب الفلتر على كاميرتك هنا. الفلتر المختار بيظهر للطرف الآخر وقت المكالمة.",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(androidx.compose.ui.graphics.Color.Black)
+        ) {
+            androidx.compose.ui.viewinterop.AndroidView(factory = { renderer }, modifier = Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            com.liqa.app.MFilter.values().forEach { f ->
+                val selected = f == filter
+                Surface(
+                    color = if (selected) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.clickable { vm.webRtc.beautyFilter = f }
+                ) {
+                    Text(
+                        f.label,
+                        color = if (selected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "الفلاتر تشتغل على جهازك وما بتنرفع أي صورة لأي مكان.",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
