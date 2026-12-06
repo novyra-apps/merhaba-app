@@ -51,12 +51,16 @@ class MainActivity : ComponentActivity() {
                     text = { SelectionContainer { Text(trace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState())) } }
                 )
             }
-            LiqaTheme {
+            if (BuildConfig.MERHABA_API_URL.isNotEmpty()) com.liqa.app.ui.MerhabaTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MerhabaRoot { profile, model -> MerhabaApp(profile, model) }
+                }
+            } else LiqaTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (BuildConfig.MERHABA_API_URL.isNotEmpty()) MerhabaRoot { profile, model -> MerhabaApp(profile, model) } else AppRoot()
+                    AppRoot()
                 }
             }
         }

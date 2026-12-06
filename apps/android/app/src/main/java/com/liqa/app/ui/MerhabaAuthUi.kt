@@ -21,19 +21,17 @@ import org.json.JSONObject
 fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean) -> Unit) {
     var age by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("مرحبا", fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("تعرّف على ناس جدد بمكالمة فيديو", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
-        Row(Modifier.toggleable(value = age, role = Role.Checkbox, onValueChange = { age = it }), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = age, onCheckedChange = null)
-            Spacer(Modifier.width(8.dp))
-            Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 15.sp)
+        MerhabaBrandMark(tagline = "تعرّف على ناس جدد بمكالمة فيديو", large = true)
+        Spacer(Modifier.height(32.dp))
+        MerhabaCard {
+            Row(Modifier.toggleable(value = age, role = Role.Checkbox, onValueChange = { age = it }), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = age, onCheckedChange = null)
+                Spacer(Modifier.width(8.dp))
+                Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 15.sp)
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = { onGoogle(age) }, enabled = age && !busy, modifier = Modifier.fillMaxWidth()) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("المتابعة بحساب Google")
-        }
+        Spacer(Modifier.height(14.dp))
+        MerhabaPrimaryButton("المتابعة بحساب Google", { onGoogle(age) }, enabled = age, busy = busy)
         if (error != null) { Spacer(Modifier.height(12.dp)); Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         Spacer(Modifier.height(20.dp))
         Text("هذه مسودة سياسات لم تُراجع قانونيا. تسجيل الدخول بحساب Google فقط.", fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -53,7 +51,7 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
     var confirmDelete by remember { mutableStateOf(false) }
     val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (firstTime) "أكمل ملفك الشخصي" else "ملفي الشخصي", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        MerhabaScreenHeader(if (firstTime) "أكمل ملفك الشخصي" else "ملفي الشخصي", onBack = null)
         OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bio, { bio = it.take(280) }, label = { Text("نبذة (اختياري)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(country, { country = it.take(2).uppercase() }, label = { Text("رمز البلد (مثل TR)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -69,14 +67,14 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
         }
         OutlinedTextField(interests, { interests = it.take(200) }, label = { Text("الاهتمامات (مفصولة بفاصلة)") }, modifier = Modifier.fillMaxWidth())
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(onClick = {
+        MerhabaPrimaryButton("حفظ", {
             onInterests(interests.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() })
             onSave(JSONObject().put("displayName", name.trim()).put("bio", if (bio.isBlank()) JSONObject.NULL else bio.trim())
                 .put("country", country).put("language", language).put("gender", gender).put("genderVisible", visible))
-        }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("حفظ") }
+        }, enabled = valid)
         if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
         if (!firstTime) {
-            OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
+            MerhabaGhostButton("تسجيل الخروج", onSignOut)
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }
         }
     }

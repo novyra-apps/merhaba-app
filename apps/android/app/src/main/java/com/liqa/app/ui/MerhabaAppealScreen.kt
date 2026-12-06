@@ -17,18 +17,20 @@ fun MerhabaAppealScreen(state: MState.Restricted, error: String?, onAppeal: (san
     var why by remember { mutableStateOf("") }
     val s = state.sanctions.firstOrNull()
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("حسابك مقيّد", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        if (s != null) {
-            Text("السبب: ${s.reason}")
-            if (s.expiresAt != null) Text("ينتهي: ${s.expiresAt.take(16).replace('T', ' ')}")
-        } else Text("لا نقدر نعرض تفاصيل التقييد الآن.")
+        MerhabaScreenHeader("حسابك مقيّد")
+        Spacer(Modifier.height(12.dp))
+        MerhabaCard {
+            if (s != null) {
+                Text("السبب: ${s.reason}")
+                if (s.expiresAt != null) Text("ينتهي: ${s.expiresAt.take(16).replace('T', ' ')}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text("لا نقدر نعرض تفاصيل التقييد الآن.")
+        }
         Spacer(Modifier.height(16.dp))
-        if (state.sent) Text("وصلنا اعتراضك وسنراجعه.")
+        if (state.sent) Text("وصلنا اعتراضك وسنراجعه.", color = MerhabaPrimary)
         else if (s != null) {
             OutlinedTextField(why, { why = it.take(2000) }, label = { Text("لماذا تعتقد أن القرار خاطئ؟") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { onAppeal(s.id, why) }, enabled = why.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("إرسال الاعتراض") }
+            Spacer(Modifier.height(10.dp))
+            MerhabaPrimaryButton("إرسال الاعتراض", { onAppeal(s.id, why) }, enabled = why.isNotBlank())
         }
         if (error != null) { Spacer(Modifier.height(8.dp)); Text(error, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(8.dp))

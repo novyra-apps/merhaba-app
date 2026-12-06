@@ -321,6 +321,7 @@ fun CallScreen(vm: AppViewModel) {
                 onChat = { chatOpen = !chatOpen; if (chatOpen) vm.markChatRead() },
                 onSendChat = { vm.sendChat(it) },
                 onFriend = { vm.addPeerFriend() },
+                friendStatus = vm.peerFriendStatus,
                 onGift = { dialog = "gift" },
                 onReport = { dialog = "report" },
                 onProfile = { dialog = "profile"; if (vm.peerInfo.hasProfile) vm.social.loadAvatar(vm.peerInfo.id) },
@@ -332,7 +333,7 @@ fun CallScreen(vm: AppViewModel) {
 
     when (dialog) {
         "gift" -> GiftDialog(onPick = { vm.sendGift(it); dialog = "" }, onDismiss = { dialog = "" })
-        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, vm.social.images["u:${vm.peerInfo.id}"], onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
+        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, vm.social.images["u:${vm.peerInfo.id}"], friendStatus = vm.peerFriendStatus, onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
         "report" -> ReportDialog(vm.peerName, onPick = { reason -> vm.reportCurrentPeer(reason); next() }, onDismiss = { dialog = "" })
         "block" -> BlockDialog(vm.peerName, onConfirm = { vm.blockCurrentPeer(); next() }, onDismiss = { dialog = "" })
     }

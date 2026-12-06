@@ -67,7 +67,7 @@ fun SafetyCard() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("للسلامة", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = LiqaGold)
+            Text("للسلامة", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MerhabaGold)
             Text("لا تشارك معلوماتك الشخصية أو المصرفية مع أي شخص.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
             Text("يمكنك الإبلاغ عن أي شخص أو حظره أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
             Text(

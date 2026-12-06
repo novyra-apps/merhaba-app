@@ -27,9 +27,9 @@ fun userLine(u: PublicUser) = "${genderName(u.gender)} · ${u.age} سنة · ${c
 
 @Composable
 fun Avatar(name: String, image: ImageBitmap?, size: Dp = 44.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(LiqaPrimary.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
         if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(name.trim().take(1).uppercase().ifBlank { "ل" }, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = LiqaPrimary)
+        else Text(name.trim().take(1).uppercase().ifBlank { "ل" }, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     }
 }
 

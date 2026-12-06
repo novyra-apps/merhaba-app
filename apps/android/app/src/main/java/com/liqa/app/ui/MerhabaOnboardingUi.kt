@@ -19,14 +19,13 @@ import com.liqa.app.MerhabaConfig
 @Composable
 fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("مرحبا", fontSize = 40.sp, fontWeight = FontWeight.Bold)
-        Text("MERHABA", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+        MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
+        Spacer(Modifier.height(28.dp))
         if (offline) {
             Text("ما قدرنا نتصل بالسيرفر. تأكد من الإنترنت وجرّب مرة ثانية.", textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry) { Text("إعادة المحاولة") }
-        } else CircularProgressIndicator()
+            MerhabaPrimaryButton("إعادة المحاولة", onRetry)
+        } else CircularProgressIndicator(color = MerhabaPrimary)
     }
 }
 
@@ -35,14 +34,16 @@ fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
 fun MerhabaConsentScreen(onAccept: () -> Unit) {
     var tos by remember { mutableStateOf(false) }; var privacy by remember { mutableStateOf(false) }; var rules by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("أهلاً بك في مرحبا", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("دردشة فيديو عشوائية مع أشخاص جدد. للبالغين فقط (18+). تُستخدم الكاميرا والميكروفون فقط أثناء المكالمة، ولا نسجّل المكالمات.")
+        MerhabaScreenHeader("أهلاً بك في مرحبا", subtitle = "دردشة فيديو عشوائية مع أشخاص جدد. للبالغين فقط (18+).")
+        Text("تُستخدم الكاميرا والميكروفون فقط أثناء المكالمة، ولا نسجّل المكالمات.")
         Text("نحتاج إذن الإشعارات لنخبرك بقرارات الإشراف على حسابك.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Check("أوافق على شروط الاستخدام", tos) { tos = it }
-        Check("أوافق على سياسة الخصوصية", privacy) { privacy = it }
-        Check("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال", rules) { rules = it }
+        MerhabaCard {
+            Check("أوافق على شروط الاستخدام", tos) { tos = it }
+            Check("أوافق على سياسة الخصوصية", privacy) { privacy = it }
+            Check("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال", rules) { rules = it }
+        }
         Text(MerhabaConfig.LEGAL_DRAFT_NOTE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onAccept, enabled = tos && privacy && rules, modifier = Modifier.fillMaxWidth()) { Text("متابعة") }
+        MerhabaPrimaryButton("متابعة", onAccept, enabled = tos && privacy && rules)
     }
 }
 
@@ -56,11 +57,13 @@ private fun Check(label: String, on: Boolean, set: (Boolean) -> Unit) {
 /** Support: one contact address from config. Opens the mail app; nothing is sent from here. */
 @Composable
 fun MerhabaSupportScreen(onMail: (String) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("الدعم", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("لأي مشكلة أو سؤال راسلنا على:")
-        Text(MerhabaConfig.SUPPORT_EMAIL, fontWeight = FontWeight.SemiBold)
-        Button(onClick = { onMail(MerhabaConfig.SUPPORT_EMAIL) }, modifier = Modifier.fillMaxWidth()) { Text("إرسال بريد") }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
+    MerhabaScreen("الدعم", onBack = onBack) {
+        MerhabaCard {
+            Text("لأي مشكلة أو سؤال راسلنا على:")
+            Spacer(Modifier.height(6.dp))
+            Text(MerhabaConfig.SUPPORT_EMAIL, fontWeight = FontWeight.SemiBold, color = MerhabaPrimary)
+        }
+        Spacer(Modifier.height(12.dp))
+        MerhabaPrimaryButton("إرسال بريد", { onMail(MerhabaConfig.SUPPORT_EMAIL) })
     }
 }

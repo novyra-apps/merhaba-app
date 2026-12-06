@@ -96,6 +96,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var lastHeartSent = 0L
     var coins by mutableStateOf(store.coins)
         private set
+    /** Friend state with the current peer: none, requested, friends. Drives the button/badge on the call screen. */
+    var peerFriendStatus by mutableStateOf("none")
+        private set
     var statusMessage by mutableStateOf<String?>(null)
 
     /** Connection state of the current search (connecting, waking server, queued, failed). */
@@ -161,6 +164,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         override fun onPeerInfo(info: PeerInfo) {
             peerInfo = info
+            // One lookup per match: mark the call screen when this peer is already a friend.
+            if (merhaba != null && info.hasProfile) Thread {
+                val f = merhaba.friends()
+                val isFriend = f is Api.Ok && f.value.friends.any { it.id == info.id }
+                mainHandler.post { if (isFriend && peerInfo.id == info.id) peerFriendStatus = "friends" }
+            }.start()
         }
 
         override fun onMatched(roomId: String, isInitiator: Boolean, peer: String, sub: String) {
@@ -454,6 +463,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Thread {
                 val res = merhaba.requestFriend(id)
                 mainHandler.post {
+                    if (res is Api.Ok) peerFriendStatus = if (res.value == "requested") "requested" else "friends"
                     statusMessage = when {
                         res is Api.Ok && res.value == "friends" -> "أنتما صديقان."
                         res is Api.Ok && res.value == "accepted" -> "أصبحتما صديقين."
@@ -470,6 +480,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun nextMatch() {
         callPhase = CallPhase.Idle
         peerInfo = PeerInfo()
+        peerFriendStatus = "none"
         resetCallExtras()
         peerName = ""
         uiReady = false
@@ -487,6 +498,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         callPhase = CallPhase.Idle
         peerName = ""
         peerInfo = PeerInfo()
+        peerFriendStatus = "none"
         resetCallExtras()
         camOn = true
         webRtc.setCameraEnabled(true)

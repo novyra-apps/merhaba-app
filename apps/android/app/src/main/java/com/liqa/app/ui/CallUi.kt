@@ -93,7 +93,7 @@ fun peerHeadline(peer: PeerInfo, fallbackName: String): String {
     return if (parts.isEmpty()) name else name + "، " + parts.joinToString(" ")
 }
 
-private val Dark = Color(0xE61A1533)
+private val Dark = Color(0xE6152019)
 
 /** Elegant full-screen wait while looking for someone: radar rings, your avatar, rotating tips, timer. */
 @Composable
@@ -107,17 +107,17 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
     val p2 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, delayMillis = 870, easing = LinearEasing), RepeatMode.Restart), label = "p2")
     val p3 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, delayMillis = 1740, easing = LinearEasing), RepeatMode.Restart), label = "p3")
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0E0B1E), Color(0xFF241A55), Color(0xFF0E0B1E)))),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0C1411), Color(0xFF123B30), Color(0xFF0C1411)))),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
             Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
                 listOf(p1, p2, p3).forEach { p ->
                     val v = p.value
-                    Box(Modifier.size((110 + 190 * v).dp).alpha((1f - v) * 0.55f).border(2.dp, LiqaPrimary, CircleShape))
+                    Box(Modifier.size((110 + 190 * v).dp).alpha((1f - v) * 0.55f).border(2.dp, MerhabaPrimary, CircleShape))
                 }
-                Box(Modifier.size(118.dp).clip(CircleShape).background(Brush.linearGradient(listOf(LiqaPrimary, LiqaAccent))).padding(4.dp)) {
-                    Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF1A1533))) { Avatar(myName, avatar, size = 110.dp) }
+                Box(Modifier.size(118.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaDanger))).padding(4.dp)) {
+                    Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF152019))) { Avatar(myName, avatar, size = 110.dp) }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -127,7 +127,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                 Text(hint, fontSize = 13.sp, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(14.dp))
-            Text(String.format(java.util.Locale.ROOT, "%d:%02d", elapsed / 60, elapsed % 60), fontSize = 15.sp, color = LiqaMuted)
+            Text(String.format(java.util.Locale.ROOT, "%d:%02d", elapsed / 60, elapsed % 60), fontSize = 15.sp, color = MerhabaMuted)
             if (showTips) {
                 Spacer(Modifier.height(22.dp))
                 Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(16.dp)) {
@@ -149,7 +149,7 @@ private fun RoundAction(glyph: String, label: String, onClick: () -> Unit, tint:
             Box(Modifier.size(size.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
                 Text(glyph, fontSize = (size * 0.42f).sp, color = Color.White)
             }
-            if (badge > 0) Box(Modifier.size(18.dp).clip(CircleShape).background(LiqaAccent), contentAlignment = Alignment.Center) {
+            if (badge > 0) Box(Modifier.size(18.dp).clip(CircleShape).background(MerhabaDanger), contentAlignment = Alignment.Center) {
                 Text(if (badge > 9) "9+" else badge.toString(), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
@@ -189,13 +189,14 @@ fun CallChrome(
     onChat: () -> Unit,
     onSendChat: (String) -> Unit,
     onFriend: () -> Unit,
+    friendStatus: String = "none",
     onGift: () -> Unit,
     onReport: () -> Unit,
     onProfile: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        if (!camOn) Box(Modifier.fillMaxSize().background(Color(0xFF15112B)), contentAlignment = Alignment.Center) {
-            Text("كاميراك مطفأة", color = LiqaMuted, fontSize = 15.sp)
+        if (!camOn) Box(Modifier.fillMaxSize().background(Color(0xFF0A100D)), contentAlignment = Alignment.Center) {
+            Text("كاميراك مطفأة", color = MerhabaMuted, fontSize = 15.sp)
         }
 
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 36.dp, bottom = 16.dp)) {
@@ -208,7 +209,7 @@ fun CallChrome(
                     )
                 }
                 Surface(color = Color(0xAA000000), shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable(onClick = onProfile)) {
-                    Text("الملف الشخصي ›", color = LiqaSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                    Text("الملف الشخصي ›", color = MerhabaPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 if (phase == CallPhase.Connected) Surface(color = Color(0xAA000000), shape = RoundedCornerShape(18.dp)) {
@@ -219,14 +220,14 @@ fun CallChrome(
 
             // The other person: small box, top center
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.size(width = 150.dp, height = 200.dp).border(2.dp, Color(0x99FFFFFF), RoundedCornerShape(6.dp)).background(Color(0xFF15112B))) {
+                Box(Modifier.size(width = 150.dp, height = 200.dp).border(2.dp, Color(0x99FFFFFF), RoundedCornerShape(6.dp)).background(Color(0xFF0A100D))) {
                     if (phase == CallPhase.Connected && remoteCamOn) remote()
                     else if (phase == CallPhase.Connected) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(peer.name.ifBlank { peerName }, null, size = 56.dp)
                         Spacer(Modifier.height(8.dp))
-                        Text("الكاميرا مطفأة", color = LiqaMuted, fontSize = 12.sp)
+                        Text("الكاميرا مطفأة", color = MerhabaMuted, fontSize = 12.sp)
                     } else Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = LiqaPrimary, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+                        if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = MerhabaPrimary, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
                         Spacer(Modifier.height(10.dp))
                         Text(callOverlayTitle(phase, peerName) ?: "", color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
                         callOverlayHint(phase, slow)?.let { Text(it, color = Color(0xB3FFFFFF), fontSize = 10.sp, textAlign = TextAlign.Center) }
@@ -238,7 +239,11 @@ fun CallChrome(
             // Side buttons under the box. Layout is RTL: start = right edge.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    RoundAction("＋", "إضافة صديق", onFriend, LiqaPrimary)
+                    when (friendStatus) {
+                        "friends" -> RoundAction("♥", "صديق", {}, MerhabaGold)
+                        "requested" -> RoundAction("✓", "طلب مُرسل", {}, MerhabaMuted)
+                        else -> RoundAction("＋", "إضافة صديق", onFriend, MerhabaPrimary)
+                    }
                     RoundAction("🎁", "هدية", onGift, Dark)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -249,19 +254,19 @@ fun CallChrome(
 
             Spacer(Modifier.weight(1f))
 
-            if (notice != null) Surface(color = Color(0xF21A1533), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            if (notice != null) Surface(color = Color(0xF2152019), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 Text(notice, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             }
             if (chatOpen) ChatPanel(chat, onSendChat, onChat)
 
             // Bottom bar
-            Surface(color = Color(0xCC0E0B1E), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = Color(0xCC0C1411), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    RoundAction("⏭", "التالي", onNext, LiqaPrimary, size = 54)
+                    RoundAction("⏭", "التالي", onNext, MerhabaPrimary, size = 54)
                     RoundAction(if (camOn) "📷" else "🚫", if (camOn) "إيقاف الكاميرا" else "تشغيل الكاميرا", onCam, if (camOn) Dark else Color(0xE6B3263E))
                     RoundAction(if (micOn) "🎤" else "🔇", if (micOn) "إيقاف المايك" else "تشغيل المايك", onMic, if (micOn) Dark else Color(0xE6B3263E))
-                    RoundAction("💬", "محادثة", onChat, if (chatOpen) LiqaSecondary.copy(alpha = 0.7f) else Dark, badge = chatUnread)
-                    RoundAction("✕", "خروج", onEnd, LiqaAccent)
+                    RoundAction("💬", "محادثة", onChat, if (chatOpen) MerhabaPrimary.copy(alpha = 0.7f) else Dark, badge = chatUnread)
+                    RoundAction("✕", "خروج", onEnd, MerhabaDanger)
                 }
             }
         }
@@ -292,17 +297,17 @@ private fun ChatPanel(chat: List<ChatLine>, onSend: (String) -> Unit, onClose: (
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     LaunchedEffect(chat.size) { if (chat.isNotEmpty()) listState.animateScrollToItem(chat.size - 1) }
-    Surface(color = Color(0xE60E0B1E), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+    Surface(color = Color(0xE60C1411), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("محادثة نصية مع الطرف الآخر", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 TextButton(onClick = onClose) { Text("إغلاق", fontSize = 12.sp) }
             }
-            Text("لا تُحفظ الرسائل: تختفي بنهاية المطابقة، ولا تُرفق مع البلاغات.", color = LiqaMuted, fontSize = 11.sp)
+            Text("لا تُحفظ الرسائل: تختفي بنهاية المطابقة، ولا تُرفق مع البلاغات.", color = MerhabaMuted, fontSize = 11.sp)
             LazyColumn(Modifier.fillMaxWidth().height(150.dp).padding(vertical = 6.dp), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(chat) { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.Start else Arrangement.End) {
-                        Surface(color = if (m.mine) LiqaPrimary else Color(0xFF2B2452), shape = RoundedCornerShape(14.dp)) {
+                        Surface(color = if (m.mine) MerhabaPrimary else Color(0xFF2B2452), shape = RoundedCornerShape(14.dp)) {
                             Text(m.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                     }
@@ -341,7 +346,7 @@ fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
         title = { Text("أرسل هدية") },
         text = {
             Column {
-                Text("هدايا مجانية للعرض فقط على شاشة الطرف الآخر. لا تُخصم ولا تُشترى.", fontSize = 12.sp, color = LiqaMuted)
+                Text("هدايا مجانية للعرض فقط على شاشة الطرف الآخر. لا تُخصم ولا تُشترى.", fontSize = 12.sp, color = MerhabaMuted)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     CallWire.Gifts.forEach { e -> Text(e, fontSize = 40.sp, modifier = Modifier.clickable { onPick(e) }.padding(6.dp)) }
@@ -354,7 +359,7 @@ fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun PeerProfileDialog(peer: PeerInfo, fallbackName: String, avatar: ImageBitmap?, onFriend: () -> Unit, onBlock: () -> Unit, onDismiss: () -> Unit) {
+fun PeerProfileDialog(peer: PeerInfo, fallbackName: String, avatar: ImageBitmap?, friendStatus: String, onFriend: () -> Unit, onBlock: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }) },
@@ -362,15 +367,22 @@ fun PeerProfileDialog(peer: PeerInfo, fallbackName: String, avatar: ImageBitmap?
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Avatar(peer.name.ifBlank { fallbackName }, avatar, size = 84.dp)
                 Spacer(Modifier.height(10.dp))
-                if (!peer.hasProfile) Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = LiqaMuted, textAlign = TextAlign.Center)
+                if (!peer.hasProfile) Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaMuted, textAlign = TextAlign.Center)
                 else {
                     Text("${genderName(peer.gender)} · ${peer.age} سنة", fontSize = 16.sp)
-                    if (peer.country != null) Text(countryName(peer.country), fontSize = 14.sp, color = LiqaMuted)
+                    if (peer.country != null) Text(countryName(peer.country), fontSize = 14.sp, color = MerhabaMuted)
                     if (peer.interests.isNotEmpty()) Text("الاهتمامات: " + peer.interests.joinToString("، "), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(12.dp))
-                if (peer.hasProfile) Button(onClick = onFriend, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) { Text("إضافة صديق") }
-                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = LiqaAccent) }
+                if (peer.hasProfile) {
+                    val (label, enabled) = when (friendStatus) {
+                        "friends" -> ("صديق ♥" to false)
+                        "requested" -> ("تم إرسال الطلب ✓" to false)
+                        else -> ("إضافة صديق" to true)
+                    }
+                    Button(onClick = onFriend, enabled = enabled, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) { Text(label) }
+                }
+                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
             }
         },
         confirmButton = {},
@@ -386,7 +398,7 @@ fun MoreDialog(peerName: String, onReport: () -> Unit, onBlock: () -> Unit, onDi
         text = {
             Column {
                 TextButton(onClick = onReport, modifier = Modifier.fillMaxWidth()) { Text("إبلاغ عن مخالفة", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp) }
-                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp, color = LiqaAccent) }
+                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp, color = MerhabaDanger) }
             }
         },
         confirmButton = {},
@@ -403,7 +415,7 @@ fun ReportDialog(peerName: String, onPick: (String) -> Unit, onDismiss: () -> Un
             Column {
                 Text(
                     "يُسجَّل البلاغ على الخادم. وصول بلاغات من عدة أشخاص مختلفين يوقف الحساب مؤقتاً بشكل تلقائي. بعد الإبلاغ ننتقل لشخص آخر.",
-                    fontSize = 13.sp, color = LiqaMuted
+                    fontSize = 13.sp, color = MerhabaMuted
                 )
                 Spacer(Modifier.height(8.dp))
                 ReportReasons.forEach { reason ->
@@ -429,7 +441,7 @@ fun BlockDialog(peerName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) 
                 fontSize = 14.sp
             )
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("حظر", color = LiqaAccent, fontWeight = FontWeight.Bold) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("حظر", color = MerhabaDanger, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
 }

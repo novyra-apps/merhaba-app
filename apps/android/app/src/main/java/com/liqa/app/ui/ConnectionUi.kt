@@ -77,7 +77,7 @@ fun ConnectionNotice(state: ConnState, otherMessage: String?, onRetry: () -> Uni
         ) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = LiqaAccent)
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(10.dp))
                     Text(failure.message, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
@@ -91,6 +91,6 @@ fun ConnectionNotice(state: ConnState, otherMessage: String?, onRetry: () -> Uni
             }
         }
     } else if (otherMessage != null) {
-        Text(otherMessage, fontSize = 13.sp, color = LiqaAccent, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(otherMessage, fontSize = 13.sp, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }

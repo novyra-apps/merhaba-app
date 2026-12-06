@@ -1,6 +1,8 @@
 package com.liqa.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,9 +38,14 @@ fun MatchingContent(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(212.dp).background(LiqaPrimary.copy(alpha = 0.16f), CircleShape))
-                    Button(onClick = onStart, modifier = Modifier.size(172.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = LiqaPrimary)) {
-                        Text("ابدأ\nالدردشة", textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(220.dp).background(MerhabaPrimary.copy(alpha = 0.12f), CircleShape))
+                    Box(Modifier.size(190.dp).background(MerhabaPrimary.copy(alpha = 0.18f), CircleShape))
+                    Box(
+                        Modifier.size(160.dp).background(MerhabaGradient, CircleShape)
+                            .clickable(onClick = onStart),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("ابدأ\nالدردشة", textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06251D))
                     }
                 }
                 Spacer(Modifier.height(14.dp))
