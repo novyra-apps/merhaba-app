@@ -226,7 +226,7 @@ fun CallChrome(
             Box(Modifier.fillMaxSize().padding(top = 100.dp, end = 14.dp), contentAlignment = Alignment.TopEnd) {
                 Box(Modifier.size(width = 104.dp, height = 148.dp).clip(RoundedCornerShape(14.dp)).border(2.dp, Color(0x99FFFFFF), RoundedCornerShape(14.dp)).background(Color(0xFF0A100D))) {
                     if (camOn) selfView() else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("كاميراك\nمطفأة", color = MerhabaMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                        Text("كاميراك مطفأة", color = MerhabaMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
                     }
                 }
             }

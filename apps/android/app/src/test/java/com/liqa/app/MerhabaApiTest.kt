@@ -41,7 +41,7 @@ class MerhabaApiTest {
             path == "/v1/auth/logout" -> send(200, """{"ok":true,"data":{}}""")
             auth != "Bearer $accessOk" -> err(401, "unauthorized")
             path == "/v1/me" && method == "GET" -> send(200, me)
-            path == "/v1/me" && method == "PATCH" -> send(200, me.replace("\"country\":null", "\"country\":\"TR\"").replace("\"language\":null", "\"language\":\"ar\"").replace("\"gender\":null", "\"gender\":\"male\""))
+            path == "/v1/me" && method == "PATCH" -> send(200, me.replace("\"country\":null", "\"country\":\"TR\"").replace("\"language\":null", "\"language\":\"ar\"").replace("\"gender\":null", "\"gender\":\"male\"").replace("\"birthYear\":null", "\"birthYear\":1996"))
             path == "/v1/reports" -> { val o = JSONObject(body); if (o.getString("category") == "dup") err(409, "duplicate_report") else send(200, """{"ok":true,"data":{"reference":"R-1"}}""") }
             path == "/v1/me/sanctions" -> send(200, """{"ok":true,"data":[{"id":"s1","type":"suspension","reason":"r","issuedAt":"x","expiresAt":null,"status":"active"}]}""")
             path == "/v1/me/notifications" && method == "GET" -> send(200, """{"ok":true,"data":{"unread":1,"items":[{"id":"n1","type":"sanction","title":"T","message":"M","read":false,"createdAt":"2026-12-05T10:00:00Z"}]}}""")

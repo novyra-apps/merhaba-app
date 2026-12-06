@@ -107,6 +107,7 @@ class UiScreensRenderTest {
                 CallChrome(
                     phase, peer, name, seconds, micOn, camOn, remoteCamOn, slow, notice, chat, unread, chatOpen, gift, hearts, "Ahmad", null,
                     remote = { Box(Modifier.fillMaxSize().background(Color(0xFF6B5FA8)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("فيديو الطرف الآخر", color = Color.White) } },
+                    selfView = { Box(Modifier.fillMaxSize().background(Color(0xFF334155))) },
                     onMic = { clicks += "mic" }, onCam = { clicks += "cam" }, onFlip = { clicks += "flip" }, onNext = { clicks += "next" }, onEnd = { clicks += "end" },
                     onChat = { clicks += "chat" }, onSendChat = { sent += it }, onFriend = { clicks += "friend" }, onGift = { clicks += "gift" },
                     onReport = { clicks += "report" }, onProfile = { clicks += "profile" },
@@ -123,7 +124,7 @@ class UiScreensRenderTest {
         rule.onNodeWithText("01:23").assertIsDisplayed()
         rule.onNodeWithText("Sara، 24 ♀ \uD83C\uDDF9\uD83C\uDDF7").assertIsDisplayed()
         rule.onNodeWithText("فيديو الطرف الآخر").assertIsDisplayed()
-        listOf("الملف الشخصي ›" to "profile", "إضافة صديق" to "friend", "هدية" to "gift", "إبلاغ" to "report", "قلب الكاميرا" to "flip",
+        listOf("الملف" to "profile", "إضافة صديق" to "friend", "هدية" to "gift", "إبلاغ" to "report", "قلب الكاميرا" to "flip",
             "التالي" to "next", "إيقاف الكاميرا" to "cam", "إيقاف المايك" to "mic", "محادثة" to "chat", "خروج" to "end").forEach { (label, id) ->
             rule.onNodeWithText(label).performClick()
             assertEquals(id, clicks.last())
