@@ -121,7 +121,14 @@ class MerhabaScreensShotTest {
     @Test fun posts() { screen { com.liqa.app.ui.MerhabaPostsScreen(MerhabaSocial({ null }) { it() }, emptySet(), {}, {}) }; shot("m-posts") }
 
     @Test fun thread() {
-        screen { com.liqa.app.ui.MerhabaThreadScreen(MerhabaSocial({ null }) { it() }, MPeer("f1", "Sara", null, "TR", "ar", "female", null)) {} }
+        val peer = MPeer("f1", "سارة", null, "TR", "ar", "female", null)
+        val social = MerhabaSocial({ null }) { it() }
+        social.seedThreadForPreview(peer, listOf(
+            MMessage(1, false, "أهلاً! شو أخبارك؟", "2026-12-06T12:00:00Z"),
+            MMessage(2, true, "الحمدلله تمام، جرّبت النسخة الجديدة؟", "2026-12-06T12:01:00Z"),
+            MMessage(3, false, "إي والله، المنشورات حلوة كتير", "2026-12-06T12:02:00Z"),
+        ))
+        screen { com.liqa.app.ui.MerhabaThreadScreen(social, peer) {} }
         shot("m-thread")
     }
 

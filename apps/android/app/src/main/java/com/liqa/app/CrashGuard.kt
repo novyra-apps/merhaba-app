@@ -128,4 +128,11 @@ object CrashGuard {
         f.delete()
         return text
     }
+
+    /** The stored trace without deleting it (for server upload alongside the on-device dialog). */
+    fun peek(context: Context): String? {
+        val f = File(context.filesDir, FILE)
+        if (!f.exists()) return null
+        return try { f.readText() } catch (_: Exception) { null }
+    }
 }

@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Share
 import com.liqa.app.ui.MerhabaPrimary
 import com.liqa.app.ui.MerhabaGold
@@ -55,6 +55,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashGuard.install(this)
         CrashGuard.crumb(this, "app_start")
+        Diag.init(this)
+        CrashGuard.peek(this)?.let { Diag.uploadCrash(it) }
+        Diag.event("app_start")
         setContent {
             val appCtx = LocalContext.current
             val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.take(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
@@ -155,28 +158,33 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
                         Thread {
-                            val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
-                            if (r is Api.Ok) friendsTick += 1
+                            try {
+                                val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                                if (r is Api.Ok) friendsTick += 1
+                            } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
                         }.start()
                     }
                     com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" }) }
-                "messages" -> {
+                "messages" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
                         Thread {
-                            val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
-                            if (r is Api.Ok) friendsTick += 1
+                            try {
+                                val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                                if (r is Api.Ok) friendsTick += 1
+                            } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
                         }.start()
                     }
                     com.liqa.app.ui.MerhabaMessagesScreen(social, friends, { act(it, true) }, { act(it, false) }, { page = "friends" }, { social.openThread(it); page = "thread" }) }
-                "posts" -> {
+                "posts" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     com.liqa.app.ui.MerhabaPostsScreen(social,
                         friendIds = friends?.friends?.map { it.id }?.toSet() ?: emptySet(),
                         onMessage = { social.openThread(it); page = "thread" },
-                        onAddFriend = { p -> Thread { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 }.start() })
+                        onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() })
                 }
                 "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
+                    LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }
                     social.threadWith?.let { com.liqa.app.ui.MerhabaThreadScreen(social, it) { page = "messages" } } }
                 "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaCoinsScreen { page = "home" } }
@@ -200,11 +208,11 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
                     NavigationBarItem(selected = navSel == "messages", onClick = { page = "messages" }, colors = itemColors,
-                        icon = { Icon(Icons.Filled.MailOutline, null) }, label = { Text("الرسائل") })
+                        icon = { Icon(Icons.Filled.Email, null) }, label = { Text("الرسائل") })
                     NavigationBarItem(selected = navSel == "home", onClick = { page = "home" }, colors = itemColors,
                         icon = { Icon(Icons.Filled.Home, null) }, label = { Text("الرئيسية") })
                     NavigationBarItem(selected = navSel == "posts", onClick = { page = "posts" }, colors = itemColors,
-                        icon = { Icon(Icons.Filled.Share, null) }, label = { Text("المنشورات") })
+                        icon = { Icon(com.liqa.app.ui.MerhabaIconPhoto, null) }, label = { Text("المنشورات") })
                 }
             }
         }

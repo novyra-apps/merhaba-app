@@ -67,7 +67,10 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     private fun <T> result(r: Raw, parse: (JSONObject) -> T): Api<T> {
         if (r.code == -1) return Api.Err(-1, "network")
         val o = r.body ?: return Api.Err(r.code, "bad_response")
-        return if (r.code in 200..299 && o.optBoolean("ok")) Api.Ok(parse(o)) else Api.Err(r.code, o.optJSONObject("error")?.optString("code") ?: "error")
+        if (r.code !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.code, o.optJSONObject("error")?.optString("code") ?: "error")
+        // A shape mismatch must surface as a typed error, never as an uncaught
+        // throw on a background thread (that kills the whole app on Android).
+        return try { Api.Ok(parse(o)) } catch (e: Exception) { Api.Err(r.code, "bad_response") }
     }
 
     @Synchronized private fun refresh(failedAccess: String): Boolean {
@@ -100,7 +103,8 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         }
         if (r.first == -1) return Api.Err(-1, "network")
         val o = try { JSONObject(String(r.second)) } catch (e: Exception) { return Api.Err(r.first, "bad_response") }
-        return if (r.first in 200..299 && o.optBoolean("ok")) Api.Ok(parse(o)) else Api.Err(r.first, o.optJSONObject("error")?.optString("code") ?: "error")
+        if (r.first !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.first, o.optJSONObject("error")?.optString("code") ?: "error")
+        return try { Api.Ok(parse(o)) } catch (e: Exception) { Api.Err(r.first, "bad_response") }
     }
 
     private fun <T> authed(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): Api<T> {
@@ -230,6 +234,10 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         (0 until a.length()).map { i -> val x = a.getJSONObject(i); MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at")) }
     }
     fun sendMessage(withId: String, text: String): Api<Boolean> = authed("POST", "/v1/chats/$withId/messages", JSONObject().put("text", text)) { true }
+
+    /** On-device diagnostics (crash traces, lifecycle events). Best effort; the app never depends on it. */
+    fun report(kind: String, appVersion: String, androidSdk: Int, trace: String): Api<Boolean> =
+        authed("POST", "/v1/crash-report", JSONObject().put("kind", kind).put("appVersion", appVersion).put("androidSdk", androidSdk).put("trace", trace.take(19000))) { true }
 
     private fun s(o: JSONObject, k: String) = if (o.isNull(k)) null else o.getString(k)
     private fun profile(o: JSONObject) = MProfile(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"),

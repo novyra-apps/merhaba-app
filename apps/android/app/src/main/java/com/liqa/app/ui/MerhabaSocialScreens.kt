@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,7 +42,14 @@ private fun jpegBytes(b: Bitmap, maxSide: Int = 1600, quality: Int = 85): ByteAr
 private fun peerLine(p: MPeer): String =
     listOfNotNull(genderMark(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { "مستخدم" }
 
-private fun fmtTime(iso: String) = iso.take(16).replace('T', ' ')
+private fun fmtTime(iso: String): String {
+    // Server sends ISO-8601 UTC. Today -> HH:MM, older -> date + time. All locale-stable.
+    val clean = iso.take(16).replace('T', ' ')
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+    return if (clean.length >= 16 && clean.startsWith(today)) clean.substring(11) else clean
+}
+
+private fun fmtClock(iso: String) = if (iso.length >= 16) iso.drop(11).take(5) else ""
 
 /** Posts tab: a real photo feed backed by /v1/posts. */
 @Composable
@@ -62,10 +71,10 @@ fun MerhabaPostsScreen(
 
     MerhabaScreen("المنشورات") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { social.refreshPosts() }) { Text("تحديث") }
+            IconButton(onClick = { social.refreshPosts() }) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { pick.launch("image/*") }, shape = RoundedCornerShape(12.dp), enabled = !publishing,
-                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = androidx.compose.ui.graphics.Color(0xFF06251D))) {
+            Button(onClick = { pick.launch("image/*") }, shape = RoundedCornerShape(14.dp), enabled = !publishing,
+                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = androidx.compose.ui.graphics.Color(0xFF05231C))) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(if (publishing) "جارٍ النشر…" else "صورة جديدة")
             }
         }
@@ -76,7 +85,7 @@ fun MerhabaPostsScreen(
             social.postsState is Load.Failed && social.posts.isEmpty() ->
                 MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل المنشورات", (social.postsState as Load.Failed).message, actionLabel = "إعادة المحاولة", onAction = { social.refreshPosts() })
             social.posts.isEmpty() ->
-                MerhabaEmptyState(Icons.Filled.Share, "لا توجد منشورات بعد", "انشر أول صورة وشارك لحظاتك مع الآخرين.")
+                MerhabaEmptyState(MerhabaIconPhoto, "لا توجد منشورات بعد", "انشر أول صورة وشارك لحظاتك مع الآخرين.")
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(social.posts, key = { it.id }) { p ->
                     LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
@@ -167,10 +176,13 @@ private fun PostCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onLike) {
                 Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "إعجاب",
-                    tint = if (p.likedByMe) MerhabaGold else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                    tint = if (p.likedByMe) MerhabaGold else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp)); Text("${p.likes}")
             }
-            TextButton(onClick = onComments) { Text("${p.comments} تعليق") }
+            TextButton(onClick = onComments) {
+                Icon(Icons.Filled.MailOutline, "تعليق", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp)); Text("${p.comments} تعليق")
+            }
         }
     }
 }
@@ -205,7 +217,7 @@ fun MerhabaMessagesScreen(
     var tab by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { social.refreshChats() }
     MerhabaScreen("الرسائل") {
-        SubTabs(listOf("الدردشات", "الأصدقاء" + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
+        MerhabaSubTabs(listOf("الدردشات", "الأصدقاء" + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
         Spacer(Modifier.height(10.dp))
         if (tab == 0) {
             when {
@@ -282,29 +294,62 @@ fun MerhabaMessagesScreen(
 fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
-    MerhabaScreen(with.displayName, onBack = onBack) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (social.thread.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("ابدأ المحادثة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(social.thread, key = { it.id }) { m ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.Start else Arrangement.End) {
-                        Box(Modifier.widthIn(max = 280.dp)
-                            .background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text(m.text, fontSize = 15.sp, color = if (m.mine) androidx.compose.ui.graphics.Color(0xFF06251D) else MaterialTheme.colorScheme.onSurface)
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            // Header: avatar + name, then the back affordance from MerhabaScreenHeader's slot.
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onSurface)
+                }
+                MerhabaRingAvatar(with.displayName, social.images["u:${with.id}"], size = 36)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (social.thread.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("ابدأ المحادثة. 👋", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                    items(social.thread, key = { it.id }) { m ->
+                        // RTL convention (WhatsApp): my messages on the left, theirs on the right.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
+                            Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+                                Box(
+                                    Modifier.widthIn(max = 280.dp)
+                                        .clip(RoundedCornerShape(
+                                            topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
+                                            bottomStart = 16.dp, bottomEnd = 16.dp))
+                                        .background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                ) { Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = if (m.mine) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurface) }
+                                Text(fmtClock(m.at), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                            }
                         }
                     }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text("اكتب رسالة") }, modifier = Modifier.weight(1f), maxLines = 3)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { social.send(text); text = "" }, enabled = text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = androidx.compose.ui.graphics.Color(0xFF06251D))) { Text("إرسال") }
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(500) },
+                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp) },
+                    modifier = Modifier.weight(1f), maxLines = 3,
+                    shape = RoundedCornerShape(24.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (text.isNotBlank()) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = text.isNotBlank()) { social.send(text); text = "" },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+            }
         }
     }
 }

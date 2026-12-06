@@ -37,14 +37,24 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
 
     private fun landing(p: MProfile) = if (p.complete) MState.Ready(p) else MState.NeedsProfile(p)
 
-    /** Splash: check the backend first, then restore the saved session. */
+    /** Runs body on io; an uncaught throw becomes a state error instead of killing the app. */
+    private fun safe(where: String, body: () -> Unit) {
+        io.execute {
+            try { body() } catch (t: Throwable) {
+                Diag.send("event", "auth_throw:" + where + ":" + t.javaClass.simpleName + ":" + (t.message ?: "").take(100))
+                error = "صار خطأ غير متوقع. جرّب مرة ثانية."
+                if (state == MState.Busy) state = MState.SignedOut
+            }
+        }
+    }
+
     fun start() {
         state = MState.Busy
-        io.execute { if (!api.health()) state = MState.Offline else restore() }
+        safe("start") { if (!api.health()) state = MState.Offline else restore() }
     }
 
     fun saveInterests(list: List<String>) {
-        io.execute { val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(10)
+        safe("interests") { val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(10)
             when (val r = api.savePrefs(JSONObject().put("interests", org.json.JSONArray(clean)))) {
                 is Api.Err -> error = mMessage(r.error)
                 is Api.Ok -> (api.me() as? Api.Ok)?.let { state = landing(it.value) } } }
@@ -52,7 +62,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
 
     /** Called at launch: restores a saved session. */
     fun restore() { if (!api.signedIn) { state = MState.SignedOut; return }
-        io.execute { when (val r = api.me()) {
+        safe("restore") { when (val r = api.me()) {
             is Api.Ok -> state = landing(r.value)
             is Api.Err -> { if (r.error == "signed_out") state = MState.SignedOut else { error = mMessage(r.error); state = MState.SignedOut } }
         } } }
@@ -60,7 +70,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     fun googleSignIn(idToken: String, age18: Boolean) {
         if (!age18) { error = mMessage("age_declaration_required"); return }   // never even call the server without it
         error = null; state = MState.Busy
-        io.execute {
+        safe("google") {
             when (val r = api.signInWithGoogle(idToken, age18)) {
                 is Api.Err -> {
                     if ((r.error == "account_suspended" || r.error == "account_banned") && api.appealToken != null) {
@@ -80,7 +90,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         val cur = state as? MState.Restricted ?: return
         if (reason.isBlank()) { error = "اكتب سبب الاعتراض."; return }
         error = null
-        io.execute { when (val r = api.appeal(sanctionId, reason.trim())) {
+        safe("appeal") { when (val r = api.appeal(sanctionId, reason.trim())) {
             is Api.Ok -> state = cur.copy(sent = true)
             is Api.Err -> error = if (r.error == "appeal_pending") "اعتراضك قيد المراجعة." else mMessage(r.error)
         } }
@@ -91,7 +101,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
 
     fun saveProfile(fields: JSONObject, prefs: JSONObject? = null) {
         error = null
-        io.execute {
+        safe("save") {
             when (val r = api.saveMe(fields)) {
                 is Api.Err -> error = mMessage(r.error)
                 is Api.Ok -> { if (prefs != null) api.savePrefs(prefs); state = landing(r.value) }
@@ -99,6 +109,6 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         }
     }
 
-    fun signOut() { io.execute { api.signOut(); state = MState.SignedOut } }
-    fun deleteAccount() { io.execute { when (val r = api.deleteMe()) { is Api.Ok -> state = MState.SignedOut; is Api.Err -> error = mMessage(r.error) } } }
+    fun signOut() { safe("signout") { api.signOut(); state = MState.SignedOut } }
+    fun deleteAccount() { safe("delete") { when (val r = api.deleteMe()) { is Api.Ok -> state = MState.SignedOut; is Api.Err -> error = mMessage(r.error) } } }
 }

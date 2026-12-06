@@ -35,7 +35,15 @@ class MerhabaSocial(
     private fun <T> bg(work: (MerhabaApi) -> T, done: (T) -> Unit) {
         val c = api()
         if (c == null) { runOnMain { toast = "الخادم غير مُعدّ." }; return }
-        exec.execute { val r = work(c); runOnMain { done(r) } }
+        exec.execute {
+            // An uncaught throw on this thread would kill the whole app; turn it into a toast + diagnostic.
+            val r = try { work(c) } catch (t: Throwable) {
+                Diag.send("event", "social_bg_throw:" + t.javaClass.simpleName + ":" + (t.message ?: "").take(120))
+                runOnMain { toast = "صار خطأ غير متوقع. جرّب مرة ثانية." }
+                return@execute
+            }
+            runOnMain { done(r) }
+        }
     }
 
     private fun <T> handle(r: Api<T>, onOk: (T) -> Unit, onErr: (String) -> Unit = { toast = it }) {
@@ -81,20 +89,21 @@ class MerhabaSocial(
     // ---- messaging
     fun refreshChats() {
         chatsState = Load.Busy
-        bg({ it.chats() }) { r -> handle(r, { chats = it; chatsState = Load.Ready }, { chatsState = Load.Failed(it) }) }
+        Diag.event("chats_refresh")
+        bg({ it.chats() }) { r -> handle(r, { chats = it; chatsState = Load.Ready; Diag.event("chats_ok:" + it.size) }, { chatsState = Load.Failed(it); Diag.event("chats_fail:" + it.take(60)) }) }
     }
 
-    fun openThread(u: MPeer) { threadWith = u; thread = emptyList(); refreshThread() }
+    fun openThread(u: MPeer) { Diag.event("thread_open"); threadWith = u; thread = emptyList(); refreshThread() }
     fun closeThread() { threadWith = null; thread = emptyList() }
     fun refreshThread() {
         val u = threadWith ?: return
         val after = thread.lastOrNull()?.id ?: 0
-        bg({ it.thread(u.id, after) }) { r -> handle(r, { if (threadWith?.id == u.id && it.isNotEmpty()) thread = thread + it }) }
+        bg({ it.thread(u.id, after) }) { r -> handle(r, { if (threadWith?.id == u.id && it.isNotEmpty()) thread = thread + it }, { Diag.event("thread_poll_fail:" + it.take(60)) }) }
     }
     fun send(text: String) {
         val u = threadWith ?: return
         if (text.isBlank()) return
-        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { refreshThread(); refreshChats() }) }
+        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
     }
 
     // ---- images
@@ -103,13 +112,22 @@ class MerhabaSocial(
     fun loadAvatar(userId: String, url: String?) {
         val key = "u:$userId"
         if (url == null || images.containsKey(key)) return
-        exec.execute { val img = loadGooglePhoto(url); runOnMain { if (img != null) images[key] = img } }
+        exec.execute {
+            val img = try { loadGooglePhoto(url) } catch (t: Throwable) { null }   // OOM-safe
+            runOnMain { if (img != null) images[key] = img }
+        }
     }
 
     private fun loadImage(key: String, fetch: (MerhabaApi) -> ByteArray?) {
         if (images.containsKey(key)) return
-        bg({ fetch(it)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() } }) { img -> if (img != null) images[key] = img }
+        bg({
+            try { fetch(it)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() } }
+            catch (t: Throwable) { null }   // a corrupt or huge photo must not kill the app
+        }) { img -> if (img != null) images[key] = img }
     }
+
+    /** Test/preview seeding only. */
+    internal fun seedThreadForPreview(u: MPeer, msgs: List<MMessage>) { threadWith = u; thread = msgs }
 
     fun clearAll() {
         posts = emptyList(); chats = emptyList(); thread = emptyList(); threadWith = null

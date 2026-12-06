@@ -51,26 +51,30 @@ fun LiqaTheme(content: @Composable () -> Unit) {
 }
 
 /* ---- Merhaba identity: warm welcome. Emerald and gold on deep green charcoal. ---- */
-val MerhabaBg = Color(0xFF0C1411)
-val MerhabaSurface = Color(0xFF152019)
-val MerhabaSurface2 = Color(0xFF1E2C24)
-val MerhabaPrimary = Color(0xFF2FBF9B)
+val MerhabaBg = Color(0xFF0B1310)
+val MerhabaSurface = Color(0xFF14211B)
+val MerhabaSurface2 = Color(0xFF1D2E25)
+val MerhabaSurface3 = Color(0xFF24382E)
+val MerhabaPrimary = Color(0xFF35C89F)
 val MerhabaPrimaryDeep = Color(0xFF0E7A60)
-val MerhabaGold = Color(0xFFE7B95A)
+val MerhabaGold = Color(0xFFE9BE62)
+val MerhabaGoldDeep = Color(0xFFB98A2E)
 val MerhabaOnSurface = Color(0xFFF0F5F1)
-val MerhabaMuted = Color(0xFF93ACA1)
+val MerhabaMuted = Color(0xFF96AFA3)
 val MerhabaDanger = Color(0xFFE5606C)
+val MerhabaOutline = Color(0xFF385048)
 /** Video-call chrome behind cameras: same family as the app background, darker. */
 val MerhabaVideoBg = Color(0xFF0A100D)
 
 val MerhabaGradient = Brush.linearGradient(listOf(MerhabaPrimaryDeep, MerhabaPrimary))
-val MerhabaGoldGradient = Brush.linearGradient(listOf(Color(0xFFB98A2E), MerhabaGold))
+val MerhabaGoldGradient = Brush.linearGradient(listOf(MerhabaGoldDeep, MerhabaGold))
 
 private val MerhabaColors = darkColorScheme(
     primary = MerhabaPrimary,
-    onPrimary = Color(0xFF06251D),
+    onPrimary = Color(0xFF05231C),
     primaryContainer = MerhabaSurface2,
     onPrimaryContainer = MerhabaOnSurface,
+    inversePrimary = MerhabaPrimaryDeep,
     secondary = MerhabaGold,
     onSecondary = Color(0xFF3A2A05),
     secondaryContainer = Color(0xFF1F4A3C),
@@ -85,7 +89,12 @@ private val MerhabaColors = darkColorScheme(
     onSurface = MerhabaOnSurface,
     surfaceVariant = MerhabaSurface2,
     onSurfaceVariant = MerhabaMuted,
-    outline = Color(0xFF3A4F45),
+    surfaceContainerLowest = MerhabaBg,
+    surfaceContainerLow = MerhabaSurface,
+    surfaceContainer = MerhabaSurface2,
+    surfaceContainerHigh = MerhabaSurface3,
+    outline = MerhabaOutline,
+    outlineVariant = Color(0xFF27382F),
     error = MerhabaDanger,
     onError = Color.White,
 )
@@ -97,12 +106,12 @@ private val MerhabaShapes = Shapes(
 )
 
 private val MerhabaType = Typography(
-    headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold),
-    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp),
+    headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 38.sp),
+    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp),
+    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
 )
 
