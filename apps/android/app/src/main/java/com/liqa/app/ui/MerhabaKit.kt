@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -213,9 +214,9 @@ fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
 
 /** Avatar with a thin emerald-gold gradient ring. */
 @Composable
-fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56) {
+fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick: (() -> Unit)? = null) {
     Box(
-        Modifier.size((size + 6).dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(2.5.dp),
+        Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }).size((size + 6).dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(2.5.dp),
         contentAlignment = Alignment.Center,
     ) { Avatar(name, image, size.dp) }
 }

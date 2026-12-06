@@ -22,13 +22,14 @@ data class MProfile(
     val gender: String?, val genderVisible: Boolean, val birthYear: Int?, val profileImage: String?, val prefs: MPrefs?,
 ) {
     /** A profile is ready for matching once it has a name, country, language and gender. */
-    val complete get() = displayName.isNotBlank() && country != null && language != null && gender != null
+    val complete get() = displayName.isNotBlank() && country != null && language != null && gender != null && birthYear != null
 }
 data class MPeer(val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?, val gender: String?, val profileImage: String?)
 data class MSession(val id: String, val status: String, val peer: MPeer)
 data class MSignIn(val isNewUser: Boolean)
 data class MNotice(val id: String, val type: String, val title: String, val message: String, val read: Boolean, val createdAt: String)
 data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
+data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
@@ -110,6 +111,17 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     }
 
     /** True when the server answers /v1/health. Blocking. */
+    fun historyList(): Api<List<MHistory>> = authed("GET", "/v1/match-history") {
+        val arr = it.getJSONObject("data").getJSONArray("items")
+        (0 until arr.length()).map { i -> val o = arr.getJSONObject(i)
+            MHistory(o.getString("id"), o.optString("peerId").ifBlank { null }, o.optString("peerName").ifBlank { null }, o.optString("peerCountry").ifBlank { null }, o.optString("peerGender").ifBlank { null }, if (o.isNull("peerBirthYear")) null else o.optInt("peerBirthYear"), o.getString("connectedAt"), if (o.isNull("durationSeconds")) null else o.optInt("durationSeconds")) }
+    }
+
+    fun historyRecord(peer: MPeer?, birthYear: Int?, durationSeconds: Int?): Api<Boolean> = authed("POST", "/v1/match-history", JSONObject()
+        .put("peerId", peer?.id ?: JSONObject.NULL).put("peerName", peer?.displayName ?: JSONObject.NULL)
+        .put("peerCountry", peer?.country ?: JSONObject.NULL).put("peerGender", peer?.gender ?: JSONObject.NULL)
+        .put("peerBirthYear", birthYear ?: JSONObject.NULL).put("durationSeconds", durationSeconds ?: JSONObject.NULL)) { true }
+
     fun health(): Boolean { val r = call("GET", "/v1/health", null, null); return r.code in 200..299 && r.body?.optBoolean("ok") == true }
 
     fun me(): Api<MProfile> = authed("GET", "/v1/me") { profile(it.getJSONObject("data")) }

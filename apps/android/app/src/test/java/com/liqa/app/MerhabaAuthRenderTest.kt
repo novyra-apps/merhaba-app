@@ -56,21 +56,22 @@ class MerhabaAuthRenderTest {
 
     private val prof = MProfile("u1", "Ali", null, "TR", "ar", "male", false, null, null, null)
 
-    @Test fun homeShowsProfileStartAndHasNoCoinsOrPosts() {
-        var started = 0; var support = 0
-        rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, { started++ }, {}, {}, {}, {}, { support++ }, {}, {}) }
-        rule.onNodeWithText("أهلاً، Ali").assertIsDisplayed()
-        rule.onNodeWithText("ابدأ الدردشة").performClick()
+    @Test fun homeShowsStartFiltersAndChrome() {
+        var started = 0; var coins = 0
+        rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, { started++ }, {}, {}, {}, {}, {}, {}, {}, unread = 0, onCoins = { coins++ }) }
+        rule.onNodeWithText("ابدأ المطابقة").performClick()
         assertEquals(1, started)
-        rule.onNodeWithText("الفلاتر").assertIsDisplayed()
-        rule.onNodeWithText("المنشورات").assertDoesNotExist(); rule.onNodeWithText("الرسائل").assertDoesNotExist()
-        rule.onNodeWithContentDescription("الدعم").performClick(); assertEquals(1, support)
+        rule.onNodeWithText("بدون فلاتر: مع الجميع").assertIsDisplayed()
+        rule.onNodeWithContentDescription("العملات").performClick(); assertEquals(1, coins)
+        rule.onNodeWithContentDescription("الإشعارات").assertIsDisplayed()
+        rule.onNodeWithContentDescription("فلاتر الكاميرا").assertIsDisplayed()
+        rule.onNodeWithContentDescription("سجل المطابقة").assertIsDisplayed()
     }
     @Test fun homeDeleteNeedsConfirmation() {
         var deleted = 0
         rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, { deleted++ }) }
         rule.onNodeWithContentDescription("القائمة").performClick()
-        rule.onNodeWithText("حذف الحساب").performClick()
+        rule.onNodeWithText("حذف حسابي").performClick()
         assertEquals(0, deleted)
         rule.onNodeWithText("حذف").performClick(); assertEquals(1, deleted)
     }
@@ -98,10 +99,11 @@ class MerhabaAuthRenderTest {
 
     @Test fun noticesScreenListsAndShowsEmptyState() {
         rule.setContent { MerhabaNoticesScreen(listOf(MNotice("n1", "sanction", "Account notice", "A restriction was placed", false, "2026-12-05T10:00:00Z")), {}) }
+        rule.onNodeWithText("النظام").performClick()
         rule.onNodeWithText("Account notice").assertIsDisplayed(); rule.onNodeWithText("A restriction was placed").assertIsDisplayed()
     }
     @Test fun noticesEmptyState() {
         rule.setContent { MerhabaNoticesScreen(emptyList(), {}) }
-        rule.onNodeWithText("لا توجد إشعارات").assertIsDisplayed()
+        rule.onNodeWithText("لا يوجد نشاط بعد").assertIsDisplayed()
     }
 }

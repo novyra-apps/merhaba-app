@@ -6,7 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
-import com.liqa.app.ui.MerhabaProfileScreen
+import com.liqa.app.ui.MerhabaOnboardingFlow
 import com.liqa.app.ui.MerhabaAppealScreen
 import com.liqa.app.ui.MerhabaConsentScreen
 import com.liqa.app.ui.MerhabaSplashScreen
@@ -43,7 +43,9 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed(google.describeError(it)) })
     }
-    LaunchedEffect(model.state) { if (model.state != MState.Busy) booted = true }
+    var splashMin by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
+    LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }
     val st = model.state
     if (!booted || st == MState.Offline) { MerhabaSplashScreen(st == MState.Offline) { booted = false; model.start() }; return }
     when (val s = st) {
@@ -53,7 +55,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
         } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
             if (!google.isConfigured) model.googleFailed() else { age = a; if (a) launcher.launch(google.signInIntent()) else model.googleSignIn("", false) }
         }
-        is MState.NeedsProfile -> MerhabaProfileScreen(s.profile, model.error, true, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() })
+        is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
         is MState.Ready -> home(s.profile, model)
     }

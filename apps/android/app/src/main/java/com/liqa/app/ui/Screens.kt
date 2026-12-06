@@ -224,7 +224,7 @@ fun CallScreen(vm: AppViewModel) {
     DisposableEffect(Unit) {
         localRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
         localRenderer.setMirror(true)
-        remoteRenderer.setZOrderMediaOverlay(true)
+        remoteRenderer.setZOrderMediaOverlay(false) // full-screen remote renders behind the Compose chrome
         remoteRenderer.setMirror(false)
         remoteRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
         activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -252,6 +252,24 @@ fun CallScreen(vm: AppViewModel) {
             slow = false
             delay(SLOW_CALL_SECONDS * 1000L)
             slow = true
+        }
+    }
+
+    var historyRecorded by remember { mutableStateOf(false) }
+    var connectedAtMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(vm.callPhase) {
+        if (vm.callPhase == CallPhase.Connected) { connectedAtMs = System.currentTimeMillis(); historyRecorded = false }
+        else if (connectedAtMs > 0 && !historyRecorded) {
+            historyRecorded = true
+            val dur = ((System.currentTimeMillis() - connectedAtMs) / 1000).toInt()
+            val pi = vm.peerInfo
+            if (pi.hasProfile) {
+                val api = com.liqa.app.MerhabaSession.api(context)
+                if (api != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    api.historyRecord(com.liqa.app.MPeer(pi.id, pi.name, null, pi.country, null, pi.gender, null),
+                        if (pi.age > 0) java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - pi.age else null, dur)
+                }
+            }
         }
     }
 
@@ -286,8 +304,6 @@ fun CallScreen(vm: AppViewModel) {
                 )
             }
     ) {
-        // Your own camera is full screen; the other person is the small box inside the chrome.
-        AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize())
 
         if (vm.callPhase == CallPhase.Idle) {
             WaitingScreen(
@@ -313,6 +329,8 @@ fun CallScreen(vm: AppViewModel) {
                 myName = vm.social.me?.displayName ?: "",
                 myAvatar = vm.social.images["me"],
                 remote = { AndroidView(factory = { remoteRenderer }, modifier = Modifier.fillMaxSize()) },
+                selfView = { AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize()) },
+                peerAvatar = vm.social.images["u:" + vm.peerInfo.id],
                 onMic = { micOn = !micOn; vm.webRtc.setMicEnabled(micOn) },
                 onCam = { vm.toggleCam() },
                 onFlip = { vm.webRtc.switchCamera() },

@@ -1,6 +1,15 @@
 package com.liqa.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.scale
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -23,9 +32,16 @@ import com.liqa.app.MerhabaConfig
 /** Launch screen: brand, a spinner while the backend is checked, and a retry when it does not answer. */
 @Composable
 fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
+    // Animated brand while the sign-in check runs: a breathing glow ring around the mark.
+    val pulse = rememberInfiniteTransition(label = "splash")
+    val scale by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "sc")
+    val glow by pulse.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "gl")
     MerhabaCanvas {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
+            Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(150.dp).scale(scale).clip(CircleShape).background(Brush.radialGradient(listOf(MerhabaPrimary.copy(alpha = glow), Color.Transparent))))
+                MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
+            }
             Spacer(Modifier.height(28.dp))
             if (offline) {
                 Text("ما قدرنا نتصل بالسيرفر. تأكد من الإنترنت وجرّب مرة ثانية.", textAlign = TextAlign.Center)

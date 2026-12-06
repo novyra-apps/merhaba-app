@@ -140,6 +140,16 @@ class WebRtcClient(
         cr("local_media_ready")
     }
 
+    /** Show the local camera on another renderer too (the home-screen preview). */
+    @Synchronized
+    fun attachLocalSink(r: SurfaceViewRenderer) {
+        try { localVideoTrack?.removeSink(r) } catch (_: Exception) {}
+        try { localVideoTrack?.addSink(r) } catch (_: Exception) {}
+    }
+
+    @Synchronized
+    fun detachLocalSink(r: SurfaceViewRenderer) { try { localVideoTrack?.removeSink(r) } catch (_: Exception) {} }
+
     @Synchronized
     fun createPeerConnection(remoteRenderer: SurfaceViewRenderer, initiator: Boolean = false) {
         val f = factory ?: return

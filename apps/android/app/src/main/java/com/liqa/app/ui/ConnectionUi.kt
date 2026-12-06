@@ -62,8 +62,8 @@ fun searchHint(s: ConnState): String = when (s.phase) {
 }
 
 @Composable
-fun SearchingContent(state: ConnState, myName: String = "", avatar: androidx.compose.ui.graphics.ImageBitmap? = null, onCancel: () -> Unit) {
-    WaitingScreen(searchTitle(state), searchHint(state), myName, avatar, onCancel)
+fun SearchingContent(state: ConnState, myName: String = "", avatar: androidx.compose.ui.graphics.ImageBitmap? = null, onCancel: () -> Unit, filtersLine: String? = null) {
+    WaitingScreen(searchTitle(state), searchHint(state), myName, avatar, onCancel, stateLine = filtersLine)
 }
 
 @Composable

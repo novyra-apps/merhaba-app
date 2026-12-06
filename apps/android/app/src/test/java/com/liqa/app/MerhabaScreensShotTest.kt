@@ -61,11 +61,11 @@ class MerhabaScreensShotTest {
     @Test fun consent() { screen { MerhabaConsentScreen {} }; shot("m-consent") }
 
     @Test fun home() {
-        screen { MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, unread = 2, onNotices = {}, onFriends = {}) }
+        screen { MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, avatar = null, unread = 2) }
         shot("m-home")
     }
 
-    @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null) {} }; shot("m-searching") }
+    @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null, {}, filtersLine = "بحث عالمي: مع الجميع") }; shot("m-searching") }
 
     private val sara = PeerInfo(id = "ab12ab12ab12ab12", name = "Sara", gender = "female", age = 24, country = "TR", interests = listOf("Music"))
 
@@ -105,4 +105,29 @@ class MerhabaScreensShotTest {
     @Test fun profileEdit() { screen { MerhabaProfileScreen(profile, null, false, {}, {}, {}, {}) }; shot("m-profile") }
 
     @Test fun support() { screen { MerhabaSupportScreen({}, {}) }; shot("m-support") }
+
+    @Test fun onboarding() { screen { com.liqa.app.ui.MerhabaOnboardingFlow(profile.copy(birthYear = null), null, { _, _ -> }, {}) }; shot("m-onboarding") }
+
+    @Test fun messages() {
+        val data = MFriends(
+            friends = listOf(MPeer("f1", "Sara", null, "TR", "ar", "female", null)),
+            incoming = listOf(MPeer("i1", "Lina", null, "LB", "ar", "female", null)),
+            outgoing = emptyList(),
+        )
+        screen { com.liqa.app.ui.MerhabaMessagesScreen(data, {}, {}, {}) }
+        shot("m-messages")
+    }
+
+    @Test fun posts() { screen { com.liqa.app.ui.MerhabaPostsScreen() }; shot("m-posts") }
+
+    @Test fun coins() { screen { com.liqa.app.ui.MerhabaCoinsScreen {} }; shot("m-coins") }
+
+    @Test fun history() {
+        val items = listOf(
+            MHistory("h1", "u2", "Sara", "TR", "female", 2002, "2026-12-06T04:30:00", 183),
+            MHistory("h2", "u3", "Omar", "SY", "male", 1999, "2026-12-05T22:10:00", 47),
+        )
+        screen { com.liqa.app.ui.MerhabaHistoryScreen(items) {} }
+        shot("m-history")
+    }
 }

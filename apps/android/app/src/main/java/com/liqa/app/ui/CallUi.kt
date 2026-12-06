@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -97,7 +98,7 @@ private val Dark = Color(0xE6152019)
 
 /** Elegant full-screen wait while looking for someone: radar rings, your avatar, rotating tips, timer. */
 @Composable
-fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitmap?, onCancel: () -> Unit, showTips: Boolean = true) {
+fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitmap?, onCancel: () -> Unit, showTips: Boolean = true, stateLine: String? = null) {
     var elapsed by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); elapsed++ } }
     val tips = remember { listOf("ابتسم، أول ثانيتين تحدد الانطباع.", "تقدر تضيف صديق إذا ارتحت للشخص.", "اسحب يميناً أو اضغط «التالي» للانتقال.", "أي إساءة: اضغط «إبلاغ» وننتقل لغيره.") }
@@ -125,6 +126,12 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
             if (hint.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(hint, fontSize = 13.sp, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            if (stateLine != null) {
+                Spacer(Modifier.height(12.dp))
+                Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(14.dp)) {
+                    Text(stateLine, fontSize = 12.sp, color = MerhabaPrimary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(String.format(java.util.Locale.ROOT, "%d:%02d", elapsed / 60, elapsed % 60), fontSize = 15.sp, color = MerhabaMuted)
@@ -158,9 +165,9 @@ private fun RoundAction(glyph: String, label: String, onClick: () -> Unit, tint:
 }
 
 /**
- * The whole call screen drawn over the video. Your own camera is full screen behind it, the other person
- * is the small box at the top (the [remote] slot). Right side under the box: add friend, gift. Left side:
- * report, flip camera. Bottom bar: next, camera, mic, text chat, exit.
+ * The whole call screen drawn over the video. The other person is full screen (the [remote] slot);
+ * your own camera is the small box at the top-right ([selfView]). Sides: add friend, gift, report,
+ * flip camera. Bottom bar: next, camera, mic, text chat, exit.
  */
 @Composable
 fun CallChrome(
@@ -181,6 +188,8 @@ fun CallChrome(
     myName: String,
     myAvatar: ImageBitmap?,
     remote: @Composable () -> Unit,
+    selfView: (@Composable () -> Unit)? = null,
+    peerAvatar: ImageBitmap? = null,
     onMic: () -> Unit,
     onCam: () -> Unit,
     onFlip: () -> Unit,
@@ -195,8 +204,32 @@ fun CallChrome(
     onProfile: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        if (!camOn) Box(Modifier.fillMaxSize().background(Color(0xFF0A100D)), contentAlignment = Alignment.Center) {
-            Text("كاميراك مطفأة", color = MerhabaMuted, fontSize = 15.sp)
+        // The other person fills the screen behind the chrome.
+        if (phase == CallPhase.Connected && remoteCamOn) remote()
+        else Box(Modifier.fillMaxSize().background(Color(0xFF0A100D)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
+                if (phase == CallPhase.Connected) {
+                    Avatar(peer.name.ifBlank { peerName }, peerAvatar, size = 96.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("الكاميرا مطفأة", color = MerhabaMuted, fontSize = 13.sp)
+                } else {
+                    if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = MerhabaPrimary, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(callOverlayTitle(phase, peerName) ?: "", color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    callOverlayHint(phase, slow)?.let { Text(it, color = Color(0xB3FFFFFF), fontSize = 12.sp, textAlign = TextAlign.Center) }
+                }
+            }
+        }
+
+        // Your own camera: small box at the top-right of the screen.
+        if (selfView != null) CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize().padding(top = 100.dp, end = 14.dp), contentAlignment = Alignment.TopEnd) {
+                Box(Modifier.size(width = 104.dp, height = 148.dp).clip(RoundedCornerShape(14.dp)).border(2.dp, Color(0x99FFFFFF), RoundedCornerShape(14.dp)).background(Color(0xFF0A100D))) {
+                    if (camOn) selfView() else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("كاميراك\nمطفأة", color = MerhabaMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
 
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 36.dp, bottom = 16.dp)) {
@@ -208,30 +241,16 @@ fun CallChrome(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
-                Surface(color = Color(0xAA000000), shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable(onClick = onProfile)) {
-                    Text("الملف الشخصي ›", color = MerhabaPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                Surface(color = Color(0xAA000000), shape = RoundedCornerShape(22.dp), modifier = Modifier.clickable(onClick = onProfile)) {
+                    Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(peer.name.ifBlank { peerName }, peerAvatar, size = 30.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text("الملف", color = MerhabaPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 6.dp))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 if (phase == CallPhase.Connected) Surface(color = Color(0xAA000000), shape = RoundedCornerShape(18.dp)) {
                     Text(String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-
-            // The other person: small box, top center
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.size(width = 150.dp, height = 200.dp).border(2.dp, Color(0x99FFFFFF), RoundedCornerShape(6.dp)).background(Color(0xFF0A100D))) {
-                    if (phase == CallPhase.Connected && remoteCamOn) remote()
-                    else if (phase == CallPhase.Connected) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Avatar(peer.name.ifBlank { peerName }, null, size = 56.dp)
-                        Spacer(Modifier.height(8.dp))
-                        Text("الكاميرا مطفأة", color = MerhabaMuted, fontSize = 12.sp)
-                    } else Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = MerhabaPrimary, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
-                        Spacer(Modifier.height(10.dp))
-                        Text(callOverlayTitle(phase, peerName) ?: "", color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
-                        callOverlayHint(phase, slow)?.let { Text(it, color = Color(0xB3FFFFFF), fontSize = 10.sp, textAlign = TextAlign.Center) }
-                    }
                 }
             }
             Spacer(Modifier.height(10.dp))

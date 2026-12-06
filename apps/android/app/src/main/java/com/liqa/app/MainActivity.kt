@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Share
 import com.liqa.app.ui.MerhabaPrimary
 import com.liqa.app.ui.MerhabaGold
 import androidx.compose.runtime.mutableStateOf
@@ -97,7 +99,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     }
 }
 
-/** Merhaba mode: discovery home plus the existing search and call screens. The old Liqa shell (posts, messages, coins) is not reachable. */
+/** Merhaba mode: camera-first home plus messages and posts tabs, search and call screens, and the supporting pages. */
 @Composable
 fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = viewModel()) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -106,11 +108,19 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
     var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
+    val myPhoto by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadGooglePhoto(profile.profileImage) }
+    }
     LaunchedEffect(page, friendsTick) { // refresh on launch and whenever the page changes; one request, not a poll
         val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
-        if (page == "friends") {
+        if (page == "friends" || page == "messages") {
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
             if (f is Api.Ok) friends = f.value
+        }
+        if (page == "history") {
+            val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.historyList() }
+            if (h is Api.Ok) history = h.value
         }
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.notices(null) }
         if (r is Api.Ok) { notices = r.value.second; unread = r.value.first
@@ -124,7 +134,11 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         MerhabaSession.api(ctx)?.let { Push.register(ctx, it) }
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
-    if (vm.screen == Screen.Searching) { SearchingScreen(vm); return }
+    if (vm.screen == Screen.Searching) {
+        com.liqa.app.ui.SearchingContent(vm.conn, profile.displayName, myPhoto, { vm.cancelSearch() },
+            filtersLine = if (vm.matchFilters.isDefault) "بحث عالمي: مع الجميع" else "بحث بفلاتر: " + com.liqa.app.ui.filterSummary(vm.matchFilters))
+        return
+    }
     if (vm.screen == Screen.Call) { CallScreen(vm); return }
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
@@ -133,7 +147,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, { model.signOut() }, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }) }
                 "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaNoticesScreen(notices) { page = "home" } }
-                "friends" -> { androidx.activity.compose.BackHandler { page = "home" }
+                "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
                         Thread {
@@ -141,32 +155,45 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                             if (r is Api.Ok) friendsTick += 1
                         }.start()
                     }
-                    com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "home" }, { page = "home" }) }
+                    com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" }) }
+                "messages" -> {
+                    val api = MerhabaSession.api(ctx)
+                    val act: (MPeer, Boolean) -> Unit = { p, accept ->
+                        Thread {
+                            val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                            if (r is Api.Ok) friendsTick += 1
+                        }.start()
+                    }
+                    com.liqa.app.ui.MerhabaMessagesScreen(friends, { act(it, true) }, { act(it, false) }, { page = "friends" }) }
+                "posts" -> com.liqa.app.ui.MerhabaPostsScreen()
+                "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaCoinsScreen { page = "home" } }
+                "history" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaHistoryScreen(history) { page = "home" } }
+                "photofilters" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaPhotoFiltersScreen { page = "home" } }
                 "support" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaSupportScreen({ to -> ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$to"))) }, { page = "home" }) }
-                else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" })
+                else -> com.liqa.app.ui.MerhabaHomeScreen(vm, profile, { model.signOut() }, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" }, { page = "coins" }, { page = "history" }, { page = "photofilters" })
             }
         }
-        if (page != "support") {
+        // Bottom bar: messages on the left, home in the center, posts on the right (order fixed LTR).
+        if (page == "home" || page == "messages" || page == "posts") {
             val navSel = page
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                val itemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MerhabaPrimary, selectedTextColor = MerhabaPrimary,
-                    indicatorColor = MerhabaPrimary.copy(alpha = 0.16f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                NavigationBarItem(selected = navSel == "home", onClick = { page = "home" }, colors = itemColors,
-                    icon = { Icon(Icons.Filled.Home, null) }, label = { Text("الرئيسية") })
-                NavigationBarItem(selected = navSel == "friends", onClick = { page = "friends" }, colors = itemColors,
-                    icon = { Icon(Icons.Filled.Face, null) }, label = { Text("الأصدقاء") })
-                NavigationBarItem(selected = navSel == "notices", onClick = { page = "notices" }, colors = itemColors,
-                    icon = {
-                        BadgedBox(badge = { if (unread > 0) Badge(containerColor = MerhabaGold) { Text(if (unread > 9) "9+" else unread.toString()) } }) {
-                            Icon(Icons.Filled.Notifications, null)
-                        }
-                    }, label = { Text("الإشعارات") })
-                NavigationBarItem(selected = navSel == "profile", onClick = { page = "profile" }, colors = itemColors,
-                    icon = { Icon(Icons.Filled.Person, null) }, label = { Text("ملفي") })
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    val itemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MerhabaPrimary, selectedTextColor = MerhabaPrimary,
+                        indicatorColor = MerhabaPrimary.copy(alpha = 0.16f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                    NavigationBarItem(selected = navSel == "messages", onClick = { page = "messages" }, colors = itemColors,
+                        icon = { Icon(Icons.Filled.MailOutline, null) }, label = { Text("الرسائل") })
+                    NavigationBarItem(selected = navSel == "home", onClick = { page = "home" }, colors = itemColors,
+                        icon = { Icon(Icons.Filled.Home, null) }, label = { Text("الرئيسية") })
+                    NavigationBarItem(selected = navSel == "posts", onClick = { page = "posts" }, colors = itemColors,
+                        icon = { Icon(Icons.Filled.Share, null) }, label = { Text("المنشورات") })
+                }
             }
         }
     }

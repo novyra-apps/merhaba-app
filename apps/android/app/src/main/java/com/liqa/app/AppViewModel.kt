@@ -385,6 +385,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             webRtc.init()
             webRtc.startLocalMedia(local)
+            webRtc.attachLocalSink(local)
             startPeer()
         } catch (t: Throwable) {
             CrashGuard.record(getApplication(), t, "call_start")
@@ -394,6 +395,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the call screen leaves composition. */
     fun onCallUiGone() {
+        localView?.let { webRtc.detachLocalSink(it) }
         localView = null
         remoteView = null
         uiReady = false
