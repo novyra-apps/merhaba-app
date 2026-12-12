@@ -35,7 +35,13 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
          WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)
          ORDER BY id DESC LIMIT 1`,
         [uid, f.id])).rows[0];
-      return m ? { with: publicProfile(f), last: m.text, at: new Date(m.created_at).toISOString() } : null;
+      if (!m) return null;
+      // Unread: messages this friend sent after my read position in this conversation.
+      const read = (await db.query('SELECT last_read_id FROM chat_reads WHERE user_id=$1 AND peer_id=$2', [uid, f.id])).rows[0];
+      const unread = Number((await db.query(
+        'SELECT count(*)::int AS n FROM chat_messages WHERE sender_id=$1 AND recipient_id=$2 AND id > $3',
+        [f.id, uid, Number(read?.last_read_id ?? 0)])).rows[0].n);
+      return { with: publicProfile(f), last: m.text, at: new Date(m.created_at).toISOString(), unread };
     }))).filter((c): c is NonNullable<typeof c> => c !== null);
     chats.sort((a, b) => (a.at < b.at ? 1 : -1));
     return { ok: true, data: { chats } };
@@ -57,6 +63,25 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
        ORDER BY id ASC LIMIT 200`,
       [uid, other, after])).rows;
     return { ok: true, data: { messages: rows.map((r) => ({ id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString() })) } };
+  });
+
+  // Mark a conversation read up to a message id I have actually seen.
+  app.post<{ Params: { withId: string } }>('/v1/chats/:withId/read', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const b = z.object({ lastId: z.number().int().nonnegative() }).strict().safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', 'lastId is required');
+    // Never let a read position move backwards, and never past a message that is not ours.
+    const ceiling = (await db.query(
+      'SELECT COALESCE(MAX(id),0) AS m FROM chat_messages WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)',
+      [uid, other])).rows[0].m;
+    const last = Math.min(b.data.lastId, Number(ceiling));
+    await db.query(
+      `INSERT INTO chat_reads (user_id, peer_id, last_read_id, updated_at) VALUES ($1,$2,$3,now())
+       ON CONFLICT (user_id, peer_id) DO UPDATE SET last_read_id = GREATEST(chat_reads.last_read_id, EXCLUDED.last_read_id), updated_at = now()`,
+      [uid, other, last]);
+    return { ok: true, data: { lastReadId: last } };
   });
 
   app.post<{ Params: { withId: string } }>('/v1/chats/:withId/messages', async (req, reply) => {
