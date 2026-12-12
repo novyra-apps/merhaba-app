@@ -68,7 +68,15 @@ class MainActivity : ComponentActivity() {
             crash.value?.let { trace ->
                 AlertDialog(
                     onDismissRequest = { crash.value = null },
-                    confirmButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + trace)
+                            appCtx.startActivity(android.content.Intent.createChooser(send, "إرسال تفاصيل الخطأ"))
+                        }) { Text("مشاركة التفاصيل") }
+                    },
+                    dismissButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
                     title = { Text("تقرير خطأ (للمطوّر)") },
                     text = { SelectionContainer { Text(trace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState())) } }
                 )

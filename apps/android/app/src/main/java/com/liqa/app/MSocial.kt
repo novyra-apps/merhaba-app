@@ -20,6 +20,13 @@ class MerhabaSocial(
 ) {
     private val exec = Executors.newFixedThreadPool(2)
 
+    companion object {
+        /** Roughly a phone screen wide; enough to look sharp in the feed. */
+        internal const val TARGET_PX = 1080
+        /** Decoded images kept in memory at once (photos + avatars). */
+        internal const val MAX_IMAGES = 10
+    }
+
     var posts by mutableStateOf<List<MPost>>(emptyList()); private set
     var postsState by mutableStateOf<Load>(Load.Idle); private set
     var chats by mutableStateOf<List<MChat>>(emptyList()); private set
@@ -131,13 +138,39 @@ class MerhabaSocial(
     private fun loadImage(key: String, fetch: (MerhabaApi) -> ByteArray?) {
         if (images.containsKey(key)) return
         bg({
-            try { fetch(it)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() } }
-            catch (t: Throwable) { null }   // a corrupt or huge photo must not kill the app
-        }) { img -> if (img != null) images[key] = img }
+            try {
+                fetch(it)?.let { b ->
+                    // Decode at roughly screen width instead of full size: a phone photo otherwise
+                    // decodes to tens of megabytes and the graphics stack dies with no Java trace.
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+                    BitmapFactory.decodeByteArray(b, 0, b.size, opts)?.asImageBitmap()
+                }
+            } catch (t: Throwable) { null }   // a corrupt or huge photo must not kill the app
+        }) { img ->
+            if (img != null) {
+                // Bounded cache: a feed must not grow the heap forever.
+                if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
+                images[key] = img
+            }
+        }
+    }
+
+    /** Largest power-of-two sample size that keeps the long edge at or above [TARGET_PX]. */
+    internal fun sampleFor(w: Int, h: Int): Int {
+        var s = 1
+        var long = maxOf(w, h)
+        while (long / 2 >= TARGET_PX) { long /= 2; s *= 2 }
+        return s
     }
 
     /** Test/preview seeding only. */
     internal fun seedThreadForPreview(u: MPeer, msgs: List<MMessage>) { threadWith = u; thread = msgs }
+    /** Test/preview seeding only. */
+    internal fun seedPostsForPreview(list: List<MPost>, imgs: Map<String, ImageBitmap> = emptyMap()) {
+        posts = list; postsState = Load.Ready; images.putAll(imgs)
+    }
 
     fun clearAll() {
         posts = emptyList(); chats = emptyList(); thread = emptyList(); threadWith = null

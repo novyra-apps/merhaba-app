@@ -183,7 +183,11 @@ private fun PostCard(
         var heartBurst by remember { mutableStateOf(false) }
         val view = LocalView.current
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                .pointerInput(p.id) { detectTapGestures(onDoubleTap = { view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM); if (!p.likedByMe) onLike(); heartBurst = true }) },
+                .pointerInput(p.id) { detectTapGestures(onDoubleTap = {
+                    val haptic = if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM
+                                 else android.view.HapticFeedbackConstants.VIRTUAL_KEY
+                    view.performHapticFeedback(haptic); if (!p.likedByMe) onLike(); heartBurst = true
+                }) },
             contentAlignment = Alignment.Center) {
             if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else CircularProgressIndicator(Modifier.size(28.dp), color = MerhabaPrimary)
