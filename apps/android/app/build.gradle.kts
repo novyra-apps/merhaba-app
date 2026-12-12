@@ -37,7 +37,7 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a", "x86_64")
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
     // Stable signing key. Never committed: point LIQA_KS at the PKCS12 file and
