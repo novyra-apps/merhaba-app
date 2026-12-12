@@ -36,7 +36,7 @@ data class MHistory(val id: String, val peerId: String?, val peerName: String?, 
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean)
 data class MComment(val author: MPeer?, val text: String, val at: String)
-data class MChat(val with: MPeer?, val last: String, val at: String)
+data class MChat(val with: MPeer?, val last: String, val at: String, val unread: Int = 0)
 data class MMessage(val id: Long, val mine: Boolean, val text: String, val at: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
@@ -243,8 +243,12 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     // ---- friend-to-friend messaging
     fun chats(): Api<List<MChat>> = authed("GET", "/v1/chats") { o ->
         val a = o.getJSONObject("data").getJSONArray("chats")
-        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MChat(x.optJSONObject("with")?.let { peer(it) }, x.getString("last"), x.getString("at")) }
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MChat(x.optJSONObject("with")?.let { peer(it) }, x.getString("last"), x.getString("at"), x.optInt("unread", 0)) }
     }
+    /** Tell the server I have read this conversation up to [lastId]. */
+    fun markChatRead(withId: String, lastId: Long): Api<Boolean> =
+        authed("POST", "/v1/chats/$withId/read", JSONObject().put("lastId", lastId)) { true }
+
     fun thread(withId: String, afterId: Long = 0): Api<List<MMessage>> = authed("GET", "/v1/chats/$withId/messages?after=$afterId") { o ->
         val a = o.getJSONObject("data").getJSONArray("messages")
         (0 until a.length()).map { i -> val x = a.getJSONObject(i); MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at")) }

@@ -283,9 +283,19 @@ fun MerhabaMessagesScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                    Text(c.last, fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(c.last, fontSize = 13.sp, maxLines = 1,
+                                        fontWeight = if (c.unread > 0) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (c.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text(relTime(c.at), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(relTime(c.at), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (c.unread > 0) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Box(Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaPrimary), contentAlignment = Alignment.Center) {
+                                            Text(if (c.unread > 99) "99+" else c.unread.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

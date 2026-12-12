@@ -94,11 +94,21 @@ class MerhabaSocial(
     }
 
     fun openThread(u: MPeer) { Diag.event("thread_open"); threadWith = u; thread = emptyList(); refreshThread() }
+    /** Opening a conversation marks it read; the badge in the list clears on the next refresh. */
+    private fun markRead(u: MPeer) {
+        val last = thread.lastOrNull()?.id ?: return
+        bg({ it.markChatRead(u.id, last) }) { r -> handle(r, { refreshChats() }, { Diag.event("read_fail:" + it.take(40)) }) }
+    }
     fun closeThread() { threadWith = null; thread = emptyList() }
     fun refreshThread() {
         val u = threadWith ?: return
         val after = thread.lastOrNull()?.id ?: 0
-        bg({ it.thread(u.id, after) }) { r -> handle(r, { if (threadWith?.id == u.id && it.isNotEmpty()) thread = thread + it }, { Diag.event("thread_poll_fail:" + it.take(60)) }) }
+        bg({ it.thread(u.id, after) }) { r ->
+            handle(r, { got ->
+                if (threadWith?.id == u.id && got.isNotEmpty()) { thread = thread + got; markRead(u) }
+                else if (threadWith?.id == u.id) markRead(u)
+            }, { Diag.event("thread_poll_fail:" + it.take(60)) })
+        }
     }
     fun send(text: String) {
         val u = threadWith ?: return
