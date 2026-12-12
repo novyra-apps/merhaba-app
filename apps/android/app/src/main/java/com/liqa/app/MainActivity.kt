@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
             val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.take(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
             crash.value?.let { trace ->
                 AlertDialog(
-                    onDismissRequest = { crash.value = null },
+                    onDismissRequest = { /* stays until he picks a button: this build exists to get the reason */ },
                     confirmButton = {
                         TextButton(onClick = {
                             val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
@@ -77,8 +77,16 @@ class MainActivity : ComponentActivity() {
                         }) { Text("مشاركة التفاصيل") }
                     },
                     dismissButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
-                    title = { Text("تقرير خطأ (للمطوّر)") },
-                    text = { SelectionContainer { Text(trace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState())) } }
+                    title = { Text("التطبيق وقف — أرسل التفاصيل") },
+                    text = {
+                        SelectionContainer {
+                            Text(
+                                "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n" + trace,
+                                fontSize = 10.sp,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
                 )
             }
             if (BuildConfig.MERHABA_API_URL.isNotEmpty()) com.liqa.app.ui.MerhabaTheme {
