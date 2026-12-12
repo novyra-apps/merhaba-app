@@ -170,7 +170,17 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                             } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
                         }.start()
                     }
-                    com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" }) }
+                    val share = vm.inviteText
+                    if (share != null) {
+                        androidx.compose.runtime.LaunchedEffect(share) {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, share)
+                            ctx.startActivity(android.content.Intent.createChooser(send, "شارك رابط الدعوة"))
+                            vm.clearInvite()
+                        }
+                    }
+                    com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" },
+                        onInvite = { vm.requestInvite() }, inviteBusy = vm.inviteBusy, onClaim = { c -> vm.claimInvite(c) { friendsTick += 1 } }) }
                 "messages" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->

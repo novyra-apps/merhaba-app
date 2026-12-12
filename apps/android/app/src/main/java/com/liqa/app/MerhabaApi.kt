@@ -17,6 +17,7 @@ class MemoryTokenStore(var tokens: MTokens? = null) : MTokenStore {
 }
 
 data class MPrefs(val preferredCountry: String?, val preferredLanguage: String?, val preferredGender: String, val interests: List<String>)
+data class MInvite(val code: String, val url: String, val text: String)
 data class MCoins(val coins: Int, val claimAvailableAt: String?, val dailyAmount: Int, val giftPrices: Map<String, Int>)
 data class MProfile(
     val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?,
@@ -196,6 +197,12 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun endSession(id: String): Api<Boolean> = authed("POST", "/v1/sessions/$id/end") { true }
 
     /** Friend requests. [requestFriend] returns "requested", "accepted" (they had asked us first) or "friends". */
+    /** My invite code, its public page and share-ready text. */
+    fun createInvite(): Api<MInvite> = authed("POST", "/v1/invites") { o -> val d = o.getJSONObject("data")
+        MInvite(d.getString("code"), d.getString("url"), d.getString("text")) }
+    /** Claim a friend's code: the two become friends. */
+    fun claimInvite(code: String): Api<Boolean> = authed("POST", "/v1/invites/claim", JSONObject().put("code", code.trim().uppercase())) { true }
+
     fun friends(): Api<MFriends> = authed("GET", "/v1/friends") { o -> val d = o.getJSONObject("data")
         MFriends(peers(d.getJSONArray("friends")), peers(d.getJSONArray("incoming")), peers(d.getJSONArray("outgoing"))) }
     fun requestFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id") { it.getJSONObject("data").getString("status") }

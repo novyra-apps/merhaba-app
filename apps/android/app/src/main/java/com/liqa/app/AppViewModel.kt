@@ -40,6 +40,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.start()
     }
 
+    /** Share text for the invite, handed to the share sheet once and then cleared. */
+    var inviteText by mutableStateOf<String?>(null); private set
+    var inviteBusy by mutableStateOf(false); private set
+
+    fun requestInvite() {
+        val m = merhaba ?: run { statusMessage = "الدعوات تحتاج اتصالاً بالخادم."; return }
+        if (inviteBusy) return
+        inviteBusy = true
+        Thread {
+            val r = m.createInvite()
+            mainHandler.post {
+                inviteBusy = false
+                when (r) {
+                    is Api.Ok -> inviteText = r.value.text
+                    is Api.Err -> statusMessage = "تعذر تجهيز رابط الدعوة، تحقق من الاتصال."
+                }
+            }
+        }.start()
+    }
+
+    fun clearInvite() { inviteText = null }
+
+    /** Claim a friend's code. [onClaimed] refreshes the friends list on success. */
+    fun claimInvite(code: String, onClaimed: () -> Unit) {
+        val m = merhaba ?: return
+        val c = code.trim()
+        if (c.length < 4) { statusMessage = "الرمز قصير."; return }
+        Thread {
+            val r = m.claimInvite(c)
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> { statusMessage = if (r.value) "صار عندك صديق جديد." else "صار عندك صديق جديد."; onClaimed() }
+                    is Api.Err -> statusMessage = when (r.status) {
+                        404 -> "الرمز غير صحيح."
+                        400 -> "هاد رمزك، شاركه مع صديق بدل ما تستخدمه."
+                        403 -> "ما في إمكانية إضافة هذا الشخص."
+                        else -> "تعذر إضافة الصديق، تحقق من الاتصال."
+                    }
+                }
+            }
+        }.start()
+    }
+
     var coinsClaiming by mutableStateOf(false); private set
     /** Daily +25. Server refuses when the interval has not passed. */
     fun claimDailyCoins() {

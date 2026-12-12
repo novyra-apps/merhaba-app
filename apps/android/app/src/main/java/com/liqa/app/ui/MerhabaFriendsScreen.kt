@@ -22,12 +22,17 @@ import com.liqa.app.MPeer
 
 /** Friends and requests in two organized tabs. Empty states point back to starting a call. */
 @Composable
-fun MerhabaFriendsScreen(data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit, onStartCall: () -> Unit = {}) {
+fun MerhabaFriendsScreen(
+    data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit, onStartCall: () -> Unit = {},
+    onInvite: () -> Unit = {}, inviteBusy: Boolean = false, onClaim: (String) -> Unit = {},
+) {
     var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الأصدقاء", onBack = onBack, subtitle = "أضف أصدقاء من شاشة المكالمة") {
         when {
             data == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
             else -> {
+                InviteCard(inviteBusy, onInvite, onClaim)
+                Spacer(Modifier.height(12.dp))
                 val requests = data.incoming.size + data.outgoing.size
                 TabRow(
                     selectedTabIndex = tab,
@@ -96,6 +101,40 @@ private fun FriendCard(p: MPeer, badge: (@Composable () -> Unit)?, actions: @Com
                 if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             Row(content = actions, verticalAlignment = Alignment.CenterVertically)
+        }
+    }
+}
+
+/** Bring a second person in: share a link, or paste a code someone sent you. */
+@Composable
+private fun InviteCard(busy: Boolean, onInvite: () -> Unit, onClaim: (String) -> Unit) {
+    var code by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf(false) }
+    MerhabaCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = MerhabaPrimary)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("دعوة صديق", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("مرحبا بيصير أحلى مع صاحب. ابعتله رابط الدعوة.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onInvite, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
+                Text(if (busy) "لحظة…" else "شارك رابط الدعوة", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            OutlinedButton(onClick = { open = !open }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
+                Text("عندي رمز", fontSize = 13.sp)
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(8) }, singleLine = true,
+                    label = { Text("الرمز") }, modifier = Modifier.weight(1f))
+                Button(onClick = { onClaim(code) }, enabled = code.length >= 4, shape = RoundedCornerShape(14.dp)) { Text("إضافة") }
+            }
         }
     }
 }
