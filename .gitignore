@@ -1,12 +1,5 @@
 node_modules/
-dist/
 build/
 .gradle/
 local.properties
-.env
-*.jks
-*.p12
-*.keystore
-*.pem.key
-
-firebase.properties
+*.apk

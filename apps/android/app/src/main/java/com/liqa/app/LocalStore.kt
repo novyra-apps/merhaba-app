@@ -37,6 +37,11 @@ class LocalStore(context: Context) {
         get() = prefs.getInt("coins", 50) // starter balance
         set(v) = prefs.edit().putInt("coins", v).apply()
 
+    /** Notice ids already announced by the background poller, so nothing is announced twice. */
+    var notifiedNoticeIds: Set<String>
+        get() = prefs.getStringSet("notified_notice_ids", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("notified_notice_ids", v).apply()
+
     /** Last chosen camera beauty filter (MFilter.name). */
     var beautyFilter: String
         get() = prefs.getString("beauty_filter", "NONE") ?: "NONE"

@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         Diag.init(this)
         CrashGuard.peek(this)?.let { Diag.uploadCrash(it) }
         Diag.event("app_start")
+        NoticePoll.schedule(this)
         setContent {
             val appCtx = LocalContext.current
             val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.take(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }

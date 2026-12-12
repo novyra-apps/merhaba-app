@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { publicProfile } from './profile.js';
+import { notify } from '../notify.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image';
@@ -69,6 +70,11 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
     const id = (await db.query('INSERT INTO chat_messages (sender_id, recipient_id, text) VALUES ($1,$2,$3) RETURNING id', [uid, other, b.data.text])).rows[0].id;
+    // Tell the recipient something arrived, at most once per quiet window so a burst is one notice.
+    // The notice never carries the message text: the lock screen stays generic and the text stays in the chat.
+    const recent = (await db.query(
+      "SELECT 1 FROM notifications WHERE user_id=$1 AND notification_type='message' AND created_at > now() - interval '10 minutes'", [other])).rows[0];
+    if (!recent) await notify(db, other, 'message', 'رسالة جديدة', 'وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها.');
     return { ok: true, data: { id: Number(id) } };
   });
 }
