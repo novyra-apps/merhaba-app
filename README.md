@@ -2,7 +2,7 @@
 
 Random 1:1 video chat for adults (18+). Google sign-in only. Monorepo.
 
-Current version: **Android 0.6.0** (versionCode 13), backend 0.6.0.
+Current version: **Android 0.6.9** (versionCode 22).
 
 ## Layout
 
@@ -49,13 +49,13 @@ Server:
     npm run typecheck
     npm run migrate                               # needs DATABASE_URL in the environment
 
-Android (needs JDK 17, Android SDK 34, Gradle 8.4; `local.properties` with `sdk.dir`):
+Android (needs JDK 17 and Android SDK 34; the wrapper fetches Gradle 8.4 on first run; point it at the SDK with `ANDROID_HOME` or a `local.properties` holding `sdk.dir`):
 
-    cd apps/android && gradle --max-workers=1 --no-daemon assembleDebug testDebugUnitTest
+    cd apps/android && ./gradlew --max-workers=1 --no-daemon assembleDebug testDebugUnitTest
 
 - Unit + JVM render tests: 118 tests, and `app/build/shots2/` holds a rendered PNG per screen.
 - Debug APKs land in `app/build/outputs/apk/debug/` (arm64-v8a, x86_64, universal).
-- The Gradle wrapper jar is not included; use a local Gradle 8.4.
+- The Gradle wrapper (`gradlew` + `gradle/wrapper/gradle-wrapper.jar`) is committed, so no local Gradle install is needed.
 - Signing keys are never stored in the repo (see `apps/android/SIGNING.md`).
 
 ## Rules that shape this repo
