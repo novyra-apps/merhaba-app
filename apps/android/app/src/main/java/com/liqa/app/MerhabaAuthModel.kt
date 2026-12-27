@@ -40,7 +40,9 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     /** Runs body on io; an uncaught throw becomes a state error instead of killing the app. */
     private fun safe(where: String, body: () -> Unit) {
         io.execute {
-            try { body() } catch (t: Throwable) {
+            CrashGuard.mark("auth_" + where + "_begin")
+            try { body(); CrashGuard.mark("auth_" + where + "_done") } catch (t: Throwable) {
+                CrashGuard.mark("auth_" + where + "_fail_" + t.javaClass.simpleName)
                 Diag.send("event", "auth_throw:" + where + ":" + t.javaClass.simpleName + ":" + (t.message ?: "").take(100))
                 error = "صار خطأ غير متوقع. جرّب مرة ثانية."
                 if (state == MState.Busy) state = MState.SignedOut

@@ -18,7 +18,10 @@ import java.io.StringWriter
 object CrashGuard {
     private const val FILE = "last_crash.txt"
 
+    @Volatile private var appCtx: Context? = null
+
     fun install(context: Context) {
+        appCtx = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             record(context, throwable, thread.name)
@@ -142,6 +145,11 @@ object CrashGuard {
         ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "RESOURCE_USAGE"
         ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
         else -> "OTHER"
+    }
+
+    /** A step marker from code that has no Context at hand. */
+    fun mark(label: String) {
+        appCtx?.let { crumb(it, label) }
     }
 
     private const val CRUMBS = "crumbs.txt"

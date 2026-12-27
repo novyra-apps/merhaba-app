@@ -75,6 +75,19 @@ class MainActivity : ComponentActivity() {
         Diag.event("app_start")
         NoticePoll.schedule(this)
         CrashGuard.crumb(this, "boot_ui")
+        // Watchdog: if the UI thread stalls, the stall lands on disk before the system kills us,
+        // which is the difference between "it died somewhere" and a stack to read.
+        Thread {
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            while (true) {
+                try { Thread.sleep(1000) } catch (_: InterruptedException) { return@Thread }
+                val posted = android.os.SystemClock.uptimeMillis()
+                h.post {
+                    val lag = android.os.SystemClock.uptimeMillis() - posted
+                    if (lag > 1500) CrashGuard.mark("main_lag_" + lag)
+                }
+            }
+        }.apply { isDaemon = true; name = "main-watchdog" }.start()
         setContent {
             val appCtx = LocalContext.current
             CrashGuard.crumb(appCtx, "boot_compose")

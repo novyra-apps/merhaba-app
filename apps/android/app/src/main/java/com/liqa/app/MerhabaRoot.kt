@@ -36,7 +36,10 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     CrashGuard.crumb(ctx, "consent_check")
     val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.start() } }
     CrashGuard.crumb(ctx, "auth_start")
+    CrashGuard.crumb(ctx, "gms_" + runCatching { ctx.packageManager.getPackageInfo("com.google.android.gms", 0).versionName }.getOrNull())
+    CrashGuard.crumb(ctx, "google_client_build")
     val google = remember { GoogleAuthManager(ctx) }
+    CrashGuard.crumb(ctx, "google_client_ready")
     val prefs = remember { ctx.getSharedPreferences("merhaba_onboarding", Context.MODE_PRIVATE) }
     var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
     var booted by remember { mutableStateOf(false) }
