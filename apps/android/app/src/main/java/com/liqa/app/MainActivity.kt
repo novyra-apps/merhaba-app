@@ -232,32 +232,10 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 }
             }
         }
-        // Bottom bar: messages on the left, home in the center, posts on the right (order fixed LTR).
-        if (page == "home" || page == "messages" || page == "posts") {
-            val navSel = page
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                // Floating glass nav bar (design A "نيون ليلي").
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-                    tonalElevation = 6.dp,
-                    shadowElevation = 10.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                NavigationBar(containerColor = Color.Transparent) {
-                    val itemColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MerhabaPrimary, selectedTextColor = MerhabaPrimary,
-                        indicatorColor = MerhabaPrimary.copy(alpha = 0.16f),
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                    NavigationBarItem(selected = navSel == "messages", onClick = { page = "messages" }, colors = itemColors,
-                        icon = { Icon(Icons.Filled.Email, null) }, label = { Text("الرسائل") })
-                    NavigationBarItem(selected = navSel == "home", onClick = { page = "home" }, colors = itemColors,
-                        icon = { Icon(Icons.Filled.Home, null) }, label = { Text("الرئيسية") })
-                    NavigationBarItem(selected = navSel == "posts", onClick = { page = "posts" }, colors = itemColors,
-                        icon = { Icon(com.liqa.app.ui.MerhabaIconPhoto, null) }, label = { Text("المنشورات") })
-                }
-                }
+        // Bottom bar from the album design: five destinations, the search action raised in the middle.
+        if (page in listOf("home", "messages", "posts", "profile", "friends")) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                com.liqa.app.ui.MerhabaNavBar(page) { dest -> page = dest }
             }
         }
     }

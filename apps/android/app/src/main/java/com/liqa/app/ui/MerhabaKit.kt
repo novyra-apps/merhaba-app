@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
@@ -70,11 +75,50 @@ fun MerhabaAurora(modifier: Modifier = Modifier) {
     }
 }
 
-/** Full-screen scaffold: background color + aurora glows + content. */
+/** Scattered confetti squares, the album background. Fixed positions so it never flickers. */
+@Composable
+fun MerhabaConfetti(modifier: Modifier = Modifier) {
+    val dots = listOf(
+        Triple(0.07f, 0.06f, MerhabaAccent), Triple(0.62f, 0.03f, Color(0xFF43C08A)),
+        Triple(0.16f, 0.14f, Color(0xFF8E6BC8)), Triple(0.86f, 0.11f, Color(0xFFF4567F)),
+        Triple(0.04f, 0.30f, Color(0xFFF4567F)), Triple(0.93f, 0.27f, MerhabaAccent),
+        Triple(0.10f, 0.52f, Color(0xFF8E6BC8)), Triple(0.88f, 0.46f, Color(0xFF8E6BC8)),
+        Triple(0.03f, 0.74f, MerhabaPrimary), Triple(0.95f, 0.68f, MerhabaPrimary),
+        Triple(0.20f, 0.86f, Color(0xFFF4567F)), Triple(0.72f, 0.93f, Color(0xFF8E6BC8)),
+    )
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+        dots.forEach { (fx, fy, c) ->
+            drawRoundRect(
+                color = c.copy(alpha = 0.85f),
+                topLeft = Offset(size.width * fx, size.height * fy),
+                size = androidx.compose.ui.geometry.Size(9.dp.toPx(), 9.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+            )
+        }
+    }
+}
+
+/** Lime stripe and green hill that close the bottom of the main screens. */
+@Composable
+fun MerhabaHill(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(72.dp)) {
+        val h = size.height
+        drawRect(color = MerhabaHillStripe, topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(size.width, 7.dp.toPx()))
+        drawRoundRect(
+            color = MerhabaHill,
+            topLeft = Offset(-size.width * 0.15f, 18.dp.toPx()),
+            size = androidx.compose.ui.geometry.Size(size.width * 1.3f, h * 2.2f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.55f),
+        )
+    }
+}
+
+/** Full-screen scaffold: purple canvas, confetti, the closing hill, then content. */
 @Composable
 fun MerhabaCanvas(content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        MerhabaAurora()
+        MerhabaConfetti()
+        MerhabaHill(Modifier.align(Alignment.BottomCenter))
         content()
     }
 }
@@ -154,14 +198,17 @@ fun MerhabaGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = M
 fun MerhabaScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onSurface)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MerhabaCard).border(2.dp, MerhabaInk, CircleShape).clickable { onBack() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MerhabaInk, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(10.dp))
         }
         Column {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = MerhabaOnBg)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.8f))
         }
     }
 }
@@ -178,15 +225,26 @@ fun MerhabaScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
     }
 }
 
-/** Content card used across screens. */
+/** Cream card with an ink border and a hard (unblurred) shadow, as in the album design. */
 @Composable
-fun MerhabaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) { Column(Modifier.padding(14.dp), content = content) }
+fun MerhabaCard(
+    modifier: Modifier = Modifier,
+    container: Color = MerhabaCard,
+    shadow: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(modifier.fillMaxWidth().padding(end = if (shadow) 4.dp else 0.dp, bottom = if (shadow) 5.dp else 0.dp)) {
+        if (shadow) {
+            Box(Modifier.matchParentSize().offset(x = 4.dp, y = 5.dp).background(MerhabaInk, shape))
+        }
+        Column(
+            Modifier.fillMaxWidth().background(container, shape)
+                .border(if (shadow) 2.5.dp else 1.dp, MerhabaInk.copy(alpha = if (shadow) 1f else 0.25f), shape)
+                .padding(14.dp),
+            content = content,
+        )
+    }
 }
 
 /** Arabic relative time for server ISO timestamps: الآن، قبل ٥ د، قبل ساعتين، أمس، then the date. */
@@ -245,8 +303,8 @@ fun MerhabaSubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit)
 /** Small status pill, e.g. "صديق". */
 @Composable
 fun MerhabaBadge(text: String, color: Color = MerhabaGold) {
-    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.18f))) {
-        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+    Box(Modifier.clip(RoundedCornerShape(50)).background(color).border(1.5.dp, MerhabaInk, RoundedCornerShape(50))) {
+        Text(text, color = MerhabaInk, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
     }
 }
 
@@ -316,4 +374,51 @@ fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
     val t = rememberInfiniteTransition(label = "pulse")
     val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200), RepeatMode.Restart), label = "pv")
     Box(Modifier.size((size + 60 * v).dp).border(2.dp, color.copy(alpha = (1f - v) * 0.5f), CircleShape))
+}
+
+/**
+ * Bottom bar from the album design: a cream pill with an ink border and a hard shadow,
+ * with the search/matching action raised in the middle as a yellow circle.
+ * Icons only - the labels are the screen titles.
+ */
+@Composable
+fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Box(Modifier.matchParentSize().offset(y = 5.dp).background(MerhabaInk, pill))
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).background(MerhabaCard, pill)
+                .border(2.5.dp, MerhabaInk, pill).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            NavIcon(Icons.Filled.Person, "حسابي", selected == "profile") { onSelect("profile") }
+            NavIcon(Icons.Filled.Email, "الرسائل", selected == "messages") { onSelect("messages") }
+            // Centre: raised yellow circle.
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(58.dp).offset(y = (-10).dp).clip(CircleShape).background(MerhabaPrimary)
+                        .border(2.5.dp, MerhabaInk, CircleShape).clickable { onSelect("home") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = "بحث", tint = MerhabaInk, modifier = Modifier.size(26.dp))
+                }
+            }
+            NavIcon(Icons.Filled.Face, "الأصدقاء", selected == "friends") { onSelect("friends") }
+            NavIcon(Icons.Filled.Home, "المنشورات", selected == "posts") { onSelect("posts") }
+        }
+    }
+}
+
+@Composable
+private fun NavIcon(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(60.dp).clickable { onClick() }.padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 11.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+            color = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f))
+    }
 }

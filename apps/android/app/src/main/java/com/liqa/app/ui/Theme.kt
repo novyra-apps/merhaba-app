@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package com.liqa.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -52,7 +54,7 @@ fun LiqaTheme(content: @Composable () -> Unit) {
 }
 
 /* ---- Merhaba identity: switchable design palettes (Ahmad picks the direction). ---- */
-enum class MerhabaDesign { EMERALD, NEON, LIGHT, GOLD }
+enum class MerhabaDesign { EMERALD, NEON, LIGHT, GOLD, STAR }
 
 data class MerhabaPalette(
     val bg: Color, val surface: Color, val surface2: Color, val surface3: Color,
@@ -60,6 +62,10 @@ data class MerhabaPalette(
     val onSurface: Color, val muted: Color, val danger: Color, val outline: Color, val videoBg: Color,
     /** Second gradient stop for primary CTAs (the "neon" look). */
     val accent: Color,
+    /** Text colour on the app background (the purple canvas in STAR). */
+    val onBg: Color = onSurface,
+    /** Cream card fill, ink border/text, and the hill that closes the main screens. */
+    val card: Color = surface, val ink: Color = onSurface, val hill: Color = Color(0xFF3FA75B), val hillStripe: Color = Color(0xFF8FD14F),
 )
 
 private val PaletteEmerald = MerhabaPalette(
@@ -86,15 +92,26 @@ private val PaletteGold = MerhabaPalette(
     onSurface = Color(0xFFF5EFE3), muted = Color(0xFF9C8F78), danger = Color(0xFFE5484D), outline = Color(0xFF33291A), videoBg = Color(0xFF14110B), accent = Color(0xFFF5D67B),
 )
 
+/** "ألبوم النجوم": purple canvas, cream cards with an ink border and a hard shadow, yellow pills. */
+private val PaletteStar = MerhabaPalette(
+    bg = Color(0xFF5C2C8C), surface = Color(0xFFFBF3DE), surface2 = Color(0xFFF3E8CB), surface3 = Color(0xFFE8D9B4),
+    primary = Color(0xFFFFC22E), primaryDeep = Color(0xFFE0A21B), gold = Color(0xFFFFC22E), goldDeep = Color(0xFFE0A21B),
+    onSurface = Color(0xFF2E1533), muted = Color(0xFF6C4A73), danger = Color(0xFFF2557F), outline = Color(0xFF2E1533),
+    videoBg = Color(0xFF2E1533), accent = Color(0xFF2EC4B6),
+    onBg = Color(0xFFFFF6E2), card = Color(0xFFFBF3DE), ink = Color(0xFF2E1533),
+    hill = Color(0xFF3FA75B), hillStripe = Color(0xFF8FD14F),
+)
+
 fun merhabaPalette(design: MerhabaDesign): MerhabaPalette = when (design) {
     MerhabaDesign.EMERALD -> PaletteEmerald
     MerhabaDesign.NEON -> PaletteNeon
     MerhabaDesign.LIGHT -> PaletteLight
     MerhabaDesign.GOLD -> PaletteGold
+    MerhabaDesign.STAR -> PaletteStar
 }
 
 /** The active design. Set once at app start; screens read the colors below. */
-var MerhabaActiveDesign = MerhabaDesign.NEON
+var MerhabaActiveDesign = MerhabaDesign.STAR
 private val P: MerhabaPalette get() = merhabaPalette(MerhabaActiveDesign)
 
 val MerhabaBg get() = P.bg
@@ -113,6 +130,13 @@ val MerhabaOutline get() = P.outline
 val MerhabaVideoBg get() = P.videoBg
 
 val MerhabaAccent get() = P.accent
+/** Text on the canvas (cream on purple). */
+val MerhabaOnBg get() = P.onBg
+/** Cream card fill and the ink used for borders, hard shadows and text on cards. */
+val MerhabaCard get() = P.card
+val MerhabaInk get() = P.ink
+val MerhabaHill get() = P.hill
+val MerhabaHillStripe get() = P.hillStripe
 val MerhabaGradient: Brush get() = Brush.linearGradient(listOf(MerhabaPrimary, MerhabaAccent))
 val MerhabaGoldGradient: Brush get() = Brush.linearGradient(listOf(MerhabaGoldDeep, MerhabaGold))
 
@@ -160,7 +184,7 @@ private val MerhabaColors get() = (
     onTertiaryContainer = MerhabaOnSurface,
     surfaceTint = MerhabaPrimary,
     background = MerhabaBg,
-    onBackground = MerhabaOnSurface,
+    onBackground = MerhabaOnBg,
     surface = MerhabaSurface,
     onSurface = MerhabaOnSurface,
     surfaceVariant = MerhabaSurface2,
@@ -176,9 +200,22 @@ private val MerhabaColors get() = (
 ))
 
 private val MerhabaShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(50),      // buttons and chips are pills
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+)
+
+private fun baloo(weight: FontWeight) = androidx.compose.ui.text.font.Font(
+    com.liqa.app.R.font.baloo_bhaijaan_2, weight = weight,
+    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(weight.weight)
+    ),
+)
+
+/** Baloo Bhaijaan 2 (SIL OFL 1.1, licence in assets/licenses). Round, heavy, friendly - the album look. */
+val MerhabaFont = androidx.compose.ui.text.font.FontFamily(
+    baloo(FontWeight.Normal), baloo(FontWeight.Medium), baloo(FontWeight.SemiBold),
+    baloo(FontWeight.Bold), baloo(FontWeight.ExtraBold),
 )
 
 private val MerhabaType = Typography(
@@ -189,7 +226,28 @@ private val MerhabaType = Typography(
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-)
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
+    labelMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+).let { base ->
+    // One family everywhere: the design has no second typeface.
+    Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = MerhabaFont),
+        displayMedium = base.displayMedium.copy(fontFamily = MerhabaFont),
+        displaySmall = base.displaySmall.copy(fontFamily = MerhabaFont),
+        headlineLarge = base.headlineLarge.copy(fontFamily = MerhabaFont, fontWeight = FontWeight.ExtraBold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = MerhabaFont, fontWeight = FontWeight.ExtraBold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = MerhabaFont, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontFamily = MerhabaFont, fontWeight = FontWeight.Bold),
+        titleMedium = base.titleMedium.copy(fontFamily = MerhabaFont),
+        titleSmall = base.titleSmall.copy(fontFamily = MerhabaFont),
+        bodyLarge = base.bodyLarge.copy(fontFamily = MerhabaFont),
+        bodyMedium = base.bodyMedium.copy(fontFamily = MerhabaFont),
+        bodySmall = base.bodySmall.copy(fontFamily = MerhabaFont),
+        labelLarge = base.labelLarge.copy(fontFamily = MerhabaFont),
+        labelMedium = base.labelMedium.copy(fontFamily = MerhabaFont),
+        labelSmall = base.labelSmall.copy(fontFamily = MerhabaFont),
+    )
+}
 
 @Composable
 fun MerhabaTheme(content: @Composable () -> Unit) {
