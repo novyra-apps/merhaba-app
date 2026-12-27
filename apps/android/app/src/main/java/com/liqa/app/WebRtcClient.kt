@@ -128,7 +128,14 @@ class WebRtcClient(
     @Synchronized
     fun startLocalMedia(localRenderer: SurfaceViewRenderer) {
         val f = factory ?: return
-        if (localVideoTrack != null) return
+        if (localVideoTrack != null) {
+            // A previous call left the track alive: attach this call's renderer to it and make sure
+            // capture is actually running, otherwise the small self view stays black.
+            cr("local_media_reuse")
+            try { localVideoTrack?.addSink(localRenderer) } catch (_: Throwable) { }
+            try { videoCapturer?.startCapture(640, 480, 24); cr("capture_restarted") } catch (_: Throwable) { }
+            return
+        }
         cr("local_media_begin")
 
         surfaceTextureHelper = SurfaceTextureHelper.create("CaptureThread", eglBase.eglBaseContext)

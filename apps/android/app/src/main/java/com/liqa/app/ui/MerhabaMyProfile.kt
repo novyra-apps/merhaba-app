@@ -82,10 +82,16 @@ fun MerhabaMyProfileScreen(
             // A plain Text with weight: MerhabaSectionTitle in a Row collapsed to one character per line.
             Text("صوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                 modifier = Modifier.weight(1f))
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث الصور", tint = MerhabaInk, modifier = Modifier.size(18.dp)) }
+            // A labelled pill, not an icon: at this size the refresh glyph read as a broken "C".
+            Row(
+                Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("تحديث", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            }
         }
         Spacer(Modifier.height(6.dp))
         if (posts.isEmpty()) {
