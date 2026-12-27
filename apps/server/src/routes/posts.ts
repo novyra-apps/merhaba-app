@@ -69,20 +69,29 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
   });
 
   // Newest-first feed. [before] is the createdAt of the oldest post already shown (pagination cursor).
-  app.get<{ Querystring: { before?: string } }>('/v1/posts', async (req, reply) => {
+  // Optional filters, same idea as the matching filters: one country, my country, or one gender.
+  app.get<{ Querystring: { before?: string; country?: string; gender?: string; local?: string } }>('/v1/posts', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const before = req.query.before;
     const when = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
+    const country = (req.query.country || '').trim().toUpperCase().slice(0, 2);
+    const gender = (req.query.gender || '').trim().toLowerCase();
+    const local = req.query.local === '1' || req.query.local === 'true';
+    const params: any[] = [uid];
+    let where = '';
+    if (when) { params.push(when); where += ' AND p.created_at < $' + params.length; }
+    if (local) { where += ' AND u.country = (SELECT country FROM users WHERE id=$1)'; }
+    else if (country.length === 2) { params.push(country); where += ' AND u.country = $' + params.length; }
+    if (gender === 'male' || gender === 'female') { params.push(gender); where += ' AND u.gender = $' + params.length; }
     const rows = (await db.query(
       `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
               (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id) AS likes,
               (SELECT count(*) FROM post_comments c WHERE c.post_id=p.id) AS comments,
               EXISTS (SELECT 1 FROM post_likes l2 WHERE l2.post_id=p.id AND l2.user_id=$1) AS liked_by_me
        FROM posts p JOIN users u ON u.id=p.user_id
-       WHERE NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}
-         ${when ? 'AND p.created_at < $2' : ''}
+       WHERE NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}${where}
        ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE}`,
-      when ? [uid, when] : [uid])).rows;
+      params)).rows;
     return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
   });
 

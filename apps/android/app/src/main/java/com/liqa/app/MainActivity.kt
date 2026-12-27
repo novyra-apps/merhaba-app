@@ -186,7 +186,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
     var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
-    val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }) { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } } }
+    val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { it.restorePostsFilter() } }
     val signOut: () -> Unit = { social.clearAll(); model.signOut() }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     social.toast?.let { t -> LaunchedEffect(t) { snackbar.showSnackbar(t); social.toast = null } }
@@ -296,7 +296,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     com.liqa.app.ui.MerhabaPostsScreen(social,
                         friendIds = friends?.friends?.map { it.id }?.toSet() ?: emptySet(),
                         onMessage = { social.openThread(it); page = "thread" },
-                        onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() })
+                        onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() },
+                        myCountry = profile.country)
                 }
                 "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }

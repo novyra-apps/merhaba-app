@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 class MerhabaSocial(
     private val api: () -> MerhabaApi?,
     private val runOnMain: (() -> Unit) -> Unit,
+    private val appCtx: android.content.Context? = null,
 ) {
     private val exec = Executors.newFixedThreadPool(2)
     /** Images get their own pool: a slow chat poll must never leave a photo spinning forever. */
@@ -60,9 +61,31 @@ class MerhabaSocial(
     }
 
     // ---- posts
+    /** Current posts filter: "" = every country, gender "any", local = my own country only. */
+    var postsCountry by mutableStateOf("")
+    var postsGender by mutableStateOf("any")
+    var postsLocal by mutableStateOf(false)
+
+    /** Applies a filter, remembers it and reloads the feed. */
+    fun setPostsFilter(country: String = postsCountry, gender: String = postsGender, local: Boolean = postsLocal) {
+        postsCountry = country; postsGender = gender; postsLocal = local
+        appCtx?.let { c ->
+            val st = LocalStore(c)
+            st.postsCountry = country; st.postsGender = gender; st.postsLocal = local
+        }
+        refreshPosts()
+    }
+
+    /** Reads the remembered filter (once, at start) so the feed opens the way it was left. */
+    fun restorePostsFilter() {
+        val c = appCtx ?: return
+        val st = LocalStore(c)
+        postsCountry = st.postsCountry; postsGender = st.postsGender; postsLocal = st.postsLocal
+    }
+
     fun refreshPosts() {
         postsState = Load.Busy
-        bg({ it.feed() }) { r ->
+        bg({ it.feed(country = postsCountry, gender = postsGender, local = postsLocal) }) { r ->
             // A feed with two rows carrying the same id kills the list at measure time
             // ("Key ... was already used"), so the repository hands the UI a unique list.
             handle(r, { posts = it.distinctBy { p -> p.id }; postsState = Load.Ready }, { postsState = Load.Failed(it) })

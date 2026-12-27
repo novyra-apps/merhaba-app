@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -64,16 +66,37 @@ fun MerhabaPostsScreen(
     friendIds: Set<String>,
     onMessage: (MPeer) -> Unit,
     onAddFriend: (MPeer) -> Unit,
+    myCountry: String? = null,
 ) {
     val context = LocalContext.current
     var pendingImage by remember { mutableStateOf<ByteArray?>(null) }
     var publishing by remember { mutableStateOf(false) }
     var reportTarget by remember { mutableStateOf<MPost?>(null) }
     var blockTarget by remember { mutableStateOf<MPost?>(null) }
+    var showCountry by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) decodeUri(context, uri)?.let { pendingImage = jpegBytes(it) }
     }
     LaunchedEffect(Unit) { social.refreshPosts() }
+    if (showCountry) {
+        // Countries seen in the feed plus his own, so the list stays short and useful.
+        val countries = (social.posts.mapNotNull { it.owner?.country } + listOfNotNull(myCountry))
+            .filter { it.isNotBlank() }.distinct().sorted()
+        AlertDialog(
+            onDismissRequest = { showCountry = false },
+            title = { Text("منشورات من دولة") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TextButton(onClick = { showCountry = false; social.setPostsFilter(country = "", local = false) }) { Text("كل الدول") }
+                    countries.forEach { c ->
+                        TextButton(onClick = { showCountry = false; social.setPostsFilter(country = c, local = false) }) { Text(c) }
+                    }
+                    if (countries.isEmpty()) Text("ما في دول بالمنشورات الحالية.", fontSize = 13.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCountry = false }) { Text("إغلاق") } },
+        )
+    }
 
     MerhabaScreen("المنشورات") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +112,24 @@ fun MerhabaPostsScreen(
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
                 Text(if (publishing) "جارٍ النشر…" else "صورة جديدة", fontWeight = FontWeight.ExtraBold)
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        // Filters: everything, my country, or one gender. The choice is remembered.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val chip = @Composable { label: String, on: Boolean, tap: () -> Unit ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (on) MerhabaPrimary else MerhabaCard)
+                        .border(2.dp, MerhabaInk, RoundedCornerShape(50)).clickable { tap() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk) }
+            }
+            chip("الكل", !social.postsLocal && social.postsCountry.isBlank() && social.postsGender == "any") {
+                social.setPostsFilter(country = "", gender = "any", local = false)
+            }
+            chip("بلدي", social.postsLocal) { social.setPostsFilter(local = !social.postsLocal) }
+            chip("ذكور", social.postsGender == "male") { social.setPostsFilter(gender = if (social.postsGender == "male") "any" else "male") }
+            chip("إناث", social.postsGender == "female") { social.setPostsFilter(gender = if (social.postsGender == "female") "any" else "female") }
+            chip(social.postsCountry.ifBlank { "دولة" }, social.postsCountry.isNotBlank()) { showCountry = true }
         }
         Spacer(Modifier.height(8.dp))
         when {

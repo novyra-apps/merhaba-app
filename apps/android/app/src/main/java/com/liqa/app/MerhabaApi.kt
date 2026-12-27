@@ -220,10 +220,19 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun unblock(id: String): Api<Boolean> = authed("DELETE", "/v1/blocks/$id") { true }
 
     // ---- posts (photo feed)
-    fun feed(before: String? = null): Api<List<MPost>> = authed("GET", "/v1/posts" + (if (before != null) "?before=" + java.net.URLEncoder.encode(before, "UTF-8") else "")) { o ->
-        val a = o.getJSONObject("data").getJSONArray("posts")
-        (0 until a.length()).map { i -> val x = a.getJSONObject(i)
-            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() }) }
+    fun feed(before: String? = null, country: String = "", gender: String = "any", local: Boolean = false): Api<List<MPost>> {
+        val q = ArrayList<String>()
+        if (before != null) q.add("before=" + java.net.URLEncoder.encode(before, "UTF-8"))
+        if (local) q.add("local=1") else if (country.isNotBlank()) q.add("country=" + java.net.URLEncoder.encode(country, "UTF-8"))
+        if (gender == "male" || gender == "female") q.add("gender=" + gender)
+        val path = "/v1/posts" + if (q.isEmpty()) "" else "?" + q.joinToString("&")
+        return authed("GET", path) { o ->
+            val a = o.getJSONObject("data").getJSONArray("posts")
+            (0 until a.length()).map { i ->
+                val x = a.getJSONObject(i)
+                MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() })
+            }
+        }
     }
     /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
     fun createPost(image: ByteArray, caption: String): Api<String> {

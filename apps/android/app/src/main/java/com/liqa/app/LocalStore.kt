@@ -47,6 +47,19 @@ class LocalStore(context: Context) {
         get() = prefs.getStringSet("notified_notice_ids", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("notified_notice_ids", v).apply()
 
+    /** Posts feed filters, remembered between visits: "" = all countries, gender "any"/"male"/"female". */
+    var postsCountry: String
+        get() = prefs.getString("posts_country", "") ?: ""
+        set(v) = prefs.edit().putString("posts_country", v).apply()
+
+    var postsGender: String
+        get() = prefs.getString("posts_gender", "any") ?: "any"
+        set(v) = prefs.edit().putString("posts_gender", v).apply()
+
+    var postsLocal: Boolean
+        get() = prefs.getBoolean("posts_local", false)
+        set(v) = prefs.edit().putBoolean("posts_local", v).apply()
+
     /** Last chosen camera beauty filter (MFilter.name). */
     var beautyFilter: String
         get() = prefs.getString("beauty_filter", "NONE") ?: "NONE"
