@@ -41,12 +41,27 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     CrashGuard.crumb(ctx, "google_client_build")
     val google = remember { GoogleAuthManager(ctx) }
     CrashGuard.crumb(ctx, "google_client_ready")
+    CrashGuard.crumb(ctx, "post_client_ready")
     val prefs = remember { ctx.getSharedPreferences("merhaba_onboarding", Context.MODE_PRIVATE) }
     var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
     var booted by remember { mutableStateOf(false) }
     var age by remember { mutableStateOf(false) }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val scope = rememberCoroutineScope()
+    // Push registration used to run at boot. It now waits for a signed-in session, so nothing
+    // Firebase-related runs on the way to the first screen.
+    LaunchedEffect(model.state) {
+        val st0 = model.state
+        if (st0 == MState.SignedOut || st0 == MState.Busy || st0 == MState.Offline) return@LaunchedEffect
+        if (!Push.configured()) return@LaunchedEffect
+        CrashGuard.crumb(ctx, "push_register_begin")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { MerhabaSession.api(ctx)?.let { Push.register(ctx, it) } } catch (t: Throwable) {
+                CrashGuard.mark("push_register_fail_" + t.javaClass.simpleName)
+            }
+        }
+        CrashGuard.crumb(ctx, "push_register_done")
+    }
     var splashMin by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
     LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }

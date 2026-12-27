@@ -97,8 +97,10 @@ class MainActivity : ComponentActivity() {
             // Built off the main thread, after the first frame, so the dialog never delays boot.
             LaunchedEffect(Unit) {
                 val built = withContext(Dispatchers.IO) {
-                    listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
-                        .joinToString("\n\n").ifEmpty { null }
+                    try {
+                        listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
+                            .joinToString("\n\n").ifEmpty { null }
+                    } catch (t: Throwable) { null }
                 }
                 if (built != null) {
                     // One dialog per crash: the same trace must not greet him on every launch.
@@ -207,13 +209,10 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     }
     // Ask for the notification permission once (Android 13+), then register this device for push if Firebase is configured.
     val askPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    // Notification permission only. Firebase registration happens after sign-in (see MerhabaRoot).
     LaunchedEffect(Unit) {
         if (!Push.configured()) return@LaunchedEffect
         if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        CrashGuard.crumb(ctx, "firebase_init")
-        // Firebase init and the token fetch touch disk and play services: keep them off the main thread.
-        withContext(Dispatchers.IO) { MerhabaSession.api(ctx)?.let { Push.register(ctx, it) } }
-        CrashGuard.crumb(ctx, "messaging_init")
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {
