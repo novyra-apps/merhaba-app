@@ -300,6 +300,18 @@ fun CallChrome(
             }
         }
 
+        // A soft scrim under the chrome: over a bright video the cream cards and the white
+        // text on the top row were washing out. It is only a gradient, never a flat tint, so
+        // the middle of the video stays untouched.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x66000000), 0.30f to Color.Transparent,
+                    0.70f to Color.Transparent, 1f to Color(0x73000000),
+                ),
+            ),
+        )
+
         // Your own camera: small box at the top-right of the screen.
         if (selfView != null) CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
             Box(Modifier.fillMaxSize().padding(top = 100.dp, end = 14.dp), contentAlignment = Alignment.TopEnd) {

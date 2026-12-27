@@ -95,25 +95,19 @@ fun MerhabaPostsScreen(
             social.postsState == Load.Busy && social.posts.isEmpty() ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { MerhabaSkeletonCard(); MerhabaSkeletonCard() }
             social.postsState is Load.Failed && social.posts.isEmpty() ->
-                MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل المنشورات", (social.postsState as Load.Failed).message, actionLabel = "إعادة المحاولة", onAction = { social.refreshPosts() })
+                MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل المنشورات", (social.postsState as? Load.Failed)?.message ?: "حدث خطأ غير متوقع.", actionLabel = "إعادة المحاولة", onAction = { social.refreshPosts() })
             social.posts.isEmpty() ->
                 MerhabaEmptyState(MerhabaIconPhoto, "لا توجد منشورات بعد", "انشر أول صورة وشارك لحظاتك مع الآخرين.")
             else -> {
-                val ptr = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-                if (ptr.isRefreshing) LaunchedEffect(true) { social.refreshPosts() }
-                LaunchedEffect(social.postsState) { if (social.postsState != Load.Busy) ptr.endRefresh() }
-                Box(Modifier.weight(1f).nestedScroll(ptr.nestedScrollConnection)) {
-                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(social.posts, key = { it.id }) { p ->
-                            LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
-                            PostCard(p, social.images["p:${p.id}"], p.owner?.let { social.images["u:${it.id}"] },
-                                isFriend = p.owner != null && p.owner.id in friendIds,
-                                onLike = { social.toggleLike(p) }, onComments = { social.openComments(p) },
-                                onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
-                                onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) })
-                        }
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(social.posts, key = { it.id }) { p ->
+                        LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
+                        PostCard(p, social.images["p:${p.id}"], p.owner?.let { social.images["u:${it.id}"] },
+                            isFriend = p.owner != null && p.owner.id in friendIds,
+                            onLike = { social.toggleLike(p) }, onComments = { social.openComments(p) },
+                            onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
+                            onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) })
                     }
-                    androidx.compose.material3.pulltorefresh.PullToRefreshContainer(ptr, Modifier.align(Alignment.TopCenter))
                 }
             }
         }
@@ -281,7 +275,7 @@ fun MerhabaMessagesScreen(
                 social.chatsState == Load.Busy && social.chats.isEmpty() ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { MerhabaSkeletonCard(); MerhabaSkeletonCard() }
                 social.chatsState is Load.Failed && social.chats.isEmpty() ->
-                    MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل الدردشات", (social.chatsState as Load.Failed).message, actionLabel = "إعادة المحاولة", onAction = { social.refreshChats() })
+                    MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل الدردشات", (social.chatsState as? Load.Failed)?.message ?: "حدث خطأ غير متوقع.", actionLabel = "إعادة المحاولة", onAction = { social.refreshChats() })
                 social.chats.isEmpty() -> MerhabaEmptyState(
                     Icons.Filled.MailOutline, "لا توجد دردشات بعد",
                     "المراسلة النصية بين الأصدقاء. أضف أصدقاء وابدأ المحادثة من تبويب الأصدقاء.",

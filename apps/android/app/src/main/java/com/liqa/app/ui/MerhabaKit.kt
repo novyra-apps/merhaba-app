@@ -403,28 +403,29 @@ fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
 @Composable
 fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
     val pill = RoundedCornerShape(50)
+    val off = 1.9f
+    val on = 2.7f
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Box(Modifier.matchParentSize().offset(y = 5.dp).background(MerhabaInk, pill))
         Row(
             Modifier.fillMaxWidth().height(74.dp).background(MerhabaCard, pill)
-                .border(2.5.dp, MerhabaInk, pill).padding(horizontal = 10.dp),
+                .border(2.5.dp, MerhabaInk, pill).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            NavIcon(Icons.Filled.Person, "حسابي", selected == "profile") { onSelect("profile") }
-            NavIcon(Icons.Filled.Email, "الرسائل", selected == "messages") { onSelect("messages") }
-            // Centre: raised yellow circle.
-            Box(contentAlignment = Alignment.Center) {
+            NavIcon(if (selected == "profile") NavIcons.person(on) else NavIcons.person(off), "حسابي", selected == "profile") { onSelect("profile") }
+            NavIcon(if (selected == "messages") NavIcons.mail(on) else NavIcons.mail(off), "الرسائل", selected == "messages") { onSelect("messages") }
+            Box(Modifier.width(62.dp), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(58.dp).offset(y = (-10).dp).clip(CircleShape).background(MerhabaPrimary)
+                    Modifier.size(58.dp).offset(y = (-12).dp).clip(CircleShape).background(MerhabaPrimary)
                         .border(2.5.dp, MerhabaInk, CircleShape).clickable { onSelect("home") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = "بحث", tint = MerhabaInk, modifier = Modifier.size(26.dp))
+                    Icon(NavIcons.search(2.2f), contentDescription = "بحث", tint = MerhabaInk, modifier = Modifier.size(27.dp))
                 }
             }
-            NavIcon(Icons.Filled.Face, "الأصدقاء", selected == "friends") { onSelect("friends") }
-            NavIcon(Icons.Filled.Home, "المنشورات", selected == "posts") { onSelect("posts") }
+            NavIcon(if (selected == "friends") NavIcons.face(on) else NavIcons.face(off), "الأصدقاء", selected == "friends") { onSelect("friends") }
+            NavIcon(if (selected == "posts") NavIcons.photo(on) else NavIcons.photo(off), "المنشورات", selected == "posts") { onSelect("posts") }
         }
     }
 }
@@ -432,13 +433,19 @@ fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
 @Composable
 private fun NavIcon(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.width(60.dp).clickable { onClick() }.padding(vertical = 6.dp),
+        Modifier.width(62.dp).clickable { onClick() }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f), modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier.size(34.dp).clip(CircleShape)
+                .background(if (active) MerhabaPrimary else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.height(2.dp))
         Text(label, fontSize = 10.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
-            color = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f))
+            color = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.6f), maxLines = 1)
     }
 }
 
