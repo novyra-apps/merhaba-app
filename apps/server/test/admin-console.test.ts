@@ -64,6 +64,10 @@ describe('admin console', () => {
     expect(r.headers['content-type']).toContain('text/html');
     expect(String(r.headers['content-security-policy'])).toContain('accounts.google.com');
     expect(r.body).toContain('لوحة تحكم مرحبا');
+    // The page script must parse: a stray escape inside the template kills every tab at once.
+    const inline = /<script>([\s\S]*?)<\/script>/.exec(r.body);
+    expect(inline).not.toBeNull();
+    expect(() => new Function(inline![1])).not.toThrow();
   });
 });
 

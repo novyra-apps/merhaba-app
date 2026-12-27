@@ -669,7 +669,7 @@ async function loadCrashes() {
     try {
       const d = await api('/v1/admin/crashes/' + tr.dataset.id);
       const pre = $('#cTrace');
-      pre.textContent = (d.kind + ' · app ' + d.appVersion + ' · SDK ' + d.androidSdk + '\n\n' + d.trace);
+      pre.textContent = (d.kind + ' · app ' + d.appVersion + ' · SDK ' + d.androidSdk + '\\n\\n' + d.trace);
       pre.classList.remove('hide');
     } catch (e) { $('#cTrace').textContent = 'خطأ: ' + e.message; $('#cTrace').classList.remove('hide'); }
   });
