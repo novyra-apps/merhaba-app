@@ -118,6 +118,11 @@ th{font-size:12px;opacity:.7}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--purple);color:#fff;font-size:11px}
 .err{color:var(--danger);font-weight:700}
 .hide{display:none}
+.tab{background:transparent}
+.tab.on{background:var(--purple);color:#fff}
+select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink)}
+#rList tbody tr,#aList tbody tr{cursor:pointer}
+#rList tbody tr:hover,#aList tbody tr:hover{background:rgba(92,44,140,.08)}
 #who{font-size:13px;opacity:.85}
 </style></head><body>
 <div class="wrap">
@@ -146,8 +151,51 @@ th{font-size:12px;opacity:.7}
       <div class="k" id="checked" style="margin-top:10px"></div>
     </div>
     <div class="card">
-      <div class="k">آخر المستخدمين</div>
-      <table id="users"><thead><tr><th>الاسم</th><th>الدولة</th><th>الجنس</th><th>التسجيل</th></tr></thead><tbody></tbody></table>
+      <div class="row" style="gap:8px;margin-bottom:6px">
+        <button class="tab" data-tab="users">المستخدمون</button>
+        <button class="tab" data-tab="reports">البلاغات</button>
+        <button class="tab" data-tab="appeals">الاستئنافات</button>
+      </div>
+
+      <div id="tab-users">
+        <table id="users"><thead><tr><th>الاسم</th><th>الدولة</th><th>الجنس</th><th>التسجيل</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div id="tab-reports" class="hide">
+        <div class="row" style="margin-bottom:8px">
+          <select id="rStatus"><option value="pending">معلّقة</option><option value="in_review">قيد المراجعة</option><option value="escalated">مصعّدة</option><option value="resolved">محلولة</option><option value="all">الكل</option></select>
+          <input id="rQ" placeholder="رقم البلاغ (مرجع)" style="font:inherit;padding:8px 10px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);max-width:180px">
+          <button id="rLoad">تحميل</button>
+        </div>
+        <table id="rList"><thead><tr><th>المرجع</th><th>الفئة</th><th>الحالة</th><th>الأولوية</th><th>التاريخ</th></tr></thead><tbody></tbody></table>
+        <div id="rDetail" class="hide" style="margin-top:14px;border-top:2px dashed rgba(46,21,51,.3);padding-top:12px">
+          <div id="rInfo"></div>
+          <textarea id="rNote" placeholder="سبب الإجراء (مطلوب عند الرفض أو الحظر)" rows="2" style="width:100%;margin-top:8px;font:inherit;padding:8px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button data-act="assign">تعيين لي</button>
+            <button data-act="resolve">حلّ</button>
+            <button data-act="escalate" class="ghost">تصعيد</button>
+            <button data-act="reject" class="ghost">رفض</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button data-sanction="warning" class="ghost">تحذير</button>
+            <button data-sanction="matching_restriction" class="ghost">منع مطابقة ٢٤ س</button>
+            <button data-sanction="suspension" class="ghost">تعليق ٧ أيام</button>
+            <button data-sanction="ban">حظر</button>
+          </div>
+          <div id="rMsg" class="k" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div id="tab-appeals" class="hide">
+        <table id="aList"><thead><tr><th>الحالة</th><th>المستخدم</th><th>السبب</th><th>التاريخ</th></tr></thead><tbody></tbody></table>
+        <div id="aDetail" class="hide" style="margin-top:12px">
+          <div id="aInfo"></div>
+          <textarea id="aNote" placeholder="ملاحظة القرار" rows="2" style="width:100%;margin-top:8px;font:inherit;padding:8px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)"></textarea>
+          <div class="row" style="margin-top:8px"><button data-decide="true">قبول</button><button data-decide="false" class="ghost">رفض</button></div>
+          <div id="aMsg" class="k" style="margin-top:8px"></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -189,9 +237,94 @@ async function signIn(resp) {
     $('#loginCard').classList.add('hide');
     $('#panel').classList.remove('hide');
     $('#who').innerHTML = '<span class="pill">' + esc(j.data.email) + '</span>';
+    tab('users');
     await load();
+    await loadReports().catch(() => {});
+    await loadAppeals().catch(() => {});
   } catch (e) { show(esc(e.message)); }
 }
+
+let currentReport = null, currentAppeal = null;
+function tab(name) {
+  for (const n of ['users', 'reports', 'appeals']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+}
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => tab(b.dataset.tab));
+
+async function loadReports() {
+  const st = $('#rStatus').value, q = $('#rQ').value.trim();
+  const r = await api('/v1/admin/reports?status=' + encodeURIComponent(st) + (q ? '&q=' + encodeURIComponent(q) : ''));
+  const rows = (r.reports || r.items || r) || [];
+  const list = Array.isArray(rows) ? rows : [];
+  $('#rList tbody').innerHTML = list.map((x) =>
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.reference) + '</td><td>' + esc(x.category) + '</td><td>' + esc(x.status) + '</td><td>' + esc(x.priority) + '</td><td>' + esc(String(x.createdAt).slice(0, 10)) + '</td></tr>'
+  ).join('') || '<tr><td colspan="5" class="k">لا بلاغات بهذه الحالة</td></tr>';
+  $('#rList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openReport(tr.dataset.id));
+}
+
+async function openReport(id) {
+  const d = await api('/v1/admin/reports/' + id);
+  currentReport = d;
+  $('#rDetail').classList.remove('hide');
+  $('#rInfo').innerHTML = '<div class="v" style="font-size:15px">' + esc(d.reference || id) + ' · ' + esc(d.category) + '</div>' +
+    '<div class="k" style="margin-top:6px">المُبلَّغ عنه: <b>' + esc(d.reported && d.reported.displayName) + '</b> · بلاغات ضده: ' + esc(d.reportedHistory && d.reportedHistory.reportsAgainst) + ' · عقوبات سابقة: ' + esc(d.reportedHistory && d.reportedHistory.sanctions) + '</div>' +
+    (d.description ? '<div style="margin-top:6px">' + esc(d.description) + '</div>' : '') +
+    (d.session ? '<div class="k" style="margin-top:6px">جلسة: ' + esc(d.session.status) + ' · انتهت: ' + esc(d.session.endReason || '—') + '</div>' : '');
+  $('#rNote').value = '';
+  $('#rMsg').textContent = '';
+}
+
+document.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+  if (!currentReport) return;
+  const act = b.dataset.act, note = $('#rNote').value.trim();
+  try {
+    await api('/v1/admin/reports/' + currentReport.id + '/' + act, { method: 'POST', body: JSON.stringify({ reason: note }) });
+    $('#rMsg').textContent = 'تم: ' + act;
+    await loadReports();
+  } catch (e) { $('#rMsg').textContent = 'خطأ: ' + e.message; }
+});
+
+document.querySelectorAll('[data-sanction]').forEach((b) => b.onclick = async () => {
+  if (!currentReport) return;
+  const type = b.dataset.sanction, note = $('#rNote').value.trim();
+  if (!note) { $('#rMsg').textContent = 'اكتب سبب العقوبة أولاً'; return; }
+  const payload = { type, reason: note };
+  if (type === 'matching_restriction') payload.hours = 24;
+  if (type === 'suspension') payload.hours = 24 * 7;
+  try {
+    await api('/v1/admin/users/' + currentReport.reported.id + '/sanction', { method: 'POST', body: JSON.stringify(payload) });
+    $('#rMsg').textContent = 'تم تطبيق: ' + type;
+  } catch (e) { $('#rMsg').textContent = 'خطأ: ' + e.message; }
+});
+
+async function loadAppeals() {
+  const r = await api('/v1/admin/appeals');
+  const list = Array.isArray(r) ? r : (r.appeals || []);
+  $('#aList tbody').innerHTML = list.map((x) =>
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.status) + '</td><td>' + esc(x.displayName || x.userId || '') + '</td><td>' + esc((x.message || '').slice(0, 60)) + '</td><td>' + esc(String(x.createdAt || '').slice(0, 10)) + '</td></tr>'
+  ).join('') || '<tr><td colspan="4" class="k">لا استئنافات</td></tr>';
+  $('#aList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openAppeal(tr.dataset.id));
+}
+
+async function openAppeal(id) {
+  const d = await api('/v1/admin/appeals/' + id);
+  currentAppeal = d;
+  $('#aDetail').classList.remove('hide');
+  $('#aInfo').innerHTML = '<div class="v" style="font-size:15px">استئناف ' + esc(d.status) + '</div><div style="margin-top:6px">' + esc(d.message || '') + '</div>';
+  $('#aMsg').textContent = '';
+}
+
+document.querySelectorAll('[data-decide]').forEach((b) => b.onclick = async () => {
+  if (!currentAppeal) return;
+  try {
+    await api('/v1/admin/appeals/' + currentAppeal.id + '/decide', { method: 'POST', body: JSON.stringify({ accept: b.dataset.decide === 'true', note: $('#aNote').value.trim() }) });
+    $('#aMsg').textContent = 'تم تسجيل القرار';
+    await loadAppeals();
+  } catch (e) { $('#aMsg').textContent = 'خطأ: ' + e.message; }
+});
+
+$('#rLoad').onclick = () => loadReports().catch((e) => show(esc(e.message)));
+$('#rStatus').onchange = () => loadReports().catch(() => {});
 
 function boot() {
   if (!window.google || !google.accounts) return setTimeout(boot, 300);
