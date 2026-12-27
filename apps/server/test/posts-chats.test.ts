@@ -79,6 +79,14 @@ describe('posts', () => {
     expect(ph.rawPayload.equals(JPEG)).toBe(true);
   });
 
+  it('puts a real age on the post owner, taken from the birth year', async () => {
+    const a = await acct('age_a');
+    await db.query('UPDATE users SET birth_year=$1 WHERE id=$2', [1996, a.id]);
+    await postPhoto(a.token, JPEG, 'age');
+    const mine = (await app.inject({ method: 'GET', url: `/v1/users/${a.id}/posts`, headers: H(a.token) })).json().data.posts;
+    expect(mine[0].owner.age).toBe(new Date().getUTCFullYear() - 1996);
+  });
+
   it('returns one person\'s own posts for the profile grid', async () => {
     const a = await acct('prof_a');
     const b = await acct('prof_b');

@@ -23,7 +23,7 @@ import com.liqa.app.PublicUser
 
 fun genderName(g: String) = when (g) { "male" -> "ذكر"; "female" -> "أنثى"; else -> "آخر" }
 fun countryName(code: String?) = if (code.isNullOrBlank()) "بلد غير محدد" else java.util.Locale("", code).getDisplayCountry(java.util.Locale("ar")).ifBlank { code }
-fun userLine(u: PublicUser) = "${genderName(u.gender)} · ${u.age} سنة · ${countryName(u.country)}"
+fun userLine(u: PublicUser) = listOf(genderName(u.gender), if (u.age > 0) "${u.age} سنة" else null, countryName(u.country)).filterNotNull().joinToString(" · ")
 
 @Composable
 fun Avatar(name: String, image: ImageBitmap?, size: Dp = 44.dp) {

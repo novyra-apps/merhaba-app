@@ -6,7 +6,7 @@ import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image';
+const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 
 /** Messaging is friends-only: an accepted friendship and no block in either direction. */
 async function chatGate(db: Db, uid: string, other: string): Promise<'ok' | 'not_found' | 'blocked' | 'not_friends'> {

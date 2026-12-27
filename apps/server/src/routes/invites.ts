@@ -6,7 +6,7 @@ import { fail, requireUser } from '../http.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
-const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image';
+const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 /** No 0/O/1/I: the code is read aloud and typed by hand. */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code = () => Array.from(randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join('');

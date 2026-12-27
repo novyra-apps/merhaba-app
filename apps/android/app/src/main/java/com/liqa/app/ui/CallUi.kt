@@ -501,7 +501,7 @@ fun PeerProfileDialog(peer: PeerInfo, fallbackName: String, avatar: ImageBitmap?
                 Spacer(Modifier.height(10.dp))
                 if (!peer.hasProfile) Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaMuted, textAlign = TextAlign.Center)
                 else {
-                    Text("${genderName(peer.gender)} · ${peer.age} سنة", fontSize = 16.sp)
+                    Text(listOf(genderName(peer.gender), if (peer.age > 0) "${peer.age} سنة" else null).filterNotNull().joinToString(" · "), fontSize = 16.sp)
                     if (peer.country != null) Text(countryName(peer.country), fontSize = 14.sp, color = MerhabaMuted)
                     if (peer.interests.isNotEmpty()) Text("الاهتمامات: " + peer.interests.joinToString("، "), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 }

@@ -20,7 +20,7 @@ data class PeerInfo(
                 id = o.optString("id", ""),
                 name = o.optString("displayName", "").ifBlank { o.optString("name", "") }.ifBlank { "ضيف" },
                 gender = o.optString("gender", "other"),
-                age = o.optInt("age", 0),
+                age = o.optInt("age", 0),   // 0 means the server did not say
                 country = o.optString("country", "").takeIf { it.length == 2 },
                 interests = if (ints == null) emptyList() else (0 until ints.length()).map { ints.optString(it) }.filter { it.isNotBlank() },
             )

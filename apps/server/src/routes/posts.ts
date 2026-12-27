@@ -7,7 +7,7 @@ import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image';
+const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 const MAX_IMAGE = 3_000_000;
 const PAGE = 20;
 

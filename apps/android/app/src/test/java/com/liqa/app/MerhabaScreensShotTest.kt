@@ -70,6 +70,16 @@ class MerhabaScreensShotTest {
         shot("m-myprofile")
     }
 
+    @Test fun myProfileEmpty() {
+        screen {
+            MerhabaMyProfileScreen(
+                profile = profile, posts = emptyList(), photos = emptyMap(), avatar = null, friendsCount = 12,
+                onEdit = {}, onSettings = {}, onPost = {}, onRefresh = {},
+            )
+        }
+        shot("m-myprofile-empty")
+    }
+
     @Test fun consent() { screen { MerhabaConsentScreen {} }; shot("m-consent") }
 
     @Test fun home() {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -68,8 +69,8 @@ fun MerhabaMyProfileScreen(
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("منشورات", posts.size.toString(), Modifier.weight(1f))
-            StatCard("أصدقاء", friendsCount.toString(), Modifier.weight(1f))
+            StatCard(arabicCount(posts.size, "منشور", "منشوران", "منشورات"), posts.size.toString(), Modifier.weight(1f))
+            StatCard(arabicCount(friendsCount, "صديق", "صديقان", "أصدقاء"), friendsCount.toString(), Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -81,9 +82,12 @@ fun MerhabaMyProfileScreen(
             // A plain Text with weight: MerhabaSectionTitle in a Row collapsed to one character per line.
             Text("صوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                 modifier = Modifier.weight(1f))
-            Text("تحديث", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaPrimary,
-                modifier = Modifier.clickable { onRefresh() }.padding(6.dp))
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث الصور", tint = MerhabaInk, modifier = Modifier.size(18.dp)) }
         }
+        Spacer(Modifier.height(6.dp))
         if (posts.isEmpty()) {
             MerhabaEmptyState(MerhabaIconPhoto, "ما في صور بعد", "أول صورة بتنشرها بتطلع هون.")
         } else {
@@ -101,7 +105,7 @@ fun MerhabaMyProfileScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Text("…", color = MerhabaInk.copy(alpha = 0.4f), fontSize = 18.sp)
+                        else Icon(MerhabaIconPhoto, null, tint = MerhabaInk.copy(alpha = 0.25f), modifier = Modifier.size(26.dp))
                     }
                 }
             }
@@ -130,3 +134,7 @@ private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphic
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
     }
 }
+
+/** Arabic counts: 3–10 take the plural, 11 and up go back to the singular, 1 and 2 have their own form. */
+internal fun arabicCount(n: Int, one: String, two: String, many: String): String =
+    if (n == 1) one else if (n == 2) two else if (n in 3..10) many else one

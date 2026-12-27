@@ -5,7 +5,7 @@ import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image';
+const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 
 /** Either-direction row between two users, if one exists. */
 async function between(db: Db, a: string, b: string) {
