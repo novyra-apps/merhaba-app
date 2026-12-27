@@ -64,8 +64,25 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (typeof h === 'string' && h) {
       try { caption = decodeURIComponent(h).slice(0, 500); } catch { return fail(reply, 400, 'invalid_request', 'Bad caption encoding'); }
     }
-    const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime) VALUES ($1,$2,$3,$4) RETURNING id', [uid, caption, buf, mime])).rows[0].id;
-    return { ok: true, data: { id } };
+    // The client sends one key per publish attempt, so a double tap or a retry after a timeout
+    // lands on the same row instead of a second post.
+    const idemRaw = req.headers['x-idempotency-key'];
+    const idem = typeof idemRaw === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(idemRaw) ? idemRaw : null;
+    if (idem) {
+      const dup = (await db.query('SELECT id FROM posts WHERE user_id=$1 AND idem_key=$2', [uid, idem])).rows[0];
+      if (dup) return { ok: true, data: { id: dup.id, duplicate: true } };
+    }
+    try {
+      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key) VALUES ($1,$2,$3,$4,$5) RETURNING id', [uid, caption, buf, mime, idem])).rows[0].id;
+      return { ok: true, data: { id } };
+    } catch (e: any) {
+      // Two requests racing on the same key: the unique index decides, and both get the same post.
+      if (idem && String(e?.code) === '23505') {
+        const dup = (await db.query('SELECT id FROM posts WHERE user_id=$1 AND idem_key=$2', [uid, idem])).rows[0];
+        if (dup) return { ok: true, data: { id: dup.id, duplicate: true } };
+      }
+      throw e;
+    }
   });
 
   // Newest-first feed. [before] is the createdAt of the oldest post already shown (pagination cursor).
