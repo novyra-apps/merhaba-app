@@ -97,7 +97,7 @@ fun SinglePickDialog(title: String, options: List<Pair<String, String>>, selecte
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
         text = {
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                items(options, key = { it.first }) { (k, label) ->
+                items(options) { (k, label) ->
                     TextButton(onClick = { onPick(k) }, modifier = Modifier.fillMaxWidth()) { Text(if (k == selected) "✓ $label" else label, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start) }
                 }
             }
@@ -163,7 +163,7 @@ fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBi
         if (tab == 0) {
             StateBox(state, notices.items.isEmpty(), "لا إشعارات بعد.", onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(notices.items, key = { it.id }) { n ->
+                    items(notices.items) { n ->
                         n.actor?.let { a -> LaunchedEffect(a.id) { onNeedAvatar(a.id) } }
                         SectionCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +179,7 @@ fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBi
         } else {
             StateBox(state, notices.developer.isEmpty(), "لا إشعارات من المطوّر حالياً.", onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(notices.developer, key = { it.id }) { d -> SectionCard { Text(d.title, fontWeight = FontWeight.SemiBold); Text(d.body, fontSize = 13.sp) } }
+                    items(notices.developer) { d -> SectionCard { Text(d.title, fontWeight = FontWeight.SemiBold); Text(d.body, fontSize = 13.sp) } }
                 }
             }
         }

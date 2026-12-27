@@ -46,7 +46,7 @@ fun MerhabaFriendsScreen(
                                 "أثناء المكالمة اضغط «إضافة صديق». إذا قبل الطرف الآخر يظهر هنا، وبيظهر شعار «صديق» الذهبي بجانبه بالمكالمات.",
                                 "ابدأ مكالمة", onStartCall)
                         }
-                        items(data.friends, key = { "fr:" + it.id }) { p ->
+                        items(data.friends) { p ->
                             FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }) {
                                 IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
@@ -58,7 +58,7 @@ fun MerhabaFriendsScreen(
                         }
                         if (data.incoming.isNotEmpty()) {
                             item { MerhabaSectionTitle("واردة (${data.incoming.size})") }
-                            items(data.incoming, key = { "in:" + it.id }) { p ->
+                            items(data.incoming) { p ->
                                 FriendCard(p, badge = null) {
                                     IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = "قبول", tint = MerhabaPrimary) }
                                     IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -67,7 +67,7 @@ fun MerhabaFriendsScreen(
                         }
                         if (data.outgoing.isNotEmpty()) {
                             item { MerhabaSectionTitle("مرسلة (${data.outgoing.size})") }
-                            items(data.outgoing, key = { "out:" + it.id }) { p ->
+                            items(data.outgoing) { p ->
                                 FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }) {
                                     TextButton(onClick = { onRemove(p) }) { Text("إلغاء", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }

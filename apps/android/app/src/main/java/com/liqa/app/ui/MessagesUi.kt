@@ -37,7 +37,7 @@ fun MessagesContent(
         if (tab == 0) {
             StateBox(state, chats.isEmpty(), "لا توجد دردشات. أضف أصدقاء من المنشورات لتبدأ المراسلة.", onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(chats, key = { it.with?.id ?: it.at }) { c ->
+                    items(chats) { c ->
                         val u = c.with
                         if (u != null) {
                             LaunchedEffect(u.id) { onNeedAvatar(u.id) }
@@ -56,11 +56,11 @@ fun MessagesContent(
             StateBox(state, empty, "لا أصدقاء بعد.", onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (friends.incoming.isNotEmpty()) item { Text("طلبات صداقة", fontWeight = FontWeight.SemiBold) }
-                    items(friends.incoming, key = { "i" + it.id }) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onAccept(u) }) { Text("قبول") }; TextButton(onClick = { onRemove(u) }) { Text("رفض") } } }
+                    items(friends.incoming) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onAccept(u) }) { Text("قبول") }; TextButton(onClick = { onRemove(u) }) { Text("رفض") } } }
                     if (friends.friends.isNotEmpty()) item { Text("الأصدقاء", fontWeight = FontWeight.SemiBold) }
-                    items(friends.friends, key = { "f" + it.id }) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onOpen(u) }) { Text("مراسلة") }; TextButton(onClick = { onRemove(u) }) { Text("إزالة") } } }
+                    items(friends.friends) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onOpen(u) }) { Text("مراسلة") }; TextButton(onClick = { onRemove(u) }) { Text("إزالة") } } }
                     if (friends.outgoing.isNotEmpty()) item { Text("طلبات مرسلة", fontWeight = FontWeight.SemiBold) }
-                    items(friends.outgoing, key = { "o" + it.id }) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onRemove(u) }) { Text("إلغاء الطلب") } } }
+                    items(friends.outgoing) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onRemove(u) }) { Text("إلغاء الطلب") } } }
                 }
             }
         }
@@ -87,7 +87,7 @@ fun ThreadContent(with: PublicUser, messages: List<ChatMessage>, onBack: () -> U
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (messages.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("ابدأ المحادثة.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(messages, key = { it.id }) { m ->
+                items(messages) { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.Start else Arrangement.End) {
                         Box(Modifier.widthIn(max = 280.dp).background(if (m.mine) LiqaPrimary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(m.text, fontSize = 15.sp, color = if (m.mine) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface)

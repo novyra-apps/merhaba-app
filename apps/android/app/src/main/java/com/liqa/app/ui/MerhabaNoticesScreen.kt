@@ -37,7 +37,7 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
                     if (tab == 0) "طلبات الصداقة والرسائل والتفاعل بتظهر هنا." else "قرارات الإشراف والتنبيهات على حسابك بتظهر هنا.",
                 )
                 else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(shown, key = { it.id }) { n ->
+                    items(shown) { n ->
                         val (icon, tint) = when (n.type) {
                             "friend_request" -> Icons.Filled.Add to MerhabaPrimary
                             "friend_accepted" -> Icons.Filled.Star to MerhabaGold

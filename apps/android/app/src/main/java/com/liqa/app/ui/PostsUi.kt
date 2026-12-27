@@ -48,7 +48,7 @@ fun PostsContent(
         }
         StateBox(state, posts.isEmpty(), "لا توجد منشورات بعد. انشر أول صورة.", onRefresh) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(posts, key = { it.id }) { p ->
+                items(posts) { p ->
                     LaunchedEffect(p.id) { onNeedImages(p) }
                     PostCard(p, images["p:${p.id}"], images["u:${p.owner?.id}"], p.owner != null && p.owner.id in friendIds, onLike, onAddFriend, onMessage, onReport, onBlock, onDelete, onComments)
                 }

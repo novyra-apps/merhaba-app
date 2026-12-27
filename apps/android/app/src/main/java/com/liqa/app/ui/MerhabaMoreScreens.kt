@@ -78,7 +78,7 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
             items.isEmpty() -> MerhabaEmptyState(Icons.Filled.List, "لا يوجد سجل بعد", "الأشخاص الذين تطابقت معهم بيظهرو هون.")
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(items, key = { it.id }) { h ->
+                items(items) { h ->
                     MerhabaCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             MerhabaRingAvatar(h.peerName ?: "ضيف", null, size = 40)

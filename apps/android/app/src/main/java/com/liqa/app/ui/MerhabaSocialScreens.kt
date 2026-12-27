@@ -109,7 +109,7 @@ fun MerhabaPostsScreen(
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(feed, key = { it.id }) { p ->
+                    items(feed) { p ->
                         LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
                         PostCard(p, social.images["p:${p.id}"], p.owner?.let { social.images["u:${it.id}"] },
                             isFriend = p.owner != null && p.owner.id in friendIds,
@@ -291,7 +291,7 @@ fun MerhabaMessagesScreen(
                     actionLabel = "أصدقائي", onAction = onFriends,
                 )
                 else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(social.chats, key = { it.with?.id ?: it.at }) { c ->
+                    items(social.chats) { c ->
                         val u = c.with ?: return@items
                         LaunchedEffect(u.id) { social.loadAvatar(u.id, u.profileImage) }
                         MerhabaCard(Modifier.clickable { onOpenChat(u) }) {
@@ -329,7 +329,7 @@ fun MerhabaMessagesScreen(
                 "أضف أصدقاء من شاشة المكالمة بزر «إضافة صديق» أو من المنشورات.",
             )
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(friends.incoming, key = { "in:" + it.id }) { p ->
+                items(friends.incoming) { p ->
                     LaunchedEffect(p.id) { social.loadAvatar(p.id, p.profileImage) }
                     MerhabaCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +344,7 @@ fun MerhabaMessagesScreen(
                         }
                     }
                 }
-                items(friends.friends, key = { it.id }) { p ->
+                items(friends.friends) { p ->
                     LaunchedEffect(p.id) { social.loadAvatar(p.id, p.profileImage) }
                     MerhabaCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -392,7 +392,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                 if (social.thread.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("ابدأ المحادثة. 👋", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                    items(social.thread.size, key = { social.thread[it].id }) { i ->
+                    items(social.thread.size) { i ->
                         val m = social.thread[i]
                         val prevDay = social.thread.getOrNull(i - 1)?.at?.take(10)
                         if (m.at.take(10) != prevDay) {
