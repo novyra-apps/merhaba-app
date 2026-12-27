@@ -92,3 +92,17 @@ describe('admin console data tools', () => {
     expect(r.rawPayload[1]).toBe(0x8b);
   });
 });
+
+describe('admin console observability', () => {
+  it('serves the error ring and the audit trail to the owner only', async () => {
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/logs' })).statusCode).toBe(401);
+    const token = (await login(OWNER)).json().data.token as string;
+    const logs = await app.inject({ method: 'GET', url: '/v1/admin/logs', headers: { authorization: `Bearer ${token}` } });
+    expect(logs.statusCode).toBe(200);
+    expect(Array.isArray(logs.json().data.lines)).toBe(true);
+    const audit = await app.inject({ method: 'GET', url: '/v1/admin/audit?limit=20', headers: { authorization: `Bearer ${token}` } });
+    expect(audit.statusCode).toBe(200);
+    const actions = (audit.json().data.entries as any[]).map((e) => e.action);
+    expect(actions).toContain('console_login');
+  });
+});

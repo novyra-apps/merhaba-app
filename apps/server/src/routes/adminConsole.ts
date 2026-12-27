@@ -7,6 +7,7 @@ import { fail } from '../http.js';
 import { hashPassword, signAdmin, verifyAdmin } from '../adminAuth.js';
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+import { recentLogs } from '../logbuf.js';
 
 const ALLOWED_DEFAULT = 'apps.novyra@gmail.com';
 const body = z.object({ credential: z.string().min(20).max(8192) }).strict();
@@ -142,6 +143,24 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     return gz;
   });
 
+  /** Recent server trouble, newest first. */
+  app.get<{ Querystring: { limit?: string } }>('/v1/admin/logs', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+    return { ok: true, data: { lines: recentLogs(limit), note: 'آخر ٢٠٠ سطر بالذاكرة. سجلات Render الكاملة بالـdashboard.' } };
+  });
+
+  /** Who did what in the console, straight from audit_logs. */
+  app.get<{ Querystring: { limit?: string; action?: string } }>('/v1/admin/audit', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const p: unknown[] = [];
+    let where = '';
+    if (req.query.action && /^[a-z_]{1,40}$/.test(req.query.action)) { p.push(req.query.action); where = 'WHERE action=$1'; }
+    const rows = (await db.query(`SELECT at_time, action, target_type, target_id, metadata, admin_id FROM (SELECT created_at at_time, action, target_type, target_id, metadata, admin_id FROM audit_logs ${where} ORDER BY created_at DESC LIMIT ${limit}) t`, p)).rows;
+    return { ok: true, data: { count: rows.length, entries: rows.map((r) => ({ at: r.at_time, action: r.action, targetType: r.target_type, targetId: r.target_id, adminId: r.admin_id, meta: r.metadata })) } };
+  });
+
   app.get('/admin', async (_req, reply) => {
     reply.header('Content-Type', 'text/html; charset=utf-8');
     reply.header('Content-Security-Policy',
@@ -213,6 +232,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <button class="tab" data-tab="reports">البلاغات</button>
         <button class="tab" data-tab="appeals">الاستئنافات</button>
         <button class="tab" data-tab="data">البيانات</button>
+        <button class="tab" data-tab="logs">السجلات</button>
       </div>
 
       <div id="tab-users">
@@ -260,6 +280,13 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <div class="k" style="margin-top:14px">نسخة احتياطية كاملة (كل الجداول، مضغوطة)</div>
         <div class="row" style="margin-top:8px"><button id="backup">تنزيل النسخة</button></div>
         <div id="dMsg" class="k" style="margin-top:8px"></div>
+      </div>
+
+      <div id="tab-logs" class="hide">
+        <div class="k">أخطاء السيرفر (آخر ١٠٠)</div>
+        <table id="logList"><thead><tr><th>الوقت</th><th>النوع</th><th>المسار</th><th>الحالة</th><th>الرسالة</th></tr></thead><tbody></tbody></table>
+        <div class="k" style="margin-top:14px">سجل الإدارة (audit)</div>
+        <table id="auditList"><thead><tr><th>الوقت</th><th>الإجراء</th><th>الهدف</th></tr></thead><tbody></tbody></table>
       </div>
 
       <div id="tab-appeals" class="hide">
@@ -316,12 +343,13 @@ async function signIn(resp) {
     await load();
     await loadReports().catch(() => {});
     await loadAppeals().catch(() => {});
+    await loadLogs().catch(() => {});
   } catch (e) { show(esc(e.message)); }
 }
 
 let currentReport = null, currentAppeal = null;
 function tab(name) {
-  for (const n of ['users', 'reports', 'appeals', 'data']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+  for (const n of ['users', 'reports', 'appeals', 'data', 'logs']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
 }
 document.querySelectorAll('.tab').forEach((b) => b.onclick = () => tab(b.dataset.tab));
@@ -424,6 +452,17 @@ $('#backup').onclick = async () => {
   catch (e) { $('#dMsg').textContent = 'خطأ: ' + e.message; }
 };
 
+async function loadLogs() {
+  const l = await api('/v1/admin/logs?limit=100');
+  $('#logList tbody').innerHTML = (l.lines || []).map((x) =>
+    '<tr><td>' + esc(new Date(x.at).toLocaleString('ar')) + '</td><td>' + esc(x.level) + '</td><td>' + esc(x.url) + '</td><td>' + esc(x.status) + '</td><td>' + esc(x.message) + '</td></tr>'
+  ).join('') || '<tr><td colspan="5" class="k">ما في أخطاء مسجّلة</td></tr>';
+  const a = await api('/v1/admin/audit?limit=50');
+  $('#auditList tbody').innerHTML = (a.entries || []).map((x) =>
+    '<tr><td>' + esc(new Date(x.at).toLocaleString('ar')) + '</td><td>' + esc(x.action) + '</td><td>' + esc(x.targetType || '') + '</td></tr>'
+  ).join('') || '<tr><td colspan="3" class="k">لا سجلات</td></tr>';
+}
+
 $('#rLoad').onclick = () => loadReports().catch((e) => show(esc(e.message)));
 $('#rStatus').onchange = () => loadReports().catch(() => {});
 
@@ -433,6 +472,6 @@ function boot() {
   google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'ar' });
 }
 boot();
-$('#refresh').onclick = () => load().catch((e) => show(esc(e.message)));
+$('#refresh').onclick = () => { load().catch((e) => show(esc(e.message))); loadLogs().catch(() => {}); };
 $('#out').onclick = () => { token = null; location.reload(); };
 </script></body></html>`;

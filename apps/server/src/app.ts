@@ -22,6 +22,7 @@ import { inviteRoutes } from './routes/invites.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
 import { RateLimiter } from './ratelimit.js';
+import { recordLog } from './logbuf.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
 
@@ -51,6 +52,15 @@ export function buildApp(cfg: Config, deps?: Deps) {
     });
     app.addHook('onClose', async () => { rl.stop(); });
   }
+  // Anything that goes wrong server-side is kept in memory (200 lines) so the console can show it
+  // without paying for a log service. Only the shape of the failure, never request bodies.
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 500) recordLog({ level: 'error', method: req.method, url: req.url.split('?')[0], status: reply.statusCode, message: 'server error' });
+    else if (reply.statusCode === 429) recordLog({ level: 'warn', method: req.method, url: req.url.split('?')[0], status: 429, message: 'rate limited' });
+  });
+  app.addHook('onError', async (req, _reply, err) => {
+    recordLog({ level: 'error', method: req.method, url: req.url.split('?')[0], status: err.statusCode ?? 500, message: String(err.message).slice(0, 200) });
+  });
   // Consistent response envelope for errors.
   app.setErrorHandler((err, _req, reply) => {
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
