@@ -38,7 +38,7 @@ describe('chat unread counts', () => {
     expect(mine.unread).toBe(3);
     // My own messages never count for me.
     expect((await list(a.token)).find((c) => c.with.id === b.id)?.unread).toBe(0);
-    const lastId = Number((await db.query('SELECT MAX(id) AS m FROM chat_messages')).rows[0].m);
+    const lastId = Number(((await db.query('SELECT MAX(id) AS m FROM chat_messages')).rows[0] as any).m);
     expect((await app.inject({ method: 'POST', url: `/v1/chats/${a.id}/read`, headers: H(b.token), payload: { lastId } })).statusCode).toBe(200);
     mine = (await list(b.token)).find((c) => c.with.id === a.id);
     expect(mine.unread).toBe(0);
@@ -50,7 +50,7 @@ describe('chat unread counts', () => {
     const a = await acct('un_c'); const b = await acct('un_d');
     await befriend(a, b);
     await send(a, b, 'أول'); await send(a, b, 'تاني');
-    const maxId = Number((await db.query('SELECT MAX(id) AS m FROM chat_messages')).rows[0].m);
+    const maxId = Number(((await db.query('SELECT MAX(id) AS m FROM chat_messages')).rows[0] as any).m);
     await app.inject({ method: 'POST', url: `/v1/chats/${a.id}/read`, headers: H(b.token), payload: { lastId: maxId } });
     await app.inject({ method: 'POST', url: `/v1/chats/${a.id}/read`, headers: H(b.token), payload: { lastId: 1 } });
     expect((await list(b.token)).find((c) => c.with.id === a.id).unread).toBe(0);
