@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -64,7 +67,9 @@ class MainActivity : ComponentActivity() {
         NoticePoll.schedule(this)
         setContent {
             val appCtx = LocalContext.current
-            val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.take(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
+            // peek, not take: a dismissed dialog must not throw the only trace away. It stays until the
+            // user actually sends it, and a compact button on the shell keeps it reachable.
+            val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
             crash.value?.let { trace ->
                 AlertDialog(
                     onDismissRequest = { /* stays until he picks a button: this build exists to get the reason */ },
@@ -74,6 +79,7 @@ class MainActivity : ComponentActivity() {
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + trace)
                             appCtx.startActivity(android.content.Intent.createChooser(send, "إرسال تفاصيل الخطأ"))
+                            CrashGuard.clear(appCtx); crash.value = null
                         }) { Text("مشاركة التفاصيل") }
                     },
                     dismissButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
@@ -127,6 +133,8 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = viewModel()) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
+    // A stored crash report stays reachable until it is actually sent (peek never deletes it).
+    var crashStored by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(CrashGuard.peek(ctx)) }
     var notices by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MNotice>?>(null) }
     var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
@@ -168,8 +176,32 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         return
     }
     if (vm.screen == Screen.Call) { CallScreen(vm); return }
+    // Every page switch leaves a breadcrumb on disk, so a crash trace says which screen was open
+    // even when the process died before it could write a stack.
+    LaunchedEffect(page) { CrashGuard.crumb(ctx, "page_" + page) }
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+        if (crashStored != null) {
+            androidx.compose.material3.Surface(
+                color = com.liqa.app.ui.MerhabaPrimary,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(2.dp, com.liqa.app.ui.MerhabaInk),
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable {
+                        val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + crashStored)
+                        ctx.startActivity(android.content.Intent.createChooser(send, "إرسال تقرير الانهيار"))
+                        CrashGuard.clear(ctx); crashStored = null
+                    },
+            ) {
+                androidx.compose.material3.Text(
+                    "تقرير انهيار محفوظ — إرسال",
+                    color = com.liqa.app.ui.MerhabaInk, fontSize = 13.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
             when (page) {
                 "profile" -> { androidx.activity.compose.BackHandler { page = "home" }

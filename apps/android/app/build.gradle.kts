@@ -13,8 +13,8 @@ android {
         applicationId = "com.marhaba.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 24
-        versionName = "0.7.1"
+        versionCode = 25
+        versionName = "0.7.2"
 
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.

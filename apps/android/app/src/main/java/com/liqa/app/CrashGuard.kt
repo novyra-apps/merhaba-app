@@ -131,6 +131,11 @@ object CrashGuard {
         return text
     }
 
+    /** Drops the stored trace once the user has actually sent it. */
+    fun clear(context: Context) {
+        try { File(context.applicationContext.filesDir, FILE).delete() } catch (_: Exception) { }
+    }
+
     /** The stored trace without deleting it (for server upload alongside the on-device dialog). */
     fun peek(context: Context): String? {
         val f = File(context.filesDir, FILE)

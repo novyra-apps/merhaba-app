@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import com.liqa.app.ui.MerhabaBg
@@ -106,5 +108,62 @@ class NavBarShotTest {
         v.draw(android.graphics.Canvas(bmp))
         val out = File("build/shots2/nav-bar.png").apply { parentFile?.mkdirs() }
         java.io.FileOutputStream(out).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/**
+ * The posts screen opened the way the phone opens it: Arabic locale, a full page of posts with
+ * photos and avatars. The crash Ahmad sees on the device is a composition/layout failure that the
+ * English-locale shot test never exercised.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
+class PostsArabicLocaleTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun postsOpenInArabicWithAFullFeed() {
+        val bmp = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val owner = MPeer("u9", "ليان", "هلا", "SA", "ar", "female", null)
+        val posts = (1..25).map { i ->
+            MPost("p$i", if (i % 4 == 0) null else owner.copy(id = "u${i % 3}", displayName = "عضو $i"),
+                if (i % 5 == 0) "" else "منشور رقم $i — نص عربي طويل شوي عشان نتأكد إن السطر بيلتف بلا كسر",
+                "2026-12-2${i % 9}T0${i % 9}:15:00.000Z", i % 7, i % 2 == 0, i % 3, i % 6 == 0)
+        }
+        val imgs = posts.associate { "p:${it.id}" to bmp } + posts.mapNotNull { it.owner?.id }.associate { "u:$it" to bmp }
+        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        rule.setContent { MerhabaTheme { MerhabaPostsScreen(social, setOf("u1", "u2"), {}, {}) } }
+        rule.waitForIdle()
+        // Nothing thrown: the screen composed, measured and laid out with the Arabic locale active.
+        rule.onNodeWithText("المنشورات").assertExists()
+    }
+
+    @Test fun duplicateAndBlankIdsStillRender() {
+        // The device crash: two rows with the same id -> LazyColumn throws "Key ... was already used".
+        val dup = listOf(
+            MPost("same", null, "أ", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
+            MPost("same", null, "ب", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
+            MPost("", null, "ج", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
+            MPost("", null, "د", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
+        )
+        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(dup, emptyMap()) }
+        rule.setContent { MerhabaTheme { MerhabaPostsScreen(social, emptySet(), {}, {}) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("المنشورات").assertExists()
+    }
+
+    @Test fun navBarSwitchesToPosts() {
+        val page = androidx.compose.runtime.mutableStateOf("home")
+        rule.setContent {
+            MerhabaTheme {
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(MerhabaBg)) {
+                    androidx.compose.material3.Text("page=" + page.value)
+                    com.liqa.app.ui.MerhabaNavBar(page.value) { page.value = it }
+                }
+            }
+        }
+        rule.onNodeWithText("المنشورات").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("page=posts").assertExists()
     }
 }

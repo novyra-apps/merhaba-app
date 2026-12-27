@@ -99,8 +99,17 @@ fun MerhabaPostsScreen(
             social.posts.isEmpty() ->
                 MerhabaEmptyState(MerhabaIconPhoto, "لا توجد منشورات بعد", "انشر أول صورة وشارك لحظاتك مع الآخرين.")
             else -> {
+                // Belt and braces on top of the repository de-duplication: every key is unique and
+                // never blank, because a repeated or empty key is a hard crash inside LazyColumn.
+                val feed = remember(social.posts) {
+                    val seen = HashSet<String>()
+                    social.posts.mapIndexed { i, p ->
+                        val id = p.id.ifBlank { "local-$i" }
+                        if (seen.add(id)) p.copy(id = id) else p.copy(id = "$id#$i")
+                    }
+                }
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(social.posts, key = { it.id }) { p ->
+                    items(feed, key = { it.id }) { p ->
                         LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
                         PostCard(p, social.images["p:${p.id}"], p.owner?.let { social.images["u:${it.id}"] },
                             isFriend = p.owner != null && p.owner.id in friendIds,

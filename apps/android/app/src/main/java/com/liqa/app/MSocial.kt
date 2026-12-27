@@ -60,7 +60,11 @@ class MerhabaSocial(
     // ---- posts
     fun refreshPosts() {
         postsState = Load.Busy
-        bg({ it.feed() }) { r -> handle(r, { posts = it; postsState = Load.Ready }, { postsState = Load.Failed(it) }) }
+        bg({ it.feed() }) { r ->
+            // A feed with two rows carrying the same id kills the list at measure time
+            // ("Key ... was already used"), so the repository hands the UI a unique list.
+            handle(r, { posts = it.distinctBy { p -> p.id }; postsState = Load.Ready }, { postsState = Load.Failed(it) })
+        }
     }
 
     fun publish(image: ByteArray, caption: String, onDone: (Boolean) -> Unit) = bg({ it.createPost(image, caption.trim()) }) { r ->
