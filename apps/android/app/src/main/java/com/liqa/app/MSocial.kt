@@ -92,9 +92,24 @@ class MerhabaSocial(
         }
     }
 
-    fun publish(image: ByteArray, caption: String, onDone: (Boolean) -> Unit) = bg({ it.createPost(image, caption.trim()) }) { r ->
-        handle(r, { toast = "تم النشر."; refreshPosts(); onDone(true) }, { toast = it; onDone(false) })
+    /** One key per publish attempt: a double tap or a retry after a timeout cannot create two posts. */
+    fun publish(image: ByteArray, caption: String, onDone: (Boolean) -> Unit) {
+        if (publishing) return
+        publishing = true
+        val key = java.util.UUID.randomUUID().toString()
+        bg({ it.createPost(image, caption.trim(), key) }) { r ->
+            publishing = false
+            handle(r, { id ->
+                toast = "تم النشر."
+                // Drop any local copy of the same post before reloading, so the feed never shows it twice.
+                posts = posts.filterNot { it.id == id }.ifEmpty { posts }
+                refreshPosts(); onDone(true)
+            }, { toast = it; onDone(false) })
+        }
     }
+
+    /** True while a publish is in flight, so the button can stay disabled. */
+    var publishing by mutableStateOf(false); private set
 
     fun toggleLike(p: MPost) = bg({ it.likePost(p.id, !p.likedByMe) }) { r ->
         handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })

@@ -175,10 +175,11 @@ fun MerhabaPostsScreen(
                     placeholder = { Text("اكتب وصفاً (اختياري)") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
             },
             confirmButton = {
-                TextButton(onClick = {
+                // Disabled while a publish is in flight: the second tap is what used to create a second post.
+                TextButton(enabled = !publishing, onClick = {
                     publishing = true
                     social.publish(bytes, caption) { ok -> publishing = false; if (ok) pendingImage = null }
-                }) { Text("نشر") }
+                }) { Text(if (publishing) "جارٍ النشر…" else "نشر") }
             },
             dismissButton = { TextButton(onClick = { if (!publishing) pendingImage = null }) { Text("إلغاء") } })
     }

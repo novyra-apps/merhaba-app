@@ -235,9 +235,10 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         }
     }
     /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
-    fun createPost(image: ByteArray, caption: String): Api<String> {
+    fun createPost(image: ByteArray, caption: String, idemKey: String? = null): Api<String> {
         val cap = java.net.URLEncoder.encode(caption, "UTF-8")
-        return authedBytes("POST", "/v1/posts", image, "application/octet-stream", mapOf("x-caption" to cap)) { o -> o.getJSONObject("data").getString("id") }
+        val h = if (idemKey != null) mapOf("x-caption" to cap, "x-idempotency-key" to idemKey) else mapOf("x-caption" to cap)
+        return authedBytes("POST", "/v1/posts", image, "application/octet-stream", h) { o -> o.getJSONObject("data").getString("id") }
     }
     /** Photo bytes of a post, or null on 404/network. */
     fun postPhoto(id: String): ByteArray? = postPhotoWithCode(id).second
