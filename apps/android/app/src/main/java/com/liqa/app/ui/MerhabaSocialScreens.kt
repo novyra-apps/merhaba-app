@@ -115,7 +115,9 @@ fun MerhabaPostsScreen(
                             isFriend = p.owner != null && p.owner.id in friendIds,
                             onLike = { social.toggleLike(p) }, onComments = { social.openComments(p) },
                             onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
-                            onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) })
+                            onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) },
+                            photoError = social.imageErrors.containsKey("p:${p.id}"),
+                            onRetryPhoto = { social.retryImage("p:${p.id}") })
                     }
                 }
             }
@@ -162,6 +164,7 @@ private fun PostCard(
     p: MPost, photo: ImageBitmap?, avatar: ImageBitmap?, isFriend: Boolean,
     onLike: () -> Unit, onComments: () -> Unit, onMessage: () -> Unit, onAddFriend: () -> Unit,
     onReport: () -> Unit, onBlock: () -> Unit, onDelete: () -> Unit,
+    photoError: Boolean = false, onRetryPhoto: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     MerhabaCard {
@@ -199,8 +202,15 @@ private fun PostCard(
                     view.performHapticFeedback(haptic); if (!p.likedByMe) onLike(); heartBurst = true
                 }) },
             contentAlignment = Alignment.Center) {
-            if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else CircularProgressIndicator(Modifier.size(28.dp), color = MerhabaPrimary)
+            when {
+                photo != null -> Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                photoError -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("تعذّر تحميل الصورة", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f))
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onRetryPhoto) { Text("إعادة المحاولة", color = MerhabaPrimary) }
+                }
+                else -> CircularProgressIndicator(Modifier.size(28.dp), color = MerhabaPrimary)
+            }
             androidx.compose.animation.AnimatedVisibility(heartBurst, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)), exit = androidx.compose.animation.fadeOut()) {
                 Icon(Icons.Filled.Favorite, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(84.dp))
             }

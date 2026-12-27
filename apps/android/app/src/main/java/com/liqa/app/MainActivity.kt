@@ -100,7 +100,18 @@ class MainActivity : ComponentActivity() {
                     listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
                         .joinToString("\n\n").ifEmpty { null }
                 }
-                if (built != null) crash.value = built
+                if (built != null) {
+                    // One dialog per crash: the same trace must not greet him on every launch.
+                    // And a trace older than a day is history, not news.
+                    val fp = Integer.toHexString(built.hashCode())
+                    val prefs = appCtx.getSharedPreferences("crash_guard", android.content.Context.MODE_PRIVATE)
+                    val newest = Regex("1\\d{12}").findAll(built).mapNotNull { it.value.toLongOrNull() }.maxOrNull() ?: 0L
+                    val fresh = newest == 0L || System.currentTimeMillis() - newest < 24L * 3600 * 1000
+                    if (fresh && prefs.getString("dialog_fp", null) != fp) {
+                        prefs.edit().putString("dialog_fp", fp).apply()
+                        crash.value = built
+                    }
+                }
                 CrashGuard.crumb(appCtx, "first_frame")
             }
             crash.value?.let { trace ->

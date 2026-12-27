@@ -231,11 +231,14 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         return authedBytes("POST", "/v1/posts", image, "application/octet-stream", mapOf("x-caption" to cap)) { o -> o.getJSONObject("data").getString("id") }
     }
     /** Photo bytes of a post, or null on 404/network. */
-    fun postPhoto(id: String): ByteArray? {
-        val t = store.load() ?: return null
+    fun postPhoto(id: String): ByteArray? = postPhotoWithCode(id).second
+
+    /** Same fetch, but the HTTP code comes back too: a photo that never loads must say why. */
+    fun postPhotoWithCode(id: String): Pair<Int, ByteArray?> {
+        val t = store.load() ?: return 0 to null
         var r = callRaw("GET", "/v1/posts/$id/photo", null, null, emptyMap(), t.access)
         if (r.first == 401 && refresh(t.access)) r = callRaw("GET", "/v1/posts/$id/photo", null, null, emptyMap(), store.load()!!.access)
-        return if (r.first == 200) r.second else null
+        return r.first to (if (r.first == 200) r.second else null)
     }
     fun deletePost(id: String): Api<Boolean> = authed("DELETE", "/v1/posts/$id") { true }
     fun likePost(id: String, on: Boolean): Api<Int> = authed(if (on) "POST" else "DELETE", "/v1/posts/$id/like") { it.getJSONObject("data").getInt("likes") }

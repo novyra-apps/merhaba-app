@@ -61,6 +61,7 @@ fun PostsContent(
 fun PostCard(
     p: Post, photo: ImageBitmap?, avatar: ImageBitmap?, isFriend: Boolean,
     onLike: (Post) -> Unit, onAddFriend: (Post) -> Unit, onMessage: (Post) -> Unit, onReport: (Post) -> Unit, onBlock: (Post) -> Unit, onDelete: (Post) -> Unit, onComments: (Post) -> Unit = {},
+    photoError: Boolean = false, onRetryPhoto: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     SectionCard {
@@ -89,7 +90,16 @@ fun PostCard(
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else CircularProgressIndicator(Modifier.size(28.dp))
+            when {
+                photo != null -> Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // A photo that will never arrive must not spin forever: say so and offer a retry.
+                photoError -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("تعذّر تحميل الصورة", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onRetryPhoto) { Text("إعادة المحاولة") }
+                }
+                else -> CircularProgressIndicator(Modifier.size(28.dp))
+            }
         }
         if (p.caption.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(p.caption, fontSize = 15.sp) }
         Spacer(Modifier.height(6.dp))

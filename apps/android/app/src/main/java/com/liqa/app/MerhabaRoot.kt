@@ -12,6 +12,7 @@ import com.liqa.app.ui.MerhabaConsentScreen
 import com.liqa.app.ui.MerhabaSplashScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import java.util.concurrent.Executors
+import kotlinx.coroutines.launch
 
 /** Tokens in app-private SharedPreferences. Never logged, never sent anywhere except the Merhaba server. */
 class PrefsTokenStore(context: Context) : MTokenStore {
@@ -45,9 +46,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     var booted by remember { mutableStateOf(false) }
     var age by remember { mutableStateOf(false) }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        google.handleSignInResult(res.data).fold({ model.googleSignIn(it.idToken, age) }, { model.googleFailed(google.describeError(it)) })
-    }
+    val scope = rememberCoroutineScope()
     var splashMin by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
     LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }
@@ -58,7 +57,15 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
             prefs.edit().putBoolean("consent_v1", true).apply(); consented = true
             if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
-            if (!google.isConfigured) model.googleFailed() else { age = a; if (a) launcher.launch(google.signInIntent()) else model.googleSignIn("", false) }
+            if (!google.isConfigured) model.googleFailed() else {
+                age = a
+                if (!a) model.googleSignIn("", false) else scope.launch {
+                    CrashGuard.mark("google_signin_tap")
+                    val res = google.signIn(ctx)
+                    CrashGuard.mark(if (res.isSuccess) "google_signin_ok" else "google_signin_err")
+                    res.fold({ p -> model.googleSignIn(p.idToken, age) }, { t -> model.googleFailed(google.describeError(t)) })
+                }
+            }
         }
         is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })

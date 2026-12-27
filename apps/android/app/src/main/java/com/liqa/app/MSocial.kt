@@ -138,7 +138,21 @@ class MerhabaSocial(
     }
 
     // ---- images
-    fun loadPostPhoto(postId: String) = loadImage("p:$postId") { it.postPhoto(postId) }
+    /** Images that failed to load, so the feed can show a retry instead of an endless spinner. */
+    val imageErrors = mutableStateMapOf<String, String>()
+    private val loading = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun loadPostPhoto(postId: String) = loadImage("p:$postId") { api ->
+        val r = api.postPhotoWithCode(postId)
+        if (r.first != 200) Diag.event("photo_" + r.first + ":" + postId.take(8))
+        r.second
+    }
+
+    /** Drops a failed image and fetches it again. */
+    fun retryImage(key: String) {
+        imageErrors.remove(key)
+        if (key.startsWith("p:")) loadPostPhoto(key.removePrefix("p:")) else images.remove(key)
+    }
     /** Avatars are Google photo URLs: only the Google CDN is fetched (see loadGooglePhoto). */
     fun loadAvatar(userId: String, url: String?) {
         val key = "u:$userId"
@@ -150,7 +164,8 @@ class MerhabaSocial(
     }
 
     private fun loadImage(key: String, fetch: (MerhabaApi) -> ByteArray?) {
-        if (images.containsKey(key)) return
+        if (images.containsKey(key) || loading.contains(key)) return
+        loading.add(key)
         bg({
             try {
                 fetch(it)?.let { b ->
@@ -161,12 +176,16 @@ class MerhabaSocial(
                     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
                     BitmapFactory.decodeByteArray(b, 0, b.size, opts)?.asImageBitmap()
                 }
-            } catch (t: Throwable) { null }   // a corrupt or huge photo must not kill the app
+            } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }   // a corrupt or huge photo must not kill the app
         }) { img ->
+            loading.remove(key)
             if (img != null) {
                 // Bounded cache: a feed must not grow the heap forever.
                 if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
                 images[key] = img
+                imageErrors.remove(key)
+            } else {
+                imageErrors[key] = "تعذّر تحميل الصورة"
             }
         }
     }
