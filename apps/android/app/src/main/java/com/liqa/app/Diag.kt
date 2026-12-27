@@ -41,4 +41,17 @@ object Diag {
 
     /** Upload a crash trace that CrashGuard captured on a previous run. */
     fun uploadCrash(trace: String) = send("crash", trace + "\n-- recent events --\n" + recentEvents())
+
+    /**
+     * Uploads a crash trace on the calling thread with a short timeout. Called from the uncaught
+     * exception handler, where the process is about to die: waiting for the next launch is not
+     * guaranteed to happen, so this is the only chance to get the stack off the phone.
+     */
+    fun uploadCrashBlocking(trace: String) {
+        val c = api ?: return
+        try {
+            c.report("crash", BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, trace + "\n-- recent events --\n" + recentEvents())
+        } catch (_: Throwable) {
+        }
+    }
 }

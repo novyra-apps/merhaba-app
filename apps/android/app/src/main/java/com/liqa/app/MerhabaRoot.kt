@@ -33,7 +33,9 @@ object MerhabaSession {
 @Composable
 fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     val ctx = LocalContext.current
+    CrashGuard.crumb(ctx, "consent_check")
     val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.start() } }
+    CrashGuard.crumb(ctx, "auth_start")
     val google = remember { GoogleAuthManager(ctx) }
     val prefs = remember { ctx.getSharedPreferences("merhaba_onboarding", Context.MODE_PRIVATE) }
     var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }

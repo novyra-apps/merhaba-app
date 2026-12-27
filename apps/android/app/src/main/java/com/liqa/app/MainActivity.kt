@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         CrashGuard.crumb(this, "boot_ui")
         setContent {
             val appCtx = LocalContext.current
+            CrashGuard.crumb(appCtx, "boot_compose")
             // peek, not take: a dismissed dialog must not throw the only trace away. It stays until the
             // user actually sends it, and a compact button on the shell keeps it reachable.
             val crash = remember { mutableStateOf<String?>(null) }
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
                         .joinToString("\n\n").ifEmpty { null }
                 }
                 if (built != null) crash.value = built
+                CrashGuard.crumb(appCtx, "first_frame")
             }
             crash.value?.let { trace ->
                 AlertDialog(
@@ -184,8 +186,10 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     LaunchedEffect(Unit) {
         if (!Push.configured()) return@LaunchedEffect
         if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        CrashGuard.crumb(ctx, "firebase_init")
         // Firebase init and the token fetch touch disk and play services: keep them off the main thread.
         withContext(Dispatchers.IO) { MerhabaSession.api(ctx)?.let { Push.register(ctx, it) } }
+        CrashGuard.crumb(ctx, "messaging_init")
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {

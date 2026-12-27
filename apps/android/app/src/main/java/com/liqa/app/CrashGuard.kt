@@ -22,6 +22,14 @@ object CrashGuard {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             record(context, throwable, thread.name)
+            // The next launch may never happen: push the stack now, on this dying thread.
+            try {
+                val t = Thread { Diag.uploadCrashBlocking((peek(context) ?: "") + "\n-- thread --\n" + (thread.name ?: "?")) }
+                t.isDaemon = true
+                t.start()
+                t.join(1500)
+            } catch (_: Throwable) {
+            }
             if (previous != null) {
                 previous.uncaughtException(thread, throwable)
             } else {
@@ -144,7 +152,7 @@ object CrashGuard {
         try {
             val f = File(context.applicationContext.filesDir, CRUMBS)
             if (f.exists() && f.length() > 8000) f.writeText(f.readLines().takeLast(30).joinToString("\n") + "\n")
-            f.appendText(System.currentTimeMillis().toString().takeLast(7) + " " + label + "\n")
+            f.appendText(System.currentTimeMillis().toString() + " " + label + "\n")
         } catch (_: Exception) {
         }
     }
