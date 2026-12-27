@@ -54,6 +54,7 @@ class WebRtcClient(
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var localVideoTrack: VideoTrack? = null
     private var localAudioTrack: AudioTrack? = null
+    private var videoSender: org.webrtc.RtpSender? = null
     private var audioSource: AudioSource? = null
     private var videoSource: VideoSource? = null
 
@@ -215,6 +216,9 @@ class WebRtcClient(
                     }
                     ReconnectPolicy.Action.GIVE_UP -> handler.onConnectionFailed()
                 }
+                if (name == "connected" || name == "disconnected" || name == "failed") {
+                    applyQuality(VideoQuality.forNetwork(cellular = isCellular(), recovering = wasRecovering))
+                }
             }
 
             override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
@@ -234,7 +238,7 @@ class WebRtcClient(
 
         cr("pc_created")
         val streamId = "liqa_stream"
-        localVideoTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
+        localVideoTrack?.let { videoSender = peerConnection?.addTrack(it, listOf(streamId)) }
         localAudioTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
     }
 
@@ -247,6 +251,14 @@ class WebRtcClient(
      * Ask ICE to try again with fresh credentials: this re-offers to the peer, which is the only
      * thing that saves a call after the phone switches networks.
      */
+    /** True when the active network is mobile data, which is where the bitrate ceiling matters. */
+    private fun isCellular(): Boolean = try {
+        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true &&
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) != true
+    } catch (_: Throwable) { false }
+
     private fun restartIce() {
         val pc = peerConnection ?: return
         cr("ice_restart")
@@ -358,6 +370,29 @@ class WebRtcClient(
         micEnabled = enabled
         localAudioTrack?.setEnabled(enabled)
     }
+
+    /**
+     * Apply a capture size and a bitrate ceiling for the current network. Capture format is what
+     * this wrapper can change reliably; the ceiling rides along for senders that accept it.
+     */
+    fun applyQuality(p: VideoQuality.Profile) {
+        if (currentQuality == p) return
+        currentQuality = p
+        cr("quality_" + p.label)
+        try {
+            (videoCapturer as? CameraVideoCapturer)?.changeCaptureFormat(p.width, p.height, p.fps)
+        } catch (_: Throwable) { /* the capturer may not be started yet; the next call retries */ }
+        try {
+            val sender = videoSender ?: return
+            val params = sender.parameters
+            if (params.encodings.isNotEmpty()) {
+                params.encodings.forEach { it.maxBitrateBps = p.maxBitrateBps }
+                sender.parameters = params
+            }
+        } catch (_: Throwable) { /* not all builds expose encoding parameters */ }
+    }
+
+    private var currentQuality: VideoQuality.Profile? = null
 
     fun switchCamera() {
         (videoCapturer as? CameraVideoCapturer)?.switchCamera(null)

@@ -3,3 +3,6 @@ build/
 .gradle/
 local.properties
 *.apk
+
+# Local Firebase client config (the example file is the template)
+apps/android/app/firebase.properties

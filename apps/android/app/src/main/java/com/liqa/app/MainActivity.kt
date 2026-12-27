@@ -181,8 +181,11 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     // Every page switch leaves a breadcrumb on disk, so a crash trace says which screen was open
     // even when the process died before it could write a stack.
     LaunchedEffect(page) { CrashGuard.crumb(ctx, "page_" + page) }
+    val online = com.liqa.app.ui.rememberOnline()
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+        // Offline is the one state the app used to hide: every screen just failed quietly.
+        com.liqa.app.ui.MerhabaOfflineBar(online)
         if (crashStored != null) {
             androidx.compose.material3.Surface(
                 color = com.liqa.app.ui.MerhabaPrimary,
