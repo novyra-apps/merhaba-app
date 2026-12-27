@@ -34,16 +34,10 @@ fun MerhabaFriendsScreen(
                 InviteCard(inviteBusy, onInvite, onClaim)
                 Spacer(Modifier.height(12.dp))
                 val requests = data.incoming.size + data.outgoing.size
-                TabRow(
-                    selectedTabIndex = tab,
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    contentColor = MerhabaPrimary,
-                    
-                    
-                ) {
-                    Tab(tab == 0, { tab = 0 }) { Text("الأصدقاء (${data.friends.size})", modifier = Modifier.padding(vertical = 12.dp), fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal, color = if (tab == 0) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Tab(tab == 1, { tab = 1 }) { Text("الطلبات ($requests)", modifier = Modifier.padding(vertical = 12.dp), fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal, color = if (tab == 1) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
+                MerhabaSubTabs(
+                    listOf("الأصدقاء (${data.friends.size})", "الطلبات ($requests)"),
+                    tab,
+                ) { tab = it }
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (tab == 0) {

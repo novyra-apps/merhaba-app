@@ -25,7 +25,7 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الإشعارات", onBack = onBack) {
-        SubTabs(listOf("التطبيق", "النظام"), tab) { tab = it }
+        MerhabaSubTabs(listOf("التطبيق", "النظام"), tab) { tab = it }
         Spacer(Modifier.height(10.dp))
         when {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
@@ -55,11 +55,11 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (!n.read) { Box(Modifier.size(8.dp).clip(CircleShape).background(MerhabaGold)); Spacer(Modifier.width(6.dp)) }
-                                        Text(n.title, fontWeight = if (n.read) FontWeight.Normal else FontWeight.Bold, fontSize = 15.sp)
+                                        if (!n.read) { Box(Modifier.size(8.dp).clip(CircleShape).background(MerhabaDanger)); Spacer(Modifier.width(6.dp)) }
+                                        Text(noticeTitle(n), fontWeight = if (n.read) FontWeight.SemiBold else FontWeight.ExtraBold, fontSize = 15.sp, color = MerhabaInk)
                                     }
                                     Spacer(Modifier.height(2.dp))
-                                    Text(n.message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(noticeBody(n), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
                                     Spacer(Modifier.height(3.dp))
                                     Text(relTime(n.createdAt), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -70,4 +70,30 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
             }
         }
     }
+}
+
+
+/** The server writes one notice text for every locale, in English. The app shows Arabic by type. */
+private fun noticeTitle(n: MNotice): String = when (n.type) {
+    "friend_request" -> "طلب صداقة"
+    "friend_accepted" -> "قُبل طلب الصداقة"
+    "invite_claimed" -> "دعوة انقبلت"
+    "message" -> "رسالة جديدة"
+    "post_like", "like" -> "إعجاب بمنشورك"
+    "post_comment", "comment" -> "تعليق على منشورك"
+    "sanction", "warning" -> "تنبيه على حسابك"
+    "appeal" -> "قرار الاعتراض"
+    else -> n.title
+}
+
+private fun noticeBody(n: MNotice): String = when (n.type) {
+    "friend_request" -> "وصلك طلب صداقة جديد. افتح تبويب الأصدقاء لقبوله."
+    "friend_accepted" -> "صار عندك صديق جديد. افتح الرسائل وابدأ المحادثة."
+    "invite_claimed" -> "شخص ضافك من رابط الدعوة. صرتوا أصدقاء."
+    "message" -> "وصلك رد على رسالتك. افتح المحادثات لتقرأها."
+    "post_like", "like" -> "شخص أعجبه منشورك."
+    "post_comment", "comment" -> "في تعليق جديد على منشورك."
+    "sanction", "warning" -> "في إجراء على حسابك. افتح النظام لمعرفة التفاصيل."
+    "appeal" -> "تمت مراجعة اعتراضك."
+    else -> n.message
 }
