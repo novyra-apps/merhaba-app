@@ -243,12 +243,17 @@ fun MerhabaCard(
         if (shadow) {
             Box(Modifier.matchParentSize().offset(x = 4.dp, y = 5.dp).background(MerhabaInk, shape))
         }
-        Column(
-            Modifier.fillMaxWidth().background(container, shape)
-                .border(if (shadow) 2.5.dp else 1.dp, MerhabaInk.copy(alpha = if (shadow) 1f else 0.25f), shape)
-                .padding(14.dp),
-            content = content,
-        )
+        // Ink content colour: a card is a light surface, so default text must not inherit the canvas cream.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MerhabaInk,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().background(container, shape)
+                    .border(if (shadow) 2.5.dp else 1.dp, MerhabaInk.copy(alpha = if (shadow) 1f else 0.25f), shape)
+                    .padding(14.dp),
+                content = content,
+            )
+        }
     }
 }
 
