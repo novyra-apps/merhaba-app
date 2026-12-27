@@ -179,7 +179,8 @@ class UiScreensRenderTest {
     @Test fun peerProfileDialogShowsFactsAndFriendButton() {
         var friend = 0
         rule.setContent { LiqaTheme { PeerProfileDialog(sara, "Sara", null, "none", { friend++ }, null, {}, {}) } }
-        rule.onNodeWithText("أنثى · 24 سنة").assertIsDisplayed()
+        rule.onNodeWithText("أنثى").assertIsDisplayed()
+        rule.onNodeWithText("24 سنة").assertIsDisplayed()
         rule.onNodeWithText("الاهتمامات: Music، Travel").assertIsDisplayed()
         rule.onNodeWithText("إضافة صديق").performClick(); assertEquals(1, friend)
         shot("peer-profile")
