@@ -112,6 +112,23 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
     return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
   });
 
+  // One person's own posts, newest first: the profile grid. Same visibility rules as the feed.
+  app.get<{ Params: { userId: string } }>('/v1/users/:userId/posts', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const who = req.params.userId;
+    if (!UUID.test(who)) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const rows = (await db.query(
+      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
+              (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id) AS likes,
+              (SELECT count(*) FROM post_comments c WHERE c.post_id=p.id) AS comments,
+              EXISTS (SELECT 1 FROM post_likes l2 WHERE l2.post_id=p.id AND l2.user_id=$1) AS liked_by_me
+       FROM posts p JOIN users u ON u.id=p.user_id
+       WHERE p.user_id=$2 AND NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}
+       ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE}`,
+      [uid, who])).rows;
+    return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
+  });
+
   // The photo bytes of a visible post. No-store from the global hook is overridden with a short private cache.
   app.get<{ Params: { id: string }; Querystring: { exp?: string; sig?: string } }>('/v1/posts/:id/photo', async (req, reply) => {
     const id = req.params.id;

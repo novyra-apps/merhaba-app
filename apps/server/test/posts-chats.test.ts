@@ -79,6 +79,18 @@ describe('posts', () => {
     expect(ph.rawPayload.equals(JPEG)).toBe(true);
   });
 
+  it('returns one person\'s own posts for the profile grid', async () => {
+    const a = await acct('prof_a');
+    const b = await acct('prof_b');
+    const id = (await postPhoto(a.token, JPEG, 'mine')).json().data.id as string;
+    const mine = (await app.inject({ method: 'GET', url: `/v1/users/${a.id}/posts`, headers: H(a.token) })).json().data.posts;
+    expect(mine).toHaveLength(1);
+    expect(mine[0].id).toBe(id);
+    expect(mine[0].photoUrl).toContain('/photo?');
+    const other = (await app.inject({ method: 'GET', url: `/v1/users/${b.id}/posts`, headers: H(a.token) })).json().data.posts;
+    expect(other).toHaveLength(0);
+  });
+
   it('rejects non-image bytes and accepts PNG', async () => {
     const a = await acct('pp_b');
     expect((await postPhoto(a.token, Buffer.alloc(500, 1))).json().error.code).toBe('unsupported_image');
