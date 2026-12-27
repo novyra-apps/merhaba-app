@@ -111,6 +111,16 @@ class MerhabaSocial(
     /** True while a publish is in flight, so the button can stay disabled. */
     var publishing by mutableStateOf(false); private set
 
+    /** The signed-in user's own posts, shown as a grid on the profile. */
+    var myPosts by mutableStateOf<List<MPost>>(emptyList()); private set
+
+    fun loadMyPosts(userId: String) = bg({ it.userPosts(userId) }) { r ->
+        handle(r, { list ->
+            myPosts = list.distinctBy { p -> p.id }
+            list.take(9).forEach { p -> if (p.photoUrl != null) loadPostPhoto(p.id, p.photoUrl) }
+        }, { Diag.event("my_posts_fail:" + it.take(40)) })
+    }
+
     fun toggleLike(p: MPost) = bg({ it.likePost(p.id, !p.likedByMe) }) { r ->
         handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })
     }

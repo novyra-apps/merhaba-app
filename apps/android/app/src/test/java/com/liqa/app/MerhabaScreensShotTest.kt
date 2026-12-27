@@ -18,6 +18,7 @@ import com.liqa.app.ui.MerhabaConsentScreen
 import com.liqa.app.ui.MerhabaFriendsScreen
 import com.liqa.app.ui.MerhabaHomeContent
 import com.liqa.app.ui.MerhabaNoticesScreen
+import com.liqa.app.ui.MerhabaMyProfileScreen
 import com.liqa.app.ui.MerhabaProfileScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import com.liqa.app.ui.MerhabaSupportScreen
@@ -57,6 +58,17 @@ class MerhabaScreensShotTest {
         MPrefs(null, null, "any", listOf("سفر", "موسيقى")))
 
     @Test fun signIn() { screen { MerhabaSignInScreen(false, null) {} }; shot("m-signin") }
+
+    @Test fun myProfile() {
+        val posts = (1..6).map { i -> MPost("p$i", null, "صورة $i", "2026-12-2${i}T10:00:00Z", i, false, 0, true, null) }
+        screen {
+            MerhabaMyProfileScreen(
+                profile = profile, posts = posts, photos = emptyMap(), avatar = null, friendsCount = 12,
+                onEdit = {}, onSettings = {}, onPost = {}, onRefresh = {},
+            )
+        }
+        shot("m-myprofile")
+    }
 
     @Test fun consent() { screen { MerhabaConsentScreen {} }; shot("m-consent") }
 

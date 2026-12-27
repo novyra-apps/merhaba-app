@@ -254,7 +254,23 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
             when (page) {
                 "profile" -> { androidx.activity.compose.BackHandler { page = "home" }
-                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }, { page = "settings" }) }
+                    LaunchedEffect(profile.id, profile.displayName) {
+                        social.loadMyPosts(profile.id)
+                        profile.profileImage?.let { social.loadAvatar(profile.id, it) }
+                    }
+                    com.liqa.app.ui.MerhabaMyProfileScreen(
+                        profile = profile,
+                        posts = social.myPosts,
+                        photos = social.images,
+                        avatar = social.images["u:${profile.id}"],
+                        friendsCount = friends?.friends?.size ?: 0,
+                        onEdit = { page = "editprofile" },
+                        onSettings = { page = "settings" },
+                        onPost = { page = "posts" },
+                        onRefresh = { social.loadMyPosts(profile.id) },
+                    ) }
+                "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
+                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }) }
                 "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }) }
                 "notices" -> { androidx.activity.compose.BackHandler { page = "home" }

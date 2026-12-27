@@ -234,6 +234,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             }
         }
     }
+    /** One person's own posts, for the profile grid. */
+    fun userPosts(userId: String): Api<List<MPost>> = authed("GET", "/v1/users/" + java.net.URLEncoder.encode(userId, "UTF-8") + "/posts") { o ->
+        val a = o.getJSONObject("data").getJSONArray("posts")
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() })
+        }
+    }
+
     /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
     fun createPost(image: ByteArray, caption: String, idemKey: String? = null): Api<String> {
         val cap = java.net.URLEncoder.encode(caption, "UTF-8")
