@@ -111,9 +111,9 @@ describe('admin console moderation of posts and retention', () => {
   it('lists reported posts, serves the photo, hides with a reason, and previews retention', async () => {
     const token = (await login(OWNER)).json().data.token as string;
     // A user, a post and a report to moderate.
-    const u = (await db.query("INSERT INTO users (auth_provider, provider_subject, display_name, age_declared_18) VALUES ('google','mod-1','مستخدم',true) RETURNING id")).rows[0];
+    const u = (await db.query("INSERT INTO users (auth_provider, provider_subject, display_name, age_declared_18) VALUES ('google','mod-1','مستخدم',true) RETURNING id")).rows[0] as any;
     const img = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(200).fill(7)]);
-    const p = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime) VALUES ($1,$2,$3,$4) RETURNING id', [u.id, 'منشور', img, 'image/jpeg'])).rows[0];
+    const p = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime) VALUES ($1,$2,$3,$4) RETURNING id', [u.id, 'منشور', img, 'image/jpeg'])).rows[0] as any;
     await db.query('INSERT INTO post_reports (post_id, reporter_id, reason) VALUES ($1,$2,$3)', [p.id, u.id, 'user_report']);
 
     const list = await app.inject({ method: 'GET', url: '/v1/admin/post-reports', headers: { authorization: `Bearer ${token}` } });
@@ -129,12 +129,36 @@ describe('admin console moderation of posts and retention', () => {
     expect(noReason.statusCode).toBe(400);
     const hidden = await app.inject({ method: 'POST', url: `/v1/admin/posts/${p.id}/hide`, headers: { authorization: `Bearer ${token}` }, payload: { reason: 'مخالف' } });
     expect(hidden.statusCode).toBe(200);
-    const row = (await db.query('SELECT hidden FROM posts WHERE id=$1', [p.id])).rows[0];
+    const row = (await db.query('SELECT hidden FROM posts WHERE id=$1', [p.id])).rows[0] as any;
     expect(row.hidden).toBe(true);
 
     const preview = await app.inject({ method: 'POST', url: '/v1/admin/retention', headers: { authorization: `Bearer ${token}` }, payload: { confirm: false } });
     expect(preview.statusCode).toBe(200);
     expect(preview.json().data.confirmed).toBe(false);
     expect(preview.json().data.rules.every((r: any) => r.deleted === 0)).toBe(true);
+  });
+});
+
+describe('admin console crashes', () => {
+  it('lists crash reports and serves one trace, owner only', async () => {
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/crashes' })).statusCode).toBe(401);
+    const token = (await login(OWNER)).json().data.token as string;
+    const ins = (await db.query("INSERT INTO crash_reports (user_id, kind, app_version, android_sdk, trace) VALUES (NULL,'crash','0.7.7',34,'java.lang.IllegalStateException: boom') RETURNING id")).rows[0] as any;
+    const list = await app.inject({ method: 'GET', url: '/v1/admin/crashes', headers: { authorization: `Bearer ${token}` } });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().data.rows.some((r: any) => r.id === ins.id)).toBe(true);
+    const one = await app.inject({ method: 'GET', url: `/v1/admin/crashes/${ins.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(one.statusCode).toBe(200);
+    expect(one.json().data.trace).toContain('IllegalStateException');
+  });
+
+  it('lists users with gender for a full-read role', async () => {
+    const token = (await login(OWNER)).json().data.token as string;
+    const r = await app.inject({ method: 'GET', url: '/v1/admin/users?limit=10', headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    const body = r.json().data;
+    const list = Array.isArray(body) ? body : body.users;
+    expect(list.length).toBeGreaterThan(0);
+    expect(Object.prototype.hasOwnProperty.call(list[0], 'gender')).toBe(true);
   });
 });

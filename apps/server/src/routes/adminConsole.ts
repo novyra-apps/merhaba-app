@@ -224,6 +224,26 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     return { ok: true, data: { confirmed: confirm, rules: out } };
   });
 
+  /** Crash diagnostics: the traces the app uploaded, newest first. */
+  app.get<{ Querystring: { limit?: string; kind?: string } }>('/v1/admin/crashes', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const kind = req.query.kind && /^[a-z_]{1,20}$/.test(req.query.kind) ? req.query.kind : null;
+    const p: unknown[] = [];
+    let where = '';
+    if (kind) { p.push(kind); where = 'WHERE kind=$1'; }
+    const rows = (await db.query(`SELECT id, kind, app_version, android_sdk, created_at, left(trace, 120) preview, length(trace) size FROM crash_reports ${where} ORDER BY created_at DESC LIMIT ${limit}`, p)).rows;
+    return { ok: true, data: { count: rows.length, rows: rows.map((r) => ({ id: r.id, kind: r.kind, appVersion: r.app_version, androidSdk: r.android_sdk, createdAt: r.created_at, preview: r.preview, size: r.size })) } };
+  });
+
+  app.get<{ Params: { id: string } }>('/v1/admin/crashes/:id', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    if (!/^\d{1,19}$/.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');   // bigserial id
+    const r = (await db.query('SELECT id, kind, app_version, android_sdk, trace, created_at FROM crash_reports WHERE id=$1', [req.params.id])).rows[0];
+    if (!r) return fail(reply, 404, 'not_found', 'Not found');
+    return { ok: true, data: { id: r.id, kind: r.kind, appVersion: r.app_version, androidSdk: r.android_sdk, createdAt: r.created_at, trace: r.trace } };
+  });
+
   app.get('/admin', async (_req, reply) => {
     reply.header('Content-Type', 'text/html; charset=utf-8');
     reply.header('Content-Security-Policy',
@@ -297,10 +317,19 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <button class="tab" data-tab="appeals">الاستئنافات</button>
         <button class="tab" data-tab="data">البيانات</button>
         <button class="tab" data-tab="posts">بلاغات المنشورات</button>
+        <button class="tab" data-tab="crashes">الانهيارات</button>
+        <button class="tab" data-tab="more">نظرة عامة وإعدادات</button>
         <button class="tab" data-tab="logs">السجلات</button>
       </div>
 
       <div id="tab-users">
+        <div class="row" style="margin-bottom:8px">
+          <input id="uQ" placeholder="بحث بالاسم" style="font:inherit;padding:8px 10px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);max-width:160px">
+          <select id="uStatus"><option value="">كل الحالات</option><option value="active">نشط</option><option value="suspended">معلّق</option><option value="banned">محظور</option><option value="deleted">محذوف</option></select>
+          <select id="uLimit"><option value="25">٢٥</option><option value="50">٥٠</option><option value="100">١٠٠</option></select>
+          <button id="uLoad">تحميل</button>
+        </div>
+        <div id="uDetail" class="hide" style="margin:10px 0;border-top:2px dashed rgba(46,21,51,.3);padding-top:10px"></div>
         <table id="users"><thead><tr><th>الاسم</th><th>الدولة</th><th>الجنس</th><th>التسجيل</th></tr></thead><tbody></tbody></table>
       </div>
 
@@ -361,6 +390,30 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <div id="retMsg" class="k" style="margin-top:8px"></div>
       </div>
 
+      <div id="tab-crashes" class="hide">
+        <div class="row" style="margin-bottom:8px">
+          <select id="cKind"><option value="">الكل</option><option value="crash">انهيار</option><option value="event">حدث</option></select>
+          <button id="cLoad">تحميل</button>
+        </div>
+        <table id="cList"><thead><tr><th>النوع</th><th>النسخة</th><th>أندرويد</th><th>الوقت</th><th>الحجم</th></tr></thead><tbody></tbody></table>
+        <pre id="cTrace" class="hide" style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:11px;max-height:320px;overflow:auto;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:10px;margin-top:10px"></pre>
+      </div>
+
+      <div id="tab-more" class="hide">
+        <div class="k">نظرة عامة</div>
+        <div class="grid" id="ovGrid" style="margin:8px 0 16px"></div>
+        <div class="k">إعدادات النظام</div>
+        <table id="setList"><thead><tr><th>المفتاح</th><th>القيمة</th><th>آخر تحديث</th></tr></thead><tbody></tbody></table>
+        <div class="k" style="margin-top:16px">ملاحظات المشرف (على بلاغ أو مستخدم)</div>
+        <div class="row" style="margin-top:8px">
+          <input id="nType" placeholder="user / report" style="max-width:120px">
+          <input id="nId" placeholder="المعرّف" style="max-width:260px">
+          <input id="nText" placeholder="الملاحظة" style="max-width:260px">
+          <button id="nAdd">إضافة</button>
+        </div>
+        <div id="nMsg" class="k" style="margin-top:8px"></div>
+      </div>
+
       <div id="tab-logs" class="hide">
         <div class="k">أخطاء السيرفر (آخر ١٠٠)</div>
         <table id="logList"><thead><tr><th>الوقت</th><th>النوع</th><th>المسار</th><th>الحالة</th><th>الرسالة</th></tr></thead><tbody></tbody></table>
@@ -382,7 +435,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-let token = null;
+let token = sessionStorage.getItem('merhaba_admin_token') || null;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function show(html, cls) { $('#loginErr').className = cls || 'err'; $('#loginErr').innerHTML = html; }
@@ -423,11 +476,15 @@ async function signIn(resp) {
     const j = await r.json();
     if (!r.ok) throw new Error((j.error && j.error.message) || 'تعذر الدخول');
     token = j.data.token;
+    sessionStorage.setItem('merhaba_admin_token', token);
     $('#loginCard').classList.add('hide');
     $('#panel').classList.remove('hide');
     $('#who').innerHTML = '<span class="pill">' + esc(j.data.email) + '</span>';
     tab('users');
     await load();
+    await loadUsers().catch(() => {});
+    await loadCrashes().catch(() => {});
+    await loadMore().catch(() => {});
     await loadReports().catch(() => {});
     await loadAppeals().catch(() => {});
     await loadPostReports().catch(() => {});
@@ -437,7 +494,7 @@ async function signIn(resp) {
 
 let currentReport = null, currentAppeal = null;
 function tab(name) {
-  for (const n of ['users', 'reports', 'appeals', 'data', 'posts', 'logs']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+  for (const n of ['users', 'reports', 'appeals', 'data', 'posts', 'crashes', 'more', 'logs']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
 }
 document.querySelectorAll('.tab').forEach((b) => b.onclick = () => tab(b.dataset.tab));
@@ -581,6 +638,65 @@ async function retention(confirm) {
 $('#retPreview').onclick = () => retention(false);
 $('#retRun').onclick = () => retention(true);
 
+async function loadUsers() {
+  const q = $('#uQ').value.trim(), st = $('#uStatus').value, lim = $('#uLimit').value;
+  const qs = '/v1/admin/users?limit=' + lim + (q ? '&q=' + encodeURIComponent(q) : '') + (st ? '&status=' + encodeURIComponent(st) : '');
+  const u = await api(qs);
+  const list = Array.isArray(u) ? u : (u.users || []);
+  $('#users tbody').innerHTML = list.map((x) =>
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.displayName || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc(String(x.createdAt || '').slice(0, 10)) + '</td></tr>'
+  ).join('') || '<tr><td colspan="4" class="k">لا نتائج</td></tr>';
+  $('#users tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openUser(tr.dataset.id));
+}
+
+async function openUser(id) {
+  const d = await api('/v1/admin/users/' + id);
+  const san = (d.sanctions || []).map((s) => esc(s.sanction_type || s.type) + ' — ' + esc(s.reason || '')).join('<br>') || 'ما في عقوبات';
+  $('#uDetail').classList.remove('hide');
+  $('#uDetail').innerHTML = '<div class="v" style="font-size:15px">' + esc(d.displayName || id) + '</div>' +
+    '<div class="k">الحالة: ' + esc(d.status || '—') + ' · البلد: ' + esc(d.country || '—') + ' · بلاغات ضده: ' + esc(d.reportsAgainst ?? '—') + '</div>' +
+    '<div class="k" style="margin-top:6px">العقوبات:<br>' + san + '</div>';
+}
+
+async function loadCrashes() {
+  const k = $('#cKind').value;
+  const r = await api('/v1/admin/crashes' + (k ? '?kind=' + k : ''));
+  const list = r.rows || [];
+  $('#cList tbody').innerHTML = list.map((x) =>
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.kind) + '</td><td>' + esc(x.appVersion || '') + '</td><td>' + esc(x.androidSdk ?? '') + '</td><td>' + esc(new Date(x.createdAt).toLocaleString('ar')) + '</td><td>' + esc(x.size) + '</td></tr>'
+  ).join('') || '<tr><td colspan="5" class="k">ما في تقارير</td></tr>';
+  $('#cList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = async () => {
+    try {
+      const d = await api('/v1/admin/crashes/' + tr.dataset.id);
+      const pre = $('#cTrace');
+      pre.textContent = (d.kind + ' · app ' + d.appVersion + ' · SDK ' + d.androidSdk + '\n\n' + d.trace);
+      pre.classList.remove('hide');
+    } catch (e) { $('#cTrace').textContent = 'خطأ: ' + e.message; $('#cTrace').classList.remove('hide'); }
+  });
+}
+
+async function loadMore() {
+  const o = await api('/v1/admin/overview');
+  const cells = [['مستخدمون', o.totalUsers], ['نشطون ٢٤س', o.activeUsers24h], ['متصلون الآن', o.onlineUsers ?? '—'],
+    ['جلسات نشطة', o.activeSessions], ['جلسات اليوم', o.sessionsToday], ['متوسط المدة', (o.avgSessionSeconds ?? '—') + ' ث'],
+    ['نجاح المطابقة', (o.matchingSuccessRate ?? '—') + '٪'], ['بلاغات معلّقة', o.reportsAwaitingReview]];
+  $('#ovGrid').innerHTML = cells.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
+  const st = await api('/v1/admin/settings');
+  const list = Array.isArray(st) ? st : [];
+  $('#setList tbody').innerHTML = list.map((x) =>
+    '<tr><td>' + esc(x.key) + (x.critical ? ' ⚠' : '') + '</td><td style="direction:ltr;text-align:left">' + esc(JSON.stringify(x.value)) + '</td><td>' + esc(String(x.updatedAt || '').slice(0, 10)) + '</td></tr>'
+  ).join('') || '<tr><td colspan="3" class="k">لا إعدادات</td></tr>';
+}
+
+$('#uLoad').onclick = () => loadUsers().catch((e) => show(esc(e.message)));
+$('#cLoad').onclick = () => loadCrashes().catch((e) => show(esc(e.message)));
+$('#nAdd').onclick = async () => {
+  try {
+    await api('/v1/admin/notes', { method: 'POST', body: JSON.stringify({ targetType: $('#nType').value.trim(), targetId: $('#nId').value.trim(), note: $('#nText').value.trim() }) });
+    $('#nMsg').textContent = 'تمت الإضافة';
+  } catch (e) { $('#nMsg').textContent = 'خطأ: ' + e.message; }
+};
+
 async function loadLogs() {
   const l = await api('/v1/admin/logs?limit=100');
   $('#logList tbody').innerHTML = (l.lines || []).map((x) =>
@@ -595,6 +711,23 @@ async function loadLogs() {
 $('#rLoad').onclick = () => loadReports().catch((e) => show(esc(e.message)));
 $('#rStatus').onchange = () => loadReports().catch(() => {});
 
+async function restore() {
+  if (!token) return false;
+  try {
+    const r = await fetch('/v1/admin/session', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (!r.ok) { token = null; sessionStorage.removeItem('merhaba_admin_token'); return false; }
+    $('#loginCard').classList.add('hide');
+    $('#panel').classList.remove('hide');
+    $('#who').innerHTML = '<span class="pill">جلسة محفوظة</span>';
+    tab('users');
+    await load(); await loadUsers().catch(() => {}); await loadReports().catch(() => {});
+    await loadAppeals().catch(() => {}); await loadPostReports().catch(() => {});
+    await loadCrashes().catch(() => {}); await loadMore().catch(() => {}); await loadLogs().catch(() => {});
+    return true;
+  } catch { return false; }
+}
+restore();
+
 function boot() {
   if (!window.google || !google.accounts) return setTimeout(boot, 300);
   google.accounts.id.initialize({ client_id: '__CLIENT_ID__', callback: signIn });
@@ -602,5 +735,5 @@ function boot() {
 }
 boot();
 $('#refresh').onclick = () => { load().catch((e) => show(esc(e.message))); loadLogs().catch(() => {}); };
-$('#out').onclick = () => { token = null; location.reload(); };
+$('#out').onclick = () => { token = null; sessionStorage.removeItem('merhaba_admin_token'); location.reload(); };
 </script></body></html>`;

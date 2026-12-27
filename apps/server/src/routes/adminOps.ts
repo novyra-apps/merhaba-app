@@ -94,9 +94,9 @@ export function adminOpsRoutes(app: FastifyInstance, db: Db, secret: string, liv
       else { p.push('%' + t.replace(/[%_\\]/g, '\\$&') + '%'); where.push(`display_name ILIKE $${p.length}`); }
     }
     p.push(limit);
-    const rows = (await db.query(`SELECT id, display_name, account_status, country, created_at FROM users WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT $${p.length}`, p)).rows;
+    const rows = (await db.query(`SELECT id, display_name, account_status, country, gender, created_at FROM users WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT $${p.length}`, p)).rows;
     await audit(a, 'users_searched', null, null, { hasQuery: !!q, byEmail: !!q?.includes('@'), status: status ?? null }, req);
-    return { ok: true, data: rows.map((r) => ({ id: r.id, displayName: r.display_name, status: r.account_status, ...(full ? { country: r.country, createdAt: r.created_at } : {}) })) };
+    return { ok: true, data: rows.map((r) => ({ id: r.id, displayName: r.display_name, status: r.account_status, ...(full ? { country: r.country, gender: r.gender, createdAt: r.created_at } : {}) })) };
   });
 
   app.post<{ Params: { id: string } }>('/v1/admin/users/:id/restore', async (req, reply) => {
