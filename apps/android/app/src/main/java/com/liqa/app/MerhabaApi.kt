@@ -34,7 +34,7 @@ data class MNotice(val id: String, val type: String, val title: String, val mess
 data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
-data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean)
+data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
 data class MComment(val author: MPeer?, val text: String, val at: String)
 data class MChat(val with: MPeer?, val last: String, val at: String, val unread: Int = 0)
 data class MMessage(val id: Long, val mine: Boolean, val text: String, val at: String)
@@ -223,7 +223,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun feed(before: String? = null): Api<List<MPost>> = authed("GET", "/v1/posts" + (if (before != null) "?before=" + java.net.URLEncoder.encode(before, "UTF-8") else "")) { o ->
         val a = o.getJSONObject("data").getJSONArray("posts")
         (0 until a.length()).map { i -> val x = a.getJSONObject(i)
-            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine")) }
+            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() }) }
     }
     /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
     fun createPost(image: ByteArray, caption: String): Api<String> {
@@ -232,6 +232,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     }
     /** Photo bytes of a post, or null on 404/network. */
     fun postPhoto(id: String): ByteArray? = postPhotoWithCode(id).second
+
+    /** Downloads a signed photo URL (no auth header: the signature is the permission). */
+    fun fetchSigned(path: String): Pair<Int, ByteArray?> {
+        val url = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
+        return try {
+            val req = okhttp3.Request.Builder().url(url).get().build()
+            http.newCall(req).execute().use { r -> r.code to (if (r.isSuccessful) r.body?.bytes() else null) }
+        } catch (t: Throwable) { 0 to null }
+    }
 
     /** Same fetch, but the HTTP code comes back too: a photo that never loads must say why. */
     fun postPhotoWithCode(id: String): Pair<Int, ByteArray?> {

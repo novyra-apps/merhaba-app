@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -21,8 +22,23 @@ function sniffMime(b: Buffer): string | null {
 const BLOCK_EXCLUSION =
   'NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_user_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_user_id=$1))';
 
-const postRow = (r: any, uid: string) => ({
-  id: r.id,
+const PHOTO_TTL_SECONDS = 24 * 3600;
+
+/**
+ * Short-lived signature for one photo, so the app can load it like any image URL:
+ * no bearer token, cacheable by the CDN and by the phone.
+ */
+function photoSig(secret: string, id: string, exp: number): string {
+  return createHmac('sha256', 'post-photo:' + secret).update(id + '.' + exp).digest('hex').slice(0, 40);
+}
+
+export function photoUrl(secret: string, id: string, now = Date.now()): string {
+  const exp = Math.floor(now / 1000) + PHOTO_TTL_SECONDS;
+  return '/v1/posts/' + id + '/photo?exp=' + exp + '&sig=' + photoSig(secret, id, exp);
+}
+
+const postRow = (r: any, uid: string, secret: string) => ({
+  id: r.post_id ?? r.id,   // the post id, never the joined user id that shares the column name
   owner: publicProfile(r),
   caption: r.caption,
   createdAt: new Date(r.created_at).toISOString(),
@@ -30,6 +46,7 @@ const postRow = (r: any, uid: string) => ({
   likedByMe: Boolean(r.liked_by_me),
   comments: Number(r.comments),
   mine: r.user_id === uid,
+  photoUrl: photoUrl(secret, r.post_id ?? r.id),
 });
 
 export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
@@ -57,7 +74,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
     const before = req.query.before;
     const when = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
     const rows = (await db.query(
-      `SELECT p.id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
+      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
               (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id) AS likes,
               (SELECT count(*) FROM post_comments c WHERE c.post_id=p.id) AS comments,
               EXISTS (SELECT 1 FROM post_likes l2 WHERE l2.post_id=p.id AND l2.user_id=$1) AS liked_by_me
@@ -66,19 +83,42 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
          ${when ? 'AND p.created_at < $2' : ''}
        ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE}`,
       when ? [uid, when] : [uid])).rows;
-    return { ok: true, data: { posts: rows.map((r) => postRow(r, uid)) } };
+    return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
   });
 
   // The photo bytes of a visible post. No-store from the global hook is overridden with a short private cache.
-  app.get<{ Params: { id: string } }>('/v1/posts/:id/photo', async (req, reply) => {
-    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
-    if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
+  app.get<{ Params: { id: string }; Querystring: { exp?: string; sig?: string } }>('/v1/posts/:id/photo', async (req, reply) => {
+    const id = req.params.id;
+    if (!UUID.test(id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
+    // Two ways in: a valid short-lived signature (what the app uses, cacheable) or a bearer token.
+    const exp = Number(req.query.exp || 0);
+    const sig = String(req.query.sig || '');
+    let signed = false;
+    if (sig && exp > 0) {
+      if (exp * 1000 < Date.now()) return fail(reply, 403, 'expired', 'Photo link expired');
+      const want = Buffer.from(photoSig(secret, id, exp));
+      const got = Buffer.from(sig);
+      signed = want.length === got.length && timingSafeEqual(want, got);
+      if (!signed) return fail(reply, 403, 'bad_signature', 'Bad photo signature');
+    }
+    if (!signed) {
+      const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    }
     const r = (await db.query(
       `SELECT p.image, p.image_mime FROM posts p JOIN users u ON u.id=p.user_id
-       WHERE p.id=$2 AND NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}`,
-      [uid, req.params.id])).rows[0];
+       WHERE p.id=$1 AND NOT p.hidden AND u.account_status='active'`,
+      [id])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'Post not found');
-    return reply.header('Cache-Control', 'private, max-age=86400').type(r.image_mime).send(Buffer.from(r.image));
+    if (!r.image || !r.image.length) return fail(reply, 404, 'no_image', 'This post has no photo');
+    try {
+      const body = Buffer.isBuffer(r.image) ? r.image : Buffer.from(r.image);
+      return reply
+        .header('Cache-Control', signed ? 'public, max-age=86400' : 'private, max-age=86400')
+        .type(r.image_mime || 'image/jpeg')
+        .send(body);
+    } catch {
+      return fail(reply, 500, 'photo_unavailable', 'Photo could not be read');
+    }
   });
 
   app.delete<{ Params: { id: string } }>('/v1/posts/:id', async (req, reply) => {

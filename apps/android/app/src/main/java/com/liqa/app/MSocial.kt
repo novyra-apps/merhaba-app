@@ -19,6 +19,8 @@ class MerhabaSocial(
     private val runOnMain: (() -> Unit) -> Unit,
 ) {
     private val exec = Executors.newFixedThreadPool(2)
+    /** Images get their own pool: a slow chat poll must never leave a photo spinning forever. */
+    private val imgExec = Executors.newFixedThreadPool(2)
 
     companion object {
         /** Roughly a phone screen wide; enough to look sharp in the feed. */
@@ -142,11 +144,44 @@ class MerhabaSocial(
     val imageErrors = mutableStateMapOf<String, String>()
     private val loading = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    fun loadPostPhoto(postId: String) = loadImage("p:$postId") { api ->
-        val r = api.postPhotoWithCode(postId)
-        if (r.first != 200) Diag.event("photo_" + r.first + ":" + postId.take(8))
-        r.second
+    /**
+     * Post photos arrive as short-lived signed URLs, so they load like any image: no bearer
+     * token, cacheable, and on their own pool so chat polling can never starve them.
+     */
+    fun loadPostPhoto(postId: String, signedUrl: String? = null) {
+        val key = "p:$postId"
+        if (images.containsKey(key) || loading.contains(key)) return
+        loading.add(key)
+        val c = api()
+        imgExec.execute {
+            var code = 0
+            val bytes = try {
+                if (signedUrl != null && c != null) { val r = c.fetchSigned(signedUrl); code = r.first; r.second }
+                else if (c != null) { val r = c.postPhotoWithCode(postId); code = r.first; r.second }
+                else null
+            } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }
+            val img = bytes?.let { decodeSampled(it) }
+            if (img == null) Diag.event("photo_" + code + ":" + postId.take(8))
+            runOnMain {
+                loading.remove(key)
+                if (img != null) {
+                    if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
+                    images[key] = img
+                    imageErrors.remove(key)
+                } else {
+                    imageErrors[key] = "تعذّر تحميل الصورة"
+                }
+            }
+        }
     }
+
+    /** Decodes at roughly screen width: a phone photo otherwise decodes to tens of megabytes. */
+    private fun decodeSampled(b: ByteArray): ImageBitmap? = try {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+        BitmapFactory.decodeByteArray(b, 0, b.size, opts)?.asImageBitmap()
+    } catch (t: Throwable) { null }
 
     /** Drops a failed image and fetches it again. */
     fun retryImage(key: String) {

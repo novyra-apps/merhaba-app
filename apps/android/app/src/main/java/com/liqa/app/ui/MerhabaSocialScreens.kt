@@ -110,7 +110,7 @@ fun MerhabaPostsScreen(
                 }
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(feed) { p ->
-                        LaunchedEffect(p.id) { social.loadPostPhoto(p.id); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
+                        LaunchedEffect(p.id, p.photoUrl) { social.loadPostPhoto(p.id, p.photoUrl); p.owner?.let { social.loadAvatar(it.id, it.profileImage) } }
                         PostCard(p, social.images["p:${p.id}"], p.owner?.let { social.images["u:${it.id}"] },
                             isFriend = p.owner != null && p.owner.id in friendIds,
                             onLike = { social.toggleLike(p) }, onComments = { social.openComments(p) },

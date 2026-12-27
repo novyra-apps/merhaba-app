@@ -35,13 +35,39 @@ const befriend = async (a: { token: string; id: string }, b: { token: string; id
   await app.inject({ method: 'POST', url: `/v1/friends/${a.id}/accept`, headers: H(b.token) });
 };
 
+describe('post photos without a bearer token (signed links)', () => {
+  it('serves the feed photo through its signed URL, and refuses a bad or expired signature', async () => {
+    const a = await acct('sig_a');
+    const id = (await postPhoto(a.token, JPEG, 'signed')).json().data.id as string;
+    const row = (await feedFrom(a.token, a.id)).find((p: any) => p.id === id);
+    expect(typeof row.photoUrl).toBe('string');
+    expect(row.photoUrl).toContain('sig=');
+    // No Authorization header at all: the signature is the permission.
+    const anon = await app.inject({ method: 'GET', url: row.photoUrl });
+    expect(anon.statusCode).toBe(200);
+    expect(anon.headers['content-type']).toContain('image/jpeg');
+    expect(anon.rawPayload.length).toBe(JPEG.length);
+    expect(anon.rawPayload[0]).toBe(0xff);
+    // Tampered signature.
+    const bad = await app.inject({ method: 'GET', url: row.photoUrl.replace(/sig=[0-9a-f]+/, 'sig=' + 'a'.repeat(40)) });
+    expect(bad.statusCode).toBe(403);
+    // Expired window.
+    const exp = Number(new URL('http://x' + row.photoUrl).searchParams.get('exp'));
+    const expired = await app.inject({ method: 'GET', url: row.photoUrl.replace('exp=' + exp, 'exp=' + (exp - 7200)) });
+    expect(expired.statusCode).toBe(403);
+    // No signature and no token is still refused.
+    expect((await app.inject({ method: 'GET', url: `/v1/posts/${id}/photo` })).statusCode).toBe(401);
+  });
+
+});
+
 describe('posts', () => {
   it('publishes a JPEG with caption, lists it in the feed with counts, and serves the photo bytes', async () => {
     const a = await acct('pp_a');
     const r = await postPhoto(a.token, JPEG, 'hello مرحبا');
     expect(r.statusCode).toBe(200);
     const id = r.json().data.id as string;
-    const f = await feed(a.token);
+    const f = await feedFrom(a.token, a.id);
     expect(f).toHaveLength(1);
     expect(f[0].caption).toBe('hello مرحبا');
     expect(f[0].mine).toBe(true);
