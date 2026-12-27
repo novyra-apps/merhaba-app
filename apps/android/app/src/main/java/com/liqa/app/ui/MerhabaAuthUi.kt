@@ -119,7 +119,7 @@ private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
 
 /** Edit profile. Sends only what is valid; the server re-validates everything. */
 @Composable
-fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}) {
+fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}, onSettings: (() -> Unit)? = null) {
     var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString("، ") ?: "") }
     var name by remember { mutableStateOf(profile.displayName) }
     var bio by remember { mutableStateOf(profile.bio ?: "") }
@@ -189,6 +189,9 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             }, enabled = valid, icon = Icons.Filled.Check)
             if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
             if (!firstTime) {
+                if (onSettings != null && !firstTime) {
+                    MerhabaGhostButton("الإعدادات", onSettings, icon = Icons.Filled.Settings)
+                }
                 MerhabaGhostButton("تسجيل الخروج", onSignOut, icon = Icons.Filled.ExitToApp)
                 TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }
             }

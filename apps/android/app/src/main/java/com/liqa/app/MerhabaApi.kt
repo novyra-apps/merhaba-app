@@ -212,6 +212,12 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
 
     /** Declined/cancelled/unfriended; blocks are one call per side. */
     fun block(id: String): Api<Boolean> = authed("POST", "/v1/blocks/$id") { true }
+    /** Ids this account has blocked. */
+    fun blocked(): Api<List<String>> = authed("GET", "/v1/blocks") { o ->
+        val a = o.getJSONArray("data")
+        (0 until a.length()).map { a.getString(it) }
+    }
+    fun unblock(id: String): Api<Boolean> = authed("DELETE", "/v1/blocks/$id") { true }
 
     // ---- posts (photo feed)
     fun feed(before: String? = null): Api<List<MPost>> = authed("GET", "/v1/posts" + (if (before != null) "?before=" + java.net.URLEncoder.encode(before, "UTF-8") else "")) { o ->

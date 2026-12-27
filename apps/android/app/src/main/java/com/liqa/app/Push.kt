@@ -44,8 +44,9 @@ object Push {
         })
     }
 
-    fun canPost(context: Context) = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    /** The permission alone is not enough: the owner's own switch in Settings must be on too. */
+    fun canPost(context: Context) = LocalStore(context).notificationsOn && (Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     /** Gets the device token and tells the server. Call after sign-in. Must run off the main thread for the server call. */
     fun register(context: Context, api: MerhabaApi) {

@@ -38,6 +38,11 @@ class LocalStore(context: Context) {
         set(v) = prefs.edit().putInt("coins", v).apply()
 
     /** Notice ids already announced by the background poller, so nothing is announced twice. */
+    /** Master switch for system notifications. Off means nothing is posted, even when push arrives. */
+    var notificationsOn: Boolean
+        get() = prefs.getBoolean("notifications_on", true)
+        set(v) = prefs.edit().putBoolean("notifications_on", v).apply()
+
     var notifiedNoticeIds: Set<String>
         get() = prefs.getStringSet("notified_notice_ids", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("notified_notice_ids", v).apply()

@@ -210,7 +210,9 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
             when (page) {
                 "profile" -> { androidx.activity.compose.BackHandler { page = "home" }
-                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }) }
+                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "home" }, { model.saveInterests(it) }, { page = "settings" }) }
+                "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
+                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }) }
                 "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaNoticesScreen(notices) { page = "home" } }
                 "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }

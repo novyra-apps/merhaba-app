@@ -81,6 +81,16 @@ class MerhabaSocial(
         handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
     }
 
+    /** Ids this account has blocked, shown in Settings. */
+    var blocked by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun refreshBlocked() = bg({ it.blocked() }) { r -> handle(r, { blocked = it }, { }) }
+
+    fun unblock(userId: String) = bg({ it.unblock(userId) }) { r ->
+        handle(r, { blocked = blocked - userId; toast = "تم إلغاء الحظر." }, { toast = it })
+    }
+
     fun block(userId: String) = bg({ it.block(userId) }) { r ->
         handle(r, { toast = "تم الحظر."; refreshPosts(); refreshChats() })
     }
