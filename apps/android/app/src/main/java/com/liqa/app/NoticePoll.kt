@@ -57,7 +57,10 @@ class NoticeWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
     private fun show(ctx: Context, count: Int) {
         if (!Push.canPost(ctx)) return
         Push.ensureChannel(ctx)
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
+        // A notification outlives the process, so its tap must be a system PendingIntent and the
+        // activity must arrive in its own task: never a direct startActivity from a worker.
+        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = if (count == 1) "عندك إشعار جديد" else "عندك $count إشعارات جديدة"
         val n = NotificationCompat.Builder(ctx, Push.CHANNEL_ID).setSmallIcon(R.drawable.ic_launcher)
@@ -72,9 +75,20 @@ class NoticeWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
 object NoticePoll {
     private const val UNIQUE = "merhaba-notice-poll"
 
-    /** Safe to call on every start: KEEP means one schedule no matter how often the app opens. */
+    /**
+     * Safe to call on every start: KEEP means one schedule no matter how often the app opens.
+     *
+     * The poll exists only for builds without push. When Firebase is configured the server already
+     * pushes, and a 15-minute alarm would wake the process 96 times a day for nothing: each of those
+     * wakes is a process start that the system can kill under memory pressure (the "INVALID START"
+     * exits Ahmad saw), so the poll is skipped entirely and the period is an hour otherwise.
+     */
     fun schedule(ctx: Context) {
-        val req = PeriodicWorkRequestBuilder<NoticeWorker>(15, TimeUnit.MINUTES)
+        if (Push.configured()) {
+            WorkManager.getInstance(ctx).cancelUniqueWork(UNIQUE)
+            return
+        }
+        val req = PeriodicWorkRequestBuilder<NoticeWorker>(60, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(UNIQUE, ExistingPeriodicWorkPolicy.KEEP, req)

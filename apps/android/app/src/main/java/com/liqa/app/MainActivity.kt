@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         CrashGuard.crumb(this, "app_start")
         Diag.init(this)
         CrashGuard.peek(this)?.let { Diag.uploadCrash(it) }
+        // Record why the previous run died while we are still alive enough to write it down.
+        CrashGuard.lastAbnormalExit(this)?.lineSequence()?.firstOrNull()?.let { CrashGuard.crumb(this, "prev_exit:" + it.take(80)) }
         Diag.event("app_start")
         NoticePoll.schedule(this)
         setContent {
