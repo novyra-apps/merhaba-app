@@ -134,23 +134,20 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     ) { Column(Modifier.padding(16.dp), content = content) }
 }
 
-/** Brand mark: emerald roundel with the gold م, then the word and (optionally) a tagline. */
+/** The album logo: two smiling faces joined by a dotted line, then the wordmark. */
 @Composable
 fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.size(if (large) 112.dp else 86.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.12f)))
-            Box(
-                Modifier.size(if (large) 92.dp else 70.dp).clip(CircleShape).background(MerhabaGradient),
-                contentAlignment = Alignment.Center,
-            ) { Text("م", fontSize = if (large) 42.sp else 32.sp, fontWeight = FontWeight.Bold, color = MerhabaGold) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FaceBadge(MerhabaAccent, large)
+            DottedLink(large)
+            FaceBadge(MerhabaPrimary, large)
         }
-        Spacer(Modifier.height(14.dp))
-        Text("مرحبا", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-        Text("MERHABA", fontSize = 11.sp, color = MerhabaGold, letterSpacing = 4.sp)
+        Spacer(Modifier.height(18.dp))
+        Text("مرحبا", fontSize = if (large) 54.sp else 40.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaOnBg)
         if (tagline != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(tagline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text(tagline, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.85f), textAlign = TextAlign.Center)
         }
     }
 }
@@ -158,22 +155,28 @@ fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
 /** Primary action: full-width gradient pill. */
 @Composable
 fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, modifier: Modifier = Modifier, gold: Boolean = false, icon: ImageVector? = null) {
-    Button(
-        onClick = onClick, enabled = enabled && !busy,
-        shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (gold) MerhabaGold else MerhabaPrimary,
-            contentColor = if (gold) Color(0xFF3A2A05) else Color(0xFF06251D),
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        contentPadding = PaddingValues(vertical = 14.dp),
-        modifier = modifier.fillMaxWidth().height(54.dp),
-    ) {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF06251D))
-        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)) }
-            Text(text, style = MaterialTheme.typography.labelLarge)
+    val shape = RoundedCornerShape(50)
+    Box(modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+        // Hard shadow: a solid ink pill offset behind the button, no blur.
+        if (enabled) Box(Modifier.matchParentSize().offset(x = 4.dp, y = 4.dp).background(MerhabaInk, shape))
+        Button(
+            onClick = onClick, enabled = enabled && !busy,
+            shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (gold) MerhabaGold else MerhabaPrimary,
+                contentColor = MerhabaInk,
+                disabledContainerColor = MerhabaCard,
+                disabledContentColor = MerhabaInk.copy(alpha = 0.45f),
+            ),
+            border = androidx.compose.foundation.BorderStroke(2.5.dp, MerhabaInk),
+            contentPadding = PaddingValues(vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MerhabaInk)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)) }
+                Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            }
         }
     }
 }
@@ -384,10 +387,10 @@ fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
 @Composable
 fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
     val pill = RoundedCornerShape(50)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Box(Modifier.matchParentSize().offset(y = 5.dp).background(MerhabaInk, pill))
         Row(
-            Modifier.fillMaxWidth().height(64.dp).background(MerhabaCard, pill)
+            Modifier.fillMaxWidth().height(74.dp).background(MerhabaCard, pill)
                 .border(2.5.dp, MerhabaInk, pill).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -418,7 +421,40 @@ private fun NavIcon(icon: ImageVector, label: String, active: Boolean, onClick: 
     ) {
         Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f), modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+        Text(label, fontSize = 10.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
             color = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.55f))
+    }
+}
+
+
+/** One round smiling face of the logo: filled circle, ink outline, two eyes and a smile. */
+@Composable
+private fun FaceBadge(color: Color, large: Boolean) {
+    val d = if (large) 56.dp else 40.dp
+    androidx.compose.foundation.Canvas(Modifier.size(d)) {
+        val r = size.minDimension / 2
+        drawCircle(color, radius = r)
+        drawCircle(MerhabaInk, radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        val eye = r * 0.16f
+        drawCircle(MerhabaInk, radius = eye, center = Offset(size.width * 0.34f, size.height * 0.40f))
+        drawCircle(MerhabaInk, radius = eye, center = Offset(size.width * 0.66f, size.height * 0.40f))
+        drawArc(
+            color = MerhabaInk, startAngle = 20f, sweepAngle = 140f, useCenter = false,
+            topLeft = Offset(size.width * 0.28f, size.height * 0.42f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.44f, size.height * 0.34f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+    }
+}
+
+/** The dotted line between the two faces. */
+@Composable
+private fun DottedLink(large: Boolean) {
+    androidx.compose.foundation.Canvas(Modifier.width(if (large) 44.dp else 32.dp).height(6.dp)) {
+        val n = 4
+        val step = size.width / n
+        repeat(n) { i ->
+            drawCircle(MerhabaOnBg.copy(alpha = 0.9f), radius = 1.8.dp.toPx(), center = Offset(step * (i + 0.5f), size.height / 2))
+        }
     }
 }

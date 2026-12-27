@@ -1,5 +1,8 @@
 package com.liqa.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -14,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -26,26 +30,88 @@ import org.json.JSONObject
 fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean) -> Unit) {
     var age by remember { mutableStateOf(false) }
     MerhabaCanvas {
-        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(72.dp))
-            MerhabaBrandMark(tagline = "تعرّف على ناس جدد بمكالمة فيديو عشوائية", large = true)
-            Spacer(Modifier.weight(1f))
-            GlassCard {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(52.dp))
+            MerhabaBrandMark(tagline = "دردشة فيديو عشوائية مع أشخاص جدد", large = true)
+            Spacer(Modifier.height(30.dp))
+            MerhabaCard {
+                Text(
+                    "أهلاً بك في مرحبا",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MerhabaInk,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "سجّل دخولك وابدأ مقابلة أشخاص من كل أنحاء العالم",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MerhabaInk.copy(alpha = 0.75f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(14.dp))
+                GooglePill(enabled = age && !busy, busy = busy) { onGoogle(age) }
+                Spacer(Modifier.height(10.dp))
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).toggleable(value = age, role = Role.Checkbox, onValueChange = { age = it }).padding(4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(value = age, role = Role.Checkbox, onValueChange = { age = it }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = age, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = MerhabaPrimary, checkmarkColor = androidx.compose.ui.graphics.Color(0xFF06251D)))
-                    Spacer(Modifier.width(8.dp))
-                    Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 15.sp)
+                    Checkbox(checked = age, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = MerhabaPrimary, checkmarkColor = MerhabaInk))
+                    Spacer(Modifier.width(6.dp))
+                    Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 14.sp, color = MerhabaInk)
                 }
-                Spacer(Modifier.height(12.dp))
-                MerhabaPrimaryButton("المتابعة بحساب Google", { onGoogle(age) }, enabled = age, busy = busy)
-                if (error != null) { Spacer(Modifier.height(10.dp)); Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error, color = MerhabaDanger, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "بالمتابعة أنت توافق على شروط الاستخدام وسياسة الخصوصية",
+                    fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(1.5.dp).background(MerhabaInk.copy(alpha = 0.15f)))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("متصل الآن", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f))
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                        listOf(MerhabaAccent, MerhabaPrimary, MerhabaDanger).forEach { c ->
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(c).border(2.dp, MerhabaCard, CircleShape))
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(16.dp))
-            Text("هذه مسودة سياسات لم تُراجع قانونيا. تسجيل الدخول بحساب Google فقط.", fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.weight(1f))
+            Text("مرحبا ١.٠", color = MerhabaOnBg, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        }
+    }
+}
+
+/** The Google sign-in pill: cream, ink outline, hard shadow, the multicolour G. */
+@Composable
+private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+        if (enabled) Box(Modifier.matchParentSize().offset(x = 4.dp, y = 4.dp).background(MerhabaInk, shape))
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).clip(shape).background(MerhabaCard)
+                .border(2.5.dp, MerhabaInk, shape)
+                .clickable(enabled = enabled, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MerhabaInk)
+            else {
+                Text("الدخول بحساب جوجل", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                Spacer(Modifier.width(10.dp))
+                Text("G", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
+            }
         }
     }
 }

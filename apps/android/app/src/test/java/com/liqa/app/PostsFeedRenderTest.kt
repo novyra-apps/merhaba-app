@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import com.liqa.app.ui.MerhabaBg
 import com.liqa.app.ui.MerhabaPostsScreen
 import com.liqa.app.ui.MerhabaTheme
 import org.junit.Rule
@@ -64,5 +67,32 @@ class PhotoSampleTest {
         org.junit.Assert.assertEquals(2, s.sampleFor(2160, 1600))
         org.junit.Assert.assertEquals(2, s.sampleFor(4000, 3000))   // 2000px long edge, still >= 1080
         org.junit.Assert.assertEquals(1, s.sampleFor(640, 480))
+    }
+}
+
+/** The nav bar on its own, so the raised centre button can be checked without the whole app shell. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class NavBarShotTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun navBarRenders() {
+        rule.setContent {
+            MerhabaTheme {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize().background(MerhabaBg),
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                ) { com.liqa.app.ui.MerhabaNavBar("posts") {} }
+            }
+        }
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1170, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(2532, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(bmp))
+        val out = File("build/shots2/nav-bar.png").apply { parentFile?.mkdirs() }
+        java.io.FileOutputStream(out).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
