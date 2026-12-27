@@ -78,6 +78,47 @@ class PostsNavFlowTest {
         rule.onNodeWithText("صورة جديدة").assertExists()
     }
 
+    /**
+     * Ahmad's real sequence: the app sits in the background, the system may kill the process, then
+     * he comes back and taps «المنشورات». This pauses and resumes the activity, opens the feed, and
+     * then restores the composition state the way Android does after process death.
+     */
+    @Test fun postsOpenAfterComingBackFromTheBackgroundAndAStateRestore() {
+        val bmp = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val posts = feed()
+        val imgs = posts.associate { "p:${it.id}" to bmp }
+        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        val page = androidx.compose.runtime.mutableStateOf("home")
+        val restorer = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        restorer.setContent {
+            MerhabaTheme {
+                Column(androidx.compose.ui.Modifier.fillMaxSize().background(MerhabaBg)) {
+                    when (page.value) {
+                        "posts" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                            MerhabaPostsScreen(social, emptySet(), {}, {})
+                        }
+                        else -> androidx.compose.material3.Text("الرئيسية", modifier = androidx.compose.ui.Modifier.weight(1f))
+                    }
+                    MerhabaNavBar(page.value) { page.value = it }
+                }
+            }
+        }
+        rule.waitForIdle()
+        // Background, then foreground again.
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.waitForIdle()
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+        // Open posts right after coming back.
+        rule.onNodeWithText("المنشورات").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("صورة جديدة").assertExists()
+        // Now the process-death path: state is saved and rebuilt from scratch.
+        restorer.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.onNodeWithText("صورة جديدة").assertExists()
+    }
+
     @Test fun threadWithRepeatedMessageIdsRenders() {
         val peer = MPeer("u2", "ليان", "مرحبا", "SA", "ar", "female", null)
         val social = MerhabaSocial({ null }) { it() }.also {
