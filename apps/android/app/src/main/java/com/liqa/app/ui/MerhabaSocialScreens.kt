@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,11 +77,17 @@ fun MerhabaPostsScreen(
 
     MerhabaScreen("المنشورات") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { social.refreshPosts() }) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Box(
+                Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaCard)
+                    .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape).clickable { social.refreshPosts() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { pick.launch("image/*") }, shape = RoundedCornerShape(14.dp), enabled = !publishing,
-                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = androidx.compose.ui.graphics.Color(0xFF05231C))) {
-                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(if (publishing) "جارٍ النشر…" else "صورة جديدة")
+            Button(onClick = { pick.launch("image/*") }, shape = RoundedCornerShape(50), enabled = !publishing,
+                border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk),
+                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = MerhabaInk)) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                Text(if (publishing) "جارٍ النشر…" else "صورة جديدة", fontWeight = FontWeight.ExtraBold)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -157,19 +164,19 @@ private fun PostCard(
     MerhabaCard {
         val o = p.owner
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MerhabaRingAvatar(o?.displayName ?: "?", avatar, size = 40)
+            MerhabaRingAvatar(o?.displayName ?: "?", avatar, size = 42)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(o?.displayName ?: "مستخدم", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(o?.displayName ?: "مستخدم", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, maxLines = 1)
                 Text(listOfNotNull(o?.let { peerLine(it) }.takeIf { it != "مستخدم" }, relTime(p.createdAt)).joinToString(" · "),
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
             }
             if (!p.mine && o != null) {
-                if (isFriend) TextButton(onClick = onMessage) { Text("مراسلة") }
-                else TextButton(onClick = onAddFriend) { Text("إضافة") }
+                if (isFriend) TextButton(onClick = onMessage) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                else TextButton(onClick = onAddFriend) { Text("إضافة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد", tint = MerhabaInk.copy(alpha = 0.7f)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (p.mine) DropdownMenuItem(text = { Text("حذف المنشور") }, onClick = { menu = false; onDelete() })
                     else {
@@ -182,7 +189,7 @@ private fun PostCard(
         Spacer(Modifier.height(10.dp))
         var heartBurst by remember { mutableStateOf(false) }
         val view = LocalView.current
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MerhabaInk.copy(alpha = 0.08f)).border(2.dp, MerhabaInk, RoundedCornerShape(16.dp))
                 .pointerInput(p.id) { detectTapGestures(onDoubleTap = {
                     val haptic = if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM
                                  else android.view.HapticFeedbackConstants.VIRTUAL_KEY
@@ -196,18 +203,21 @@ private fun PostCard(
             }
             if (heartBurst) LaunchedEffect(true) { kotlinx.coroutines.delay(700); heartBurst = false }
         }
-        if (p.caption.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(p.caption, fontSize = 15.sp) }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onLike) {
                 Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "إعجاب",
-                    tint = if (p.likedByMe) MerhabaGold else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(4.dp)); Text("${p.likes}")
+                    tint = if (p.likedByMe) MerhabaDanger else MerhabaInk, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(4.dp)); Text("${p.likes}", color = MerhabaInk, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onComments) {
-                Icon(Icons.Filled.MailOutline, "تعليق", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp)); Text("${p.comments} تعليق")
+                Icon(Icons.Filled.MailOutline, "تعليق", tint = MerhabaInk, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(4.dp)); Text("${p.comments}", color = MerhabaInk, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onComments) { Text("عرض التعليقات", color = MerhabaInk.copy(alpha = 0.7f), fontSize = 12.sp) }
         }
+        if (p.caption.isNotBlank()) { Spacer(Modifier.height(2.dp)); Text(p.caption, fontSize = 15.sp, color = MerhabaInk, lineHeight = 21.sp) }
     }
 }
 
@@ -286,17 +296,21 @@ fun MerhabaMessagesScreen(
                                 MerhabaRingAvatar(u.displayName, social.images["u:${u.id}"], size = 40)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(u.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                    Text(u.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MerhabaInk)
                                     Text(c.last, fontSize = 13.sp, maxLines = 1,
                                         fontWeight = if (c.unread > 0) FontWeight.Bold else FontWeight.Normal,
                                         color = if (c.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(relTime(c.at), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(relTime(c.at), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
                                     if (c.unread > 0) {
                                         Spacer(Modifier.height(4.dp))
-                                        Box(Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaPrimary), contentAlignment = Alignment.Center) {
-                                            Text(if (c.unread > 99) "99+" else c.unread.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+                                        Box(
+                                            Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                                .background(MerhabaDanger).border(1.5.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(if (c.unread > 99) "99" else c.unread.toString(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
                                         }
                                     }
                                 }

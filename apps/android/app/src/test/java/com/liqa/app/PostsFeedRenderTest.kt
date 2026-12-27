@@ -32,6 +32,17 @@ class PostsFeedRenderTest {
 
     private val sara = MPeer("u1", "Sara", "مرحبا", "TR", "ar", "female", null)
 
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1170, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(2532, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(bmp))
+        val out = File("build/shots2/$name.png").apply { parentFile?.mkdirs() }
+        java.io.FileOutputStream(out).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun feedWithPostsRenders() {
         val bmp = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888).asImageBitmap()
         val list = listOf(
@@ -40,6 +51,7 @@ class PostsFeedRenderTest {
         )
         rule.setContent { MerhabaTheme { MerhabaPostsScreen(social(list, mapOf("p:p1" to bmp)), setOf("u1"), {}, {}) } }
         rule.waitForIdle()
+        shot("m-posts-feed")
     }
 
     @Test fun feedWithAnOwnerlessPostAndLongCaptionRenders() {

@@ -116,7 +116,8 @@ fun MerhabaHill(modifier: Modifier = Modifier) {
 /** Full-screen scaffold: purple canvas, confetti, the closing hill, then content. */
 @Composable
 fun MerhabaCanvas(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The canvas colour comes from the Merhaba palette, not from whatever Material theme wraps the screen.
+    Box(Modifier.fillMaxSize().background(MerhabaBg)) {
         MerhabaConfetti()
         MerhabaHill(Modifier.align(Alignment.BottomCenter))
         content()
@@ -286,19 +287,27 @@ fun MerhabaSkeletonCard() {
 /** Segmented control: one selected pill sliding inside a rounded track. */
 @Composable
 fun MerhabaSubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    // Segmented control from the reference: a cream capsule, the active half filled in yellow.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MerhabaCard)
+            .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         labels.forEachIndexed { i, l ->
             val on = selected == i
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(50))
                     .background(if (on) MerhabaPrimary else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(l, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Color(0xFF05231C) else MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) {
+                Text(
+                    l, fontSize = 15.sp,
+                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (on) MerhabaInk else MerhabaInk.copy(alpha = 0.6f),
+                )
+            }
         }
     }
 }
@@ -344,8 +353,10 @@ fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
 /** Avatar with a thin emerald-gold gradient ring. */
 @Composable
 fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick: (() -> Unit)? = null) {
+    // Album avatars: a cream disc with an ink outline, the photo (or the initial) inside.
     Box(
-        Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }).size((size + 6).dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(2.5.dp),
+        Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }).size((size + 6).dp).clip(CircleShape)
+            .background(MerhabaCard).border(2.5.dp, MerhabaInk, CircleShape).padding(3.dp),
         contentAlignment = Alignment.Center,
     ) { Avatar(name, image, size.dp) }
 }
@@ -355,15 +366,14 @@ fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick
 fun MerhabaEmptyState(icon: ImageVector, title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.size(120.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.10f)))
-            Box(Modifier.size(88.dp).clip(CircleShape).background(MerhabaPrimary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MerhabaPrimary, modifier = Modifier.size(38.dp))
+            Box(Modifier.size(96.dp).clip(CircleShape).background(MerhabaCard).border(2.5.dp, MerhabaInk, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(38.dp))
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.titleLarge, color = MerhabaOnBg, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.8f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
             MerhabaPrimaryButton(actionLabel, onAction, modifier = Modifier.padding(horizontal = 40.dp))

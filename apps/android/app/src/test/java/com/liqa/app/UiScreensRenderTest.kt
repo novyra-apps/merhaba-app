@@ -168,7 +168,7 @@ class UiScreensRenderTest {
         rule.mainClock.advanceTimeBy(1200)
         rule.onNodeWithText("ندور على شخص جديد...").assertIsDisplayed()
         shot("waiting-next")
-        rule.onNodeWithText("إلغاء").performClick(); assertEquals(1, cancelled)
+        rule.onNodeWithText("إلغاء البحث").performClick(); assertEquals(1, cancelled)
     }
     @Test fun giftDialogShowsPricesAndPicks() {
         val picked = mutableListOf<String>()

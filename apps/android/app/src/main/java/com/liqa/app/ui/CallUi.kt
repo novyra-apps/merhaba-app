@@ -10,6 +10,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,51 +108,115 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); elapsed++ } }
     val tips = remember { listOf("ابتسم، أول ثانيتين تحدد الانطباع.", "تقدر تضيف صديق إذا ارتحت للشخص.", "اسحب يميناً أو اضغط «التالي» للانتقال.", "أي إساءة: اضغط «إبلاغ» وننتقل لغيره.") }
     val tip = tips[(elapsed / 4) % tips.size]
-    val t = rememberInfiniteTransition(label = "radar")
-    val p1 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "p1")
-    val p2 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, delayMillis = 870, easing = LinearEasing), RepeatMode.Restart), label = "p2")
-    val p3 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, delayMillis = 1740, easing = LinearEasing), RepeatMode.Restart), label = "p3")
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0C1411), Color(0xFF123B30), Color(0xFF0C1411)))),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
-            Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
-                listOf(p1, p2, p3).forEach { p ->
-                    val v = p.value
-                    Box(Modifier.size((110 + 190 * v).dp).alpha((1f - v) * 0.55f).border(2.dp, MerhabaPrimary, CircleShape))
-                }
-                Box(Modifier.size(118.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MerhabaPrimary, MerhabaGold))).padding(4.dp)) {
-                    Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF152019))) { Avatar(myName, avatar, size = 110.dp) }
-                }
+    val t = rememberInfiniteTransition(label = "rings")
+    val sweep = t.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
+
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = MerhabaOnBg, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(MerhabaCard).border(2.dp, MerhabaInk, CircleShape).clickable { onCancel() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
             }
-            Spacer(Modifier.height(20.dp))
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
-            if (hint.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(hint, fontSize = 13.sp, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            MerhabaCard {
+                Box(Modifier.fillMaxWidth().height(270.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val c = Offset(size.width / 2, size.height / 2)
+                        val r = size.minDimension * 0.44f
+                        // Three rings, the outer one dashed, all in the soft lavender of the reference.
+                        drawCircle(MerhabaInk.copy(alpha = 0.10f), radius = r, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                        drawCircle(MerhabaInk.copy(alpha = 0.10f), radius = r * 0.74f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                        drawCircle(MerhabaInk.copy(alpha = 0.16f), radius = r * 0.52f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 12f))))
+                        // A teal arc travelling round the outer ring.
+                        drawArc(
+                            color = MerhabaAccent, startAngle = sweep.value, sweepAngle = 70f, useCenter = false,
+                            topLeft = Offset(c.x - r, c.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        )
+                    }
+                    // My own face in the middle, ringed in ink like the rest of the design.
+                    Box(Modifier.size(104.dp).clip(CircleShape).background(MerhabaCard).border(3.dp, MerhabaInk, CircleShape).padding(3.dp)) {
+                        Avatar(myName, avatar, size = 98.dp)
+                    }
+                    // Decorative neighbours on the rings (no names, they are not real people).
+                    DecoyFace(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 24.dp), MerhabaAccent)
+                    DecoyFace(Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 76.dp), MerhabaPrimary)
+                    DecoyFace(Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 26.dp), MerhabaDanger)
+                    DecoyFace(Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 44.dp), Color(0xFFB9A0E8))
+                }
+                Text("نبحث لك عن شريك مناسب", style = MaterialTheme.typography.titleLarge, color = MerhabaInk,
+                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                Text(hint, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Pill(label = String.format(java.util.Locale.ROOT, "%d:%02d", elapsed / 60, elapsed % 60), dot = MerhabaHill)
+                }
             }
             if (stateLine != null) {
                 Spacer(Modifier.height(12.dp))
-                Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(14.dp)) {
-                    Text(stateLine, fontSize = 12.sp, color = MerhabaPrimary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                MerhabaCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("فلاتر البحث", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = MerhabaInk)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stateLine, fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f), modifier = Modifier.weight(1f), maxLines = 1)
+                    }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text(String.format(java.util.Locale.ROOT, "%d:%02d", elapsed / 60, elapsed % 60), fontSize = 15.sp, color = MerhabaMuted)
+            Spacer(Modifier.weight(1f))
+            // Pink cancel pill with the same hard shadow.
+            Box(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+                Box(Modifier.matchParentSize().offset(x = 4.dp, y = 4.dp).background(MerhabaInk, RoundedCornerShape(50)))
+                Box(
+                    Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(MerhabaDanger)
+                        .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).clickable { onCancel() },
+                    contentAlignment = Alignment.Center,
+                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White) }
+            }
             if (showTips) {
-                Spacer(Modifier.height(22.dp))
-                Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(16.dp)) {
-                    Text(tip, fontSize = 13.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                }
-            }
-            Spacer(Modifier.height(30.dp))
-            Button(onClick = onCancel, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0x33FFFFFF), contentColor = Color.White)) {
-                Text("إلغاء", fontSize = 15.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("✦ " + tip, fontSize = 12.sp, color = MerhabaOnBg.copy(alpha = 0.9f), textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }
 }
+
+/** A small round face on the radar rings. Decoration only: it is not a real person. */
+@Composable
+private fun DecoyFace(modifier: Modifier, color: Color) {
+    androidx.compose.foundation.Canvas(modifier.size(44.dp)) {
+        val r = size.minDimension / 2
+        drawCircle(MerhabaCard, radius = r)
+        drawCircle(color.copy(alpha = 0.55f), radius = r * 0.78f)
+        drawCircle(MerhabaInk, radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()))
+        drawCircle(MerhabaInk, radius = r * 0.1f, center = Offset(size.width * 0.38f, size.height * 0.42f))
+        drawCircle(MerhabaInk, radius = r * 0.1f, center = Offset(size.width * 0.62f, size.height * 0.42f))
+        drawArc(
+            MerhabaInk, 25f, 130f, false,
+            topLeft = Offset(size.width * 0.32f, size.height * 0.46f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.36f, size.height * 0.28f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+    }
+}
+
+/** Small cream pill with an ink outline, used for the timer and counters. */
+@Composable
+private fun Pill(label: String, dot: Color? = null) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(MerhabaCard).border(2.dp, MerhabaInk, RoundedCornerShape(50))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot != null) { Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(7.dp)) }
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+    }
+}
+
 
 @Composable
 private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, tint: Color = Dark, size: Int = 50, badge: Int = 0, testTag: String = "") {
