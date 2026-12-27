@@ -306,6 +306,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             room?.let { signaling.sendSignal(it, candidateToJson(candidate)) }
         }
 
+        override fun onReconnecting() {
+            mainHandler.post { if (callPhase == CallPhase.Connected) statusMessage = "جارٍ إعادة الاتصال…" }
+        }
+
+        override fun onReconnected() {
+            mainHandler.post { statusMessage = null }
+        }
+
         override fun onRemoteTrack() {
             callPhase = CallPhase.Connected
             room?.let { signaling.connected(it) }

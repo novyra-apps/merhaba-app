@@ -34,6 +34,10 @@ class WebRtcClient(
 ) {
 
     interface SignalingHandler {
+        /** The call dropped and we are trying to bring it back; the screen should say so. */
+        fun onReconnecting() {}
+        /** The call came back after a reconnect attempt. */
+        fun onReconnected() {}
         fun onLocalSdp(sdp: SessionDescription)
         fun onLocalIceCandidate(candidate: IceCandidate)
         fun onRemoteTrack()
@@ -185,12 +189,31 @@ class WebRtcClient(
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
                 cr("ice_" + state)
-                if (state == PeerConnection.IceConnectionState.FAILED ||
-                    state == PeerConnection.IceConnectionState.DISCONNECTED
-                ) {
-                    if (state == PeerConnection.IceConnectionState.FAILED) {
-                        handler.onConnectionFailed()
+                val name = when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED -> "connected"
+                    PeerConnection.IceConnectionState.DISCONNECTED -> "disconnected"
+                    PeerConnection.IceConnectionState.FAILED -> "failed"
+                    PeerConnection.IceConnectionState.CLOSED -> "closed"
+                    else -> "other"
+                }
+                val (action, delay) = reconnect.onState(name, android.os.SystemClock.elapsedRealtime())
+                when (action) {
+                    ReconnectPolicy.Action.NONE -> if (name == "connected" && wasRecovering) {
+                        wasRecovering = false
+                        handler.onReconnected()
                     }
+                    ReconnectPolicy.Action.SCHEDULE_RESTART -> {
+                        wasRecovering = true
+                        handler.onReconnecting()
+                        mainHandler.removeCallbacks(restartRunnable)
+                        mainHandler.postDelayed(restartRunnable, delay)
+                    }
+                    ReconnectPolicy.Action.RESTART_NOW -> {
+                        wasRecovering = true
+                        handler.onReconnecting()
+                        restartIce()
+                    }
+                    ReconnectPolicy.Action.GIVE_UP -> handler.onConnectionFailed()
                 }
             }
 
@@ -213,6 +236,38 @@ class WebRtcClient(
         val streamId = "liqa_stream"
         localVideoTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
         localAudioTrack?.let { peerConnection?.addTrack(it, listOf(streamId)) }
+    }
+
+    private val reconnect = ReconnectPolicy()
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var wasRecovering = false
+    private val restartRunnable = Runnable { restartIce() }
+
+    /**
+     * Ask ICE to try again with fresh credentials: this re-offers to the peer, which is the only
+     * thing that saves a call after the phone switches networks.
+     */
+    private fun restartIce() {
+        val pc = peerConnection ?: return
+        cr("ice_restart")
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                pc.restartIce()
+            } else {
+                val constraints = MediaConstraints().apply {
+                    mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+                }
+                pc.createOffer(object : SimpleSdpObserver() {
+                    override fun onCreateSuccess(sdp: SessionDescription) {
+                        pc.setLocalDescription(SimpleSdpObserver(), sdp)
+                        handler.onLocalSdp(sdp)
+                    }
+                }, constraints)
+            }
+        } catch (t: Throwable) {
+            cr("ice_restart_throw")
+            handler.onConnectionFailed()
+        }
     }
 
     fun createOffer() {
