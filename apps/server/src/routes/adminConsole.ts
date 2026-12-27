@@ -728,10 +728,24 @@ async function restore() {
 }
 restore();
 
+let bootTries = 0;
 function boot() {
-  if (!window.google || !google.accounts) return setTimeout(boot, 300);
-  google.accounts.id.initialize({ client_id: '__CLIENT_ID__', callback: signIn });
-  google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'ar' });
+  bootTries++;
+  const id = window.google && window.google.accounts && window.google.accounts.id;
+  // The GIS script is async: window.google can exist before accounts.id is ready, and a throw here
+  // used to leave the page with no sign-in button at all.
+  if (!id) {
+    if (bootTries < 40) setTimeout(boot, 250);
+    else show('تعذّر تحميل زر جوجل. حدّث الصفحة.');
+    return;
+  }
+  try {
+    id.initialize({ client_id: '__CLIENT_ID__', callback: signIn });
+    id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'ar' });
+  } catch (e) {
+    if (bootTries < 40) setTimeout(boot, 250);
+    else show('تعذّر تهيئة تسجيل الدخول: ' + e.message);
+  }
 }
 boot();
 $('#refresh').onclick = () => { load().catch((e) => show(esc(e.message))); loadLogs().catch(() => {}); };
