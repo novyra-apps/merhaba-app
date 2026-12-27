@@ -326,7 +326,7 @@ async function load() {
   $('#health').innerHTML = cells.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
   $('#checked').textContent = 'آخر فحص: ' + new Date(h.checkedAt).toLocaleString('ar') + (h.version ? ' · نسخة ' + h.version : '');
   const u = await api('/v1/admin/users?limit=15');
-  const rows = (u.data || u.users || u.items || []).map((x) => '<tr><td>' + esc(x.displayName || x.display_name || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc((x.createdAt || x.created_at || '').slice(0, 10)) + '</td></tr>');
+  const rows = (Array.isArray(u) ? u : (u.users || u.items || [])).map((x) => '<tr><td>' + esc(x.displayName || x.display_name || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc((x.createdAt || x.created_at || '').slice(0, 10)) + '</td></tr>');
   $('#users tbody').innerHTML = rows.join('') || '<tr><td colspan="4" class="k">لا مستخدمين بعد</td></tr>';
 }
 
