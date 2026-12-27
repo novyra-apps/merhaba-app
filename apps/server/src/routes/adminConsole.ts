@@ -161,6 +161,69 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     return { ok: true, data: { count: rows.length, entries: rows.map((r) => ({ at: r.at_time, action: r.action, targetType: r.target_type, targetId: r.target_id, adminId: r.admin_id, meta: r.metadata })) } };
   });
 
+  // ---- post reports: the photo itself, because a moderator cannot judge a caption alone
+  app.get<{ Querystring: { limit?: string } }>('/v1/admin/post-reports', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const rows = (await db.query(`
+      SELECT p.id, p.caption, p.hidden, p.created_at, u.display_name owner_name,
+             count(r.reporter_id)::int reports, max(r.created_at) last_report
+      FROM posts p
+      JOIN post_reports r ON r.post_id = p.id
+      LEFT JOIN users u ON u.id = p.user_id
+      GROUP BY p.id, p.caption, p.hidden, p.created_at, u.display_name
+      ORDER BY count(r.reporter_id) DESC, max(r.created_at) DESC
+      LIMIT ${limit}`)).rows;
+    return { ok: true, data: { posts: rows.map((r) => ({ id: r.id, caption: r.caption, hidden: r.hidden, createdAt: r.created_at, ownerName: r.owner_name, reports: r.reports, lastReport: r.last_report })) } };
+  });
+
+  app.get<{ Params: { id: string } }>('/v1/admin/post-reports/:id/photo', async (req, reply) => {
+    if (!(await authed(req, reply))) return;
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const row = (await db.query('SELECT image, image_mime FROM posts WHERE id=$1', [req.params.id])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'Not found');
+    reply.header('Content-Type', row.image_mime).header('Cache-Control', 'no-store');
+    return row.image;
+  });
+
+  app.post<{ Params: { id: string } }>('/v1/admin/posts/:id/hide', async (req, reply) => {
+    const admin = await authed(req, reply); if (!admin) return;
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const reason = typeof (req.body as any)?.reason === 'string' ? (req.body as any).reason.trim().slice(0, 500) : '';
+    if (!reason) return fail(reply, 400, 'reason_required', 'سبب الإخفاء مطلوب');
+    const r = (await db.query('UPDATE posts SET hidden=true WHERE id=$1 RETURNING id, user_id', [req.params.id])).rows[0];
+    if (!r) return fail(reply, 404, 'not_found', 'Not found');
+    await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
+      [admin, 'post_hidden', 'post', r.id, JSON.stringify({ reason }), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
+    return { ok: true, data: { id: r.id, hidden: true } };
+  });
+
+  /** Retention: counts first, and only deletes when the caller says confirm. */
+  app.post('/v1/admin/retention', async (req, reply) => {
+    const admin = await authed(req, reply); if (!admin) return;
+    const confirm = (req.body as any)?.confirm === true;
+    const rules: Array<{ name: string; countSql: string; deleteSql: string }> = [
+      { name: 'crash_reports_30d', countSql: "SELECT count(*) n FROM crash_reports WHERE created_at < now() - interval '30 days'", deleteSql: "DELETE FROM crash_reports WHERE created_at < now() - interval '30 days'" },
+      { name: 'post_reports_180d', countSql: "SELECT count(*) n FROM post_reports WHERE created_at < now() - interval '180 days'", deleteSql: "DELETE FROM post_reports WHERE created_at < now() - interval '180 days'" },
+      { name: 'audit_logs_365d', countSql: "SELECT count(*) n FROM audit_logs WHERE created_at < now() - interval '365 days'", deleteSql: "DELETE FROM audit_logs WHERE created_at < now() - interval '365 days'" },
+    ];
+    const out: any[] = [];
+    for (const r of rules) {
+      const n = Number((await db.query(r.countSql)).rows[0].n);
+      let deleted = 0;
+      if (confirm && n > 0) {
+        const res: any = await db.query(r.deleteSql);
+        deleted = res.rowCount ?? n;
+      }
+      out.push({ rule: r.name, eligible: n, deleted });
+    }
+    if (confirm) {
+      await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,NULL,$4::jsonb,$5)',
+        [admin, 'retention_run', 'database', JSON.stringify(out), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
+    }
+    return { ok: true, data: { confirmed: confirm, rules: out } };
+  });
+
   app.get('/admin', async (_req, reply) => {
     reply.header('Content-Type', 'text/html; charset=utf-8');
     reply.header('Content-Security-Policy',
@@ -215,6 +278,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
   </div>
 
   <div id="panel" class="hide">
+    <div id="alertBox" class="card hide"></div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div id="who"></div>
@@ -232,6 +296,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <button class="tab" data-tab="reports">البلاغات</button>
         <button class="tab" data-tab="appeals">الاستئنافات</button>
         <button class="tab" data-tab="data">البيانات</button>
+        <button class="tab" data-tab="posts">بلاغات المنشورات</button>
         <button class="tab" data-tab="logs">السجلات</button>
       </div>
 
@@ -282,6 +347,20 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <div id="dMsg" class="k" style="margin-top:8px"></div>
       </div>
 
+      <div id="tab-posts" class="hide">
+        <div class="k">منشورات عليها بلاغات (الأكثر بلاغاً أولاً)</div>
+        <table id="pList"><thead><tr><th>الوصف</th><th>صاحب المنشور</th><th>بلاغات</th><th>مخفي</th></tr></thead><tbody></tbody></table>
+        <div id="pDetail" class="hide" style="margin-top:12px">
+          <img id="pPhoto" alt="صورة المنشور" style="max-width:100%;border:2.5px solid var(--ink);border-radius:14px">
+          <textarea id="pReason" placeholder="سبب الإخفاء (إلزامي)" rows="2" style="width:100%;margin-top:8px;font:inherit;padding:8px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)"></textarea>
+          <div class="row" style="margin-top:8px"><button id="pHide">إخفاء المنشور</button></div>
+          <div id="pMsg" class="k" style="margin-top:8px"></div>
+        </div>
+        <div class="k" style="margin-top:16px">سياسة الاحتفاظ — معاينة أولاً</div>
+        <div class="row" style="margin-top:8px"><button id="retPreview" class="ghost">معاينة</button><button id="retRun" class="ghost">تنفيذ الحذف</button></div>
+        <div id="retMsg" class="k" style="margin-top:8px"></div>
+      </div>
+
       <div id="tab-logs" class="hide">
         <div class="k">أخطاء السيرفر (آخر ١٠٠)</div>
         <table id="logList"><thead><tr><th>الوقت</th><th>النوع</th><th>المسار</th><th>الحالة</th><th>الرسالة</th></tr></thead><tbody></tbody></table>
@@ -325,6 +404,14 @@ async function load() {
   ];
   $('#health').innerHTML = cells.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
   $('#checked').textContent = 'آخر فحص: ' + new Date(h.checkedAt).toLocaleString('ar') + (h.version ? ' · نسخة ' + h.version : '');
+  // The one number that needs a human: pending reports. Say it loudly above everything.
+  const alertBox = document.getElementById('alertBox');
+  if (h.reportsPending > 0) {
+    alertBox.className = 'card';
+    alertBox.style.background = h.reportsPending >= 5 ? '#F7C9D2' : '#FFE9B8';
+    alertBox.innerHTML = '<b>' + esc(h.reportsPending) + '</b> بلاغ بانتظار المراجعة' + (h.reportsPending >= 5 ? ' — العدد مرتفع، راجعها هلق.' : '.');
+    alertBox.classList.remove('hide');
+  } else { alertBox.classList.add('hide'); }
   const u = await api('/v1/admin/users?limit=15');
   const rows = (Array.isArray(u) ? u : (u.users || u.items || [])).map((x) => '<tr><td>' + esc(x.displayName || x.display_name || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc((x.createdAt || x.created_at || '').slice(0, 10)) + '</td></tr>');
   $('#users tbody').innerHTML = rows.join('') || '<tr><td colspan="4" class="k">لا مستخدمين بعد</td></tr>';
@@ -343,13 +430,14 @@ async function signIn(resp) {
     await load();
     await loadReports().catch(() => {});
     await loadAppeals().catch(() => {});
+    await loadPostReports().catch(() => {});
     await loadLogs().catch(() => {});
   } catch (e) { show(esc(e.message)); }
 }
 
 let currentReport = null, currentAppeal = null;
 function tab(name) {
-  for (const n of ['users', 'reports', 'appeals', 'data', 'logs']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+  for (const n of ['users', 'reports', 'appeals', 'data', 'posts', 'logs']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
 }
 document.querySelectorAll('.tab').forEach((b) => b.onclick = () => tab(b.dataset.tab));
@@ -451,6 +539,47 @@ $('#backup').onclick = async () => {
   try { await download('/v1/admin/backup', 'merhaba-backup.json.gz'); $('#dMsg').textContent = 'تم تنزيل النسخة الاحتياطية'; }
   catch (e) { $('#dMsg').textContent = 'خطأ: ' + e.message; }
 };
+
+let currentPost = null;
+async function loadPostReports() {
+  const r = await api('/v1/admin/post-reports');
+  const list = r.posts || [];
+  $('#pList tbody').innerHTML = list.map((x) =>
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc((x.caption || '—').slice(0, 40)) + '</td><td>' + esc(x.ownerName || '—') + '</td><td>' + esc(x.reports) + '</td><td>' + (x.hidden ? 'نعم' : 'لا') + '</td></tr>'
+  ).join('') || '<tr><td colspan="4" class="k">ما في منشورات عليها بلاغات</td></tr>';
+  $('#pList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openPost(tr.dataset.id));
+}
+
+async function openPost(id) {
+  currentPost = id;
+  $('#pDetail').classList.remove('hide');
+  $('#pMsg').textContent = '';
+  $('#pReason').value = '';
+  const img = $('#pPhoto');
+  const r = await fetch('/v1/admin/post-reports/' + id + '/photo', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (r.ok) { img.src = URL.createObjectURL(await r.blob()); img.style.display = 'block'; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; $('#pMsg').textContent = 'الصورة غير متاحة'; }
+}
+
+$('#pHide').onclick = async () => {
+  if (!currentPost) return;
+  const reason = $('#pReason').value.trim();
+  if (!reason) { $('#pMsg').textContent = 'اكتب السبب أولاً'; return; }
+  try {
+    await api('/v1/admin/posts/' + currentPost + '/hide', { method: 'POST', body: JSON.stringify({ reason }) });
+    $('#pMsg').textContent = 'تم إخفاء المنشور';
+    await loadPostReports();
+  } catch (e) { $('#pMsg').textContent = 'خطأ: ' + e.message; }
+};
+
+async function retention(confirm) {
+  try {
+    const r = await api('/v1/admin/retention', { method: 'POST', body: JSON.stringify({ confirm }) });
+    $('#retMsg').innerHTML = r.rules.map((x) => esc(x.rule) + ': مؤهل ' + esc(x.eligible) + (confirm ? ' · محذوف ' + esc(x.deleted) : '')).join('<br>');
+  } catch (e) { $('#retMsg').textContent = 'خطأ: ' + e.message; }
+}
+$('#retPreview').onclick = () => retention(false);
+$('#retRun').onclick = () => retention(true);
 
 async function loadLogs() {
   const l = await api('/v1/admin/logs?limit=100');

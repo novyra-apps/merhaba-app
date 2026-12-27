@@ -106,3 +106,35 @@ describe('admin console observability', () => {
     expect(actions).toContain('console_login');
   });
 });
+
+describe('admin console moderation of posts and retention', () => {
+  it('lists reported posts, serves the photo, hides with a reason, and previews retention', async () => {
+    const token = (await login(OWNER)).json().data.token as string;
+    // A user, a post and a report to moderate.
+    const u = (await db.query("INSERT INTO users (auth_provider, provider_subject, display_name, age_declared_18) VALUES ('google','mod-1','مستخدم',true) RETURNING id")).rows[0];
+    const img = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(200).fill(7)]);
+    const p = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime) VALUES ($1,$2,$3,$4) RETURNING id', [u.id, 'منشور', img, 'image/jpeg'])).rows[0];
+    await db.query('INSERT INTO post_reports (post_id, reporter_id, reason) VALUES ($1,$2,$3)', [p.id, u.id, 'user_report']);
+
+    const list = await app.inject({ method: 'GET', url: '/v1/admin/post-reports', headers: { authorization: `Bearer ${token}` } });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().data.posts[0].id).toBe(p.id);
+    expect(list.json().data.posts[0].reports).toBe(1);
+
+    const photo = await app.inject({ method: 'GET', url: `/v1/admin/post-reports/${p.id}/photo`, headers: { authorization: `Bearer ${token}` } });
+    expect(photo.statusCode).toBe(200);
+    expect(photo.headers['content-type']).toContain('image/jpeg');
+
+    const noReason = await app.inject({ method: 'POST', url: `/v1/admin/posts/${p.id}/hide`, headers: { authorization: `Bearer ${token}` }, payload: {} });
+    expect(noReason.statusCode).toBe(400);
+    const hidden = await app.inject({ method: 'POST', url: `/v1/admin/posts/${p.id}/hide`, headers: { authorization: `Bearer ${token}` }, payload: { reason: 'مخالف' } });
+    expect(hidden.statusCode).toBe(200);
+    const row = (await db.query('SELECT hidden FROM posts WHERE id=$1', [p.id])).rows[0];
+    expect(row.hidden).toBe(true);
+
+    const preview = await app.inject({ method: 'POST', url: '/v1/admin/retention', headers: { authorization: `Bearer ${token}` }, payload: { confirm: false } });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json().data.confirmed).toBe(false);
+    expect(preview.json().data.rules.every((r: any) => r.deleted === 0)).toBe(true);
+  });
+});
