@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -491,35 +492,76 @@ fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun PeerProfileDialog(peer: PeerInfo, fallbackName: String, avatar: ImageBitmap?, friendStatus: String, onFriend: () -> Unit, onBlock: () -> Unit, onDismiss: () -> Unit) {
+fun PeerProfileDialog(
+    peer: PeerInfo,
+    fallbackName: String,
+    avatar: ImageBitmap?,
+    friendStatus: String,
+    onFriend: () -> Unit,
+    onMessage: (() -> Unit)? = null,
+    onBlock: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }) },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Avatar(peer.name.ifBlank { fallbackName }, avatar, size = 84.dp)
-                Spacer(Modifier.height(10.dp))
-                if (!peer.hasProfile) Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaMuted, textAlign = TextAlign.Center)
-                else {
-                    Text(listOf(genderName(peer.gender), if (peer.age > 0) "${peer.age} سنة" else null).filterNotNull().joinToString(" · "), fontSize = 16.sp)
-                    if (peer.country != null) Text(countryName(peer.country), fontSize = 14.sp, color = MerhabaMuted)
-                    if (peer.interests.isNotEmpty()) Text("الاهتمامات: " + peer.interests.joinToString("، "), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-                }
-                Spacer(Modifier.height(12.dp))
-                if (peer.hasProfile) {
-                    val (label, enabled) = when (friendStatus) {
-                        "friends" -> ("صديق ♥" to false)
-                        "requested" -> ("تم إرسال الطلب ✓" to false)
-                        else -> ("إضافة صديق" to true)
-                    }
-                    Button(onClick = onFriend, enabled = enabled, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) { Text(label) }
-                }
-                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
-            }
-        },
+        containerColor = MerhabaCard,
+        title = null,
+        text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock) },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = MerhabaInk) } },
     )
+}
+
+/** The body of the peer profile, on its own so it can be rendered and tested outside a dialog window. */
+@Composable
+fun PeerProfileCard(
+    peer: PeerInfo,
+    fallbackName: String,
+    avatar: ImageBitmap?,
+    friendStatus: String,
+    onFriend: () -> Unit,
+    onMessage: (() -> Unit)? = null,
+    onBlock: () -> Unit,
+) {
+    val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        MerhabaRingAvatar(name, avatar, 96)
+        Spacer(Modifier.height(10.dp))
+        Text(name, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        if (!peer.hasProfile) {
+            Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                peer.gender?.let { MerhabaBadge(genderName(it), MerhabaPrimary) }
+                if (peer.age > 0) MerhabaBadge("${peer.age} سنة", MerhabaCard)
+                peer.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
+            }
+            if (peer.interests.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("الاهتمامات: " + peer.interests.joinToString("، "), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        val (label, enabled) = when (friendStatus) {
+            "friends" -> ("صديق ✓" to false)
+            "requested" -> ("تم إرسال الطلب ✓" to false)
+            "incoming" -> ("قبول طلب الصداقة" to true)
+            else -> ("إضافة صديق" to true)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onFriend, enabled = enabled, shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk),
+                colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = MerhabaInk, disabledContainerColor = MerhabaBg.copy(alpha = 0.5f), disabledContentColor = MerhabaInk),
+                modifier = Modifier.weight(1f),
+            ) { Text(label, fontWeight = FontWeight.ExtraBold) }
+            if (onMessage != null && friendStatus == "friends") {
+                OutlinedButton(onClick = onMessage, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
+            }
+        }
+        TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
+    }
 }
 
 @Composable

@@ -67,6 +67,7 @@ fun MerhabaPostsScreen(
     onMessage: (MPeer) -> Unit,
     onAddFriend: (MPeer) -> Unit,
     myCountry: String? = null,
+    requestedIds: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     var pendingImage by remember { mutableStateOf<ByteArray?>(null) }
@@ -156,6 +157,7 @@ fun MerhabaPostsScreen(
                             isFriend = p.owner != null && p.owner.id in friendIds,
                             onLike = { social.toggleLike(p) }, onComments = { social.openComments(p) },
                             onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
+                            requested = p.owner?.id?.let { it in requestedIds } == true,
                             onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) },
                             photoError = social.imageErrors.containsKey("p:${p.id}"),
                             onRetryPhoto = { social.retryImage("p:${p.id}") })
@@ -207,6 +209,7 @@ private fun PostCard(
     onLike: () -> Unit, onComments: () -> Unit, onMessage: () -> Unit, onAddFriend: () -> Unit,
     onReport: () -> Unit, onBlock: () -> Unit, onDelete: () -> Unit,
     photoError: Boolean = false, onRetryPhoto: () -> Unit = {},
+    requested: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     MerhabaCard {
@@ -221,6 +224,8 @@ private fun PostCard(
             }
             if (!p.mine && o != null) {
                 if (isFriend) TextButton(onClick = onMessage) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                // A request already sent stays visible as sent, so nobody sends it twice.
+                else if (requested) Text("تم إرسال الطلب ✓", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 10.dp))
                 else TextButton(onClick = onAddFriend) { Text("إضافة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
             }
             Box {

@@ -193,6 +193,16 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     val myPhoto by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadGooglePhoto(profile.profileImage) }
     }
+    // Coming back to the app refreshes friends, so an accepted request shows up on both sides
+    // without the user hunting for a refresh button.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) friendsTick += 1
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     LaunchedEffect(page, friendsTick) { // refresh on launch and whenever the page changes; one request, not a poll
         val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
         if (page == "friends" || page == "messages" || page == "posts") {
@@ -313,7 +323,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         friendIds = friends?.friends?.map { it.id }?.toSet() ?: emptySet(),
                         onMessage = { social.openThread(it); page = "thread" },
                         onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() },
-                        myCountry = profile.country)
+                        myCountry = profile.country,
+                        requestedIds = friends?.outgoing?.map { it.id }?.toSet() ?: emptySet())
                 }
                 "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }

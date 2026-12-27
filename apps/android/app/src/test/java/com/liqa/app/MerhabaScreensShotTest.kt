@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import com.liqa.app.ui.MerhabaFriendsScreen
 import com.liqa.app.ui.MerhabaHomeContent
 import com.liqa.app.ui.MerhabaNoticesScreen
 import com.liqa.app.ui.MerhabaMyProfileScreen
+import com.liqa.app.ui.PeerProfileDialog
 import com.liqa.app.ui.MerhabaProfileScreen
 import com.liqa.app.ui.MerhabaSignInScreen
 import com.liqa.app.ui.MerhabaSupportScreen
@@ -68,6 +70,19 @@ class MerhabaScreensShotTest {
             )
         }
         shot("m-myprofile")
+    }
+
+    @Test fun peerProfile() {
+        val peer = PeerInfo("u9", "سارة", "female", 27, "TR", listOf("سفر", "موسيقى", "قهوة"))
+        screen {
+            Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                com.liqa.app.ui.MerhabaCard {
+                    com.liqa.app.ui.PeerProfileCard(peer = peer, fallbackName = "", avatar = null, friendStatus = "none",
+                        onFriend = {}, onMessage = {}, onBlock = {})
+                }
+            }
+        }
+        shot("m-peerprofile")
     }
 
     @Test fun myProfileEmpty() {
