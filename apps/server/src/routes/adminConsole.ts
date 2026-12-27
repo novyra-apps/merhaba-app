@@ -438,6 +438,8 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
 let token = sessionStorage.getItem('merhaba_admin_token') || null;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Gender comes from the app as male/female; the console speaks Arabic.
+const gLabel = (g) => (g === 'male' ? 'ذكر' : g === 'female' ? 'أنثى' : (g ? String(g) : '—'));
 function show(html, cls) { $('#loginErr').className = cls || 'err'; $('#loginErr').innerHTML = html; }
 
 async function api(path, opts) {
@@ -466,7 +468,7 @@ async function load() {
     alertBox.classList.remove('hide');
   } else { alertBox.classList.add('hide'); }
   const u = await api('/v1/admin/users?limit=15');
-  const rows = (Array.isArray(u) ? u : (u.users || u.items || [])).map((x) => '<tr><td>' + esc(x.displayName || x.display_name || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc((x.createdAt || x.created_at || '').slice(0, 10)) + '</td></tr>');
+  const rows = (Array.isArray(u) ? u : (u.users || u.items || [])).map((x) => '<tr><td>' + esc(x.displayName || x.display_name || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(gLabel(x.gender)) + '</td><td>' + esc((x.createdAt || x.created_at || '').slice(0, 10)) + '</td></tr>');
   $('#users tbody').innerHTML = rows.join('') || '<tr><td colspan="4" class="k">لا مستخدمين بعد</td></tr>';
 }
 
@@ -644,7 +646,7 @@ async function loadUsers() {
   const u = await api(qs);
   const list = Array.isArray(u) ? u : (u.users || []);
   $('#users tbody').innerHTML = list.map((x) =>
-    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.displayName || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(x.gender || '—') + '</td><td>' + esc(String(x.createdAt || '').slice(0, 10)) + '</td></tr>'
+    '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.displayName || '—') + '</td><td>' + esc(x.country || '—') + '</td><td>' + esc(gLabel(x.gender)) + '</td><td>' + esc(String(x.createdAt || '').slice(0, 10)) + '</td></tr>'
   ).join('') || '<tr><td colspan="4" class="k">لا نتائج</td></tr>';
   $('#users tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openUser(tr.dataset.id));
 }
@@ -684,7 +686,7 @@ async function loadMore() {
   const st = await api('/v1/admin/settings');
   const list = Array.isArray(st) ? st : [];
   $('#setList tbody').innerHTML = list.map((x) =>
-    '<tr><td>' + esc(x.key) + (x.critical ? ' ⚠' : '') + '</td><td style="direction:ltr;text-align:left">' + esc(JSON.stringify(x.value)) + '</td><td>' + esc(String(x.updatedAt || '').slice(0, 10)) + '</td></tr>'
+    '<tr><td>' + esc(x.key) + (x.critical ? ' ⚠' : '') + '</td><td style="direction:ltr;text-align:left">' + esc(x.value == null ? '—' : JSON.stringify(x.value)) + '</td><td>' + esc(String(x.updatedAt || '').slice(0, 10)) + '</td></tr>'
   ).join('') || '<tr><td colspan="3" class="k">لا إعدادات</td></tr>';
 }
 
