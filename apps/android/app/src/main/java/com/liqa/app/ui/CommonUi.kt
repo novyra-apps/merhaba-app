@@ -79,3 +79,10 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
         Column(Modifier.padding(14.dp), content = content)
     }
 }
+
+
+/** Language code ("ar", "en") as its Arabic name, falling back to the code itself. */
+fun langName(code: String?): String {
+    if (code.isNullOrBlank()) return ""
+    return java.util.Locale(code).getDisplayLanguage(java.util.Locale("ar")).ifBlank { code }
+}

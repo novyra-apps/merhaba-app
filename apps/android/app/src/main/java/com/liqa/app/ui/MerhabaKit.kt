@@ -185,10 +185,11 @@ fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = t
 /** Quiet secondary action, same pill shape. */
 @Composable
 fun MerhabaGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, icon: ImageVector? = null) {
+    // Ghost actions sit on the purple canvas: a cream outline and cream text, unless it is a danger action.
     OutlinedButton(
-        onClick = onClick, shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (danger) MaterialTheme.colorScheme.error.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline),
+        onClick = onClick, shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (danger) MerhabaDanger else MerhabaOnBg),
+        border = androidx.compose.foundation.BorderStroke(2.dp, if (danger) MerhabaDanger else MerhabaOnBg.copy(alpha = 0.85f)),
         contentPadding = PaddingValues(vertical = 13.dp),
         modifier = modifier.fillMaxWidth().height(50.dp),
     ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -322,11 +323,11 @@ fun MerhabaBadge(text: String, color: Color = MerhabaGold) {
 
 /** Section label with a small gold tick, used to organize lists and forms. */
 @Composable
-fun MerhabaSectionTitle(text: String, modifier: Modifier = Modifier) {
+fun MerhabaSectionTitle(text: String, modifier: Modifier = Modifier, color: Color = MerhabaOnBg) {
     Row(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(MerhabaGold))
+        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(color))
         Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = color)
     }
 }
 

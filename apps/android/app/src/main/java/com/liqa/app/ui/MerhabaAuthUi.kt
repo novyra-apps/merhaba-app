@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MProfile
+import com.liqa.app.flagEmoji
 import org.json.JSONObject
 
 /** Google-only sign-in with the 18+ declaration. The button stays disabled until the box is ticked. */
@@ -130,29 +131,40 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
     val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
     MerhabaCanvas {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            MerhabaScreenHeader(if (firstTime) "أكمل ملفك الشخصي" else "ملفي الشخصي", onBack = null)
+            MerhabaScreenHeader(if (firstTime) "أكمل ملفك الشخصي" else "حسابي", onBack = null)
             Spacer(Modifier.height(4.dp))
-            // Hero: ring avatar + current facts
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                MerhabaRingAvatar(profile.displayName, null, 84)
-                Spacer(Modifier.height(10.dp))
-                Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.titleLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    profile.country?.let { MerhabaBadge(countryName(it), MerhabaPrimary) }
-                    profile.language?.let { MerhabaBadge(it, MerhabaGold) }
-                    profile.gender?.let { MerhabaBadge(genderName(it), MerhabaMuted) }
+            // Hero card: avatar, name and the facts, as in the reference.
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk)
+                        Spacer(Modifier.height(2.dp))
+                        val where = listOfNotNull(
+                            profile.country?.let { countryName(it) },
+                            profile.language?.let { langName(it) },
+                        ).joinToString(" · ")
+                        if (where.isNotBlank()) Text(where, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaPrimary) }
+                            profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
+                        }
+                    }
+                    MerhabaRingAvatar(profile.displayName, null, 78)
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            MerhabaSectionTitle("معلومات أساسية")
+            Spacer(Modifier.height(4.dp))
+            // The form lives on a cream card: text fields are transparent, so they need a light surface.
+            MerhabaCard {
+            MerhabaSectionTitle("معلومات أساسية", color = MerhabaInk)
             OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(bio, { bio = it.take(280) }, label = { Text("نبذة (اختياري)") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, modifier = Modifier.fillMaxWidth())
-            MerhabaSectionTitle("الموقع واللغة")
+            MerhabaSectionTitle("الموقع واللغة", color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(country, { country = it.take(2).uppercase() }, label = { Text("البلد (TR)") }, singleLine = true, modifier = Modifier.weight(1f))
                 OutlinedTextField(language, { language = it.take(3).lowercase() }, label = { Text("اللغة (ar)") }, singleLine = true, modifier = Modifier.weight(1f))
             }
-            MerhabaSectionTitle("الجنس والخصوصية")
+            MerhabaSectionTitle("الجنس والخصوصية", color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("male" to "ذكر", "female" to "أنثى", "other" to "آخر").forEach { (k, l) ->
                     FilterChip(selected = gender == k, onClick = { gender = k }, label = { Text(l) })
@@ -160,14 +172,15 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("أظهر جنسي للآخرين", fontSize = 14.sp)
-                    Text("إذا أطفيتها ما بيشوفها أحد بملفك", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("أظهر جنسي للآخرين", fontSize = 14.sp, color = MerhabaInk)
+                    Text("إذا أطفيتها ما بيشوفها أحد بملفك", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
                 }
                 Switch(checked = visible, onCheckedChange = { visible = it }, colors = SwitchDefaults.colors(checkedTrackColor = MerhabaPrimary))
             }
-            MerhabaSectionTitle("الاهتمامات")
+            MerhabaSectionTitle("الاهتمامات", color = MerhabaInk)
             OutlinedTextField(interests, { interests = it.take(200) }, label = { Text("الاهتمامات (مفصولة بفاصلة)") }, leadingIcon = { Icon(Icons.Filled.Star, null) }, modifier = Modifier.fillMaxWidth())
-            if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+            if (error != null) Text(error, color = MerhabaDanger, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
             MerhabaPrimaryButton("حفظ", {
                 onInterests(interests.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() })

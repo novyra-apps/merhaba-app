@@ -423,17 +423,24 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.take(500) },
-                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp) },
+                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.5f)) },
                     modifier = Modifier.weight(1f), maxLines = 3,
                     shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MerhabaCard, unfocusedContainerColor = MerhabaCard,
+                        focusedTextColor = MerhabaInk, unfocusedTextColor = MerhabaInk,
+                        focusedBorderColor = MerhabaInk, unfocusedBorderColor = MerhabaInk.copy(alpha = 0.6f),
+                        cursorColor = MerhabaInk,
+                    ),
                 )
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(if (text.isNotBlank()) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.size(50.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (text.isNotBlank()) MerhabaPrimary else MerhabaCard)
+                        .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape)
                         .clickable(enabled = text.isNotBlank()) { view2.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); social.send(text); text = "" },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = MerhabaInk.copy(alpha = if (text.isNotBlank()) 1f else 0.4f), modifier = Modifier.size(20.dp)) }
             }
         }
     }
