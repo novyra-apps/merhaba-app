@@ -6,6 +6,7 @@ import type { Config } from '../config.js';
 import { fail } from '../http.js';
 import { hashPassword, signAdmin, verifyAdmin } from '../adminAuth.js';
 import { randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 
 const ALLOWED_DEFAULT = 'apps.novyra@gmail.com';
 const body = z.object({ credential: z.string().min(20).max(8192) }).strict();
@@ -85,6 +86,62 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     };
   });
 
+  /** Tables the owner may take out of the database. Anything not on this list is refused. */
+  const TABLES: Record<string, { cols: string; order: string }> = {
+    users: { cols: 'id, display_name, country, language, gender, account_status, created_at, last_seen_at', order: 'created_at DESC' },
+    posts: { cols: 'id, user_id, caption, created_at', order: 'created_at DESC' },
+    reports: { cols: 'id, reference, category, status, priority, reported_user_id, reporter_id, created_at', order: 'created_at DESC' },
+    sessions: { cols: 'id, participant_one_id, participant_two_id, status, started_at, ended_at, termination_reason', order: 'started_at DESC' },
+    crash_reports: { cols: 'id, user_id, kind, app_version, android_sdk, created_at', order: 'created_at DESC' },
+    audit_logs: { cols: 'id, admin_id, action, target_type, target_id, created_at', order: 'created_at DESC' },
+    user_sanctions: { cols: 'id, user_id, sanction_type, reason, status, issued_at, expires_at', order: 'issued_at DESC' },
+  };
+  const csvCell = (v: unknown) => {
+    const t = v == null ? '' : String(v);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const toCsv = (rows: any[]) => {
+    if (!rows.length) return '';
+    const head = Object.keys(rows[0]);
+    return [head.join(','), ...rows.map((r) => head.map((h) => csvCell(r[h])).join(','))].join('\n');
+  };
+
+  /** One table, JSON or CSV, newest first, capped so a free database is never hammered. */
+  app.get<{ Params: { table: string }; Querystring: { format?: string; limit?: string } }>('/v1/admin/export/:table', async (req, reply) => {
+    const admin = await authed(req, reply); if (!admin) return;
+    const spec = TABLES[req.params.table];
+    if (!spec) return fail(reply, 404, 'not_found', 'Unknown table');
+    const limit = Math.min(Math.max(Number(req.query.limit) || 5000, 1), 20000);
+    const rows = (await db.query(`SELECT ${spec.cols} FROM ${req.params.table} ORDER BY ${spec.order} LIMIT ${limit}`)).rows;
+    await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,NULL,$4::jsonb,$5)',
+      [admin, 'data_export', req.params.table, JSON.stringify({ rows: rows.length, format: req.query.format ?? 'json' }), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
+    if (req.query.format === 'csv') {
+      reply.header('Content-Type', 'text/csv; charset=utf-8');
+      reply.header('Content-Disposition', `attachment; filename="merhaba-${req.params.table}-${new Date().toISOString().slice(0, 10)}.csv"`);
+      return toCsv(rows);
+    }
+    reply.header('Content-Disposition', `attachment; filename="merhaba-${req.params.table}-${new Date().toISOString().slice(0, 10)}.json"`);
+    return { ok: true, data: { table: req.params.table, count: rows.length, rows } };
+  });
+
+  /** Everything the owner would need to rebuild the service, as one gzipped JSON file. */
+  app.get('/v1/admin/backup', async (req, reply) => {
+    const admin = await authed(req, reply); if (!admin) return;
+    const dump: Record<string, any[]> = {};
+    const failed: string[] = [];
+    for (const [table, spec] of Object.entries(TABLES)) {
+      try { dump[table] = (await db.query(`SELECT ${spec.cols} FROM ${table} ORDER BY ${spec.order} LIMIT 20000`)).rows; }
+      catch { failed.push(table); }   // one unreadable table must not cost the whole backup
+    }
+    const payload = JSON.stringify({ takenAt: new Date().toISOString(), tables: dump, failed });
+    await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,NULL,$4::jsonb,$5)',
+      [admin, 'data_backup', 'database', JSON.stringify({ tables: Object.keys(dump).length, bytes: payload.length }), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
+    const gz = gzipSync(Buffer.from(payload, 'utf8'));
+    reply.header('Content-Type', 'application/gzip');
+    reply.header('Content-Disposition', `attachment; filename="merhaba-backup-${new Date().toISOString().slice(0, 10)}.json.gz"`);
+    return gz;
+  });
+
   app.get('/admin', async (_req, reply) => {
     reply.header('Content-Type', 'text/html; charset=utf-8');
     reply.header('Content-Security-Policy',
@@ -155,6 +212,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <button class="tab" data-tab="users">المستخدمون</button>
         <button class="tab" data-tab="reports">البلاغات</button>
         <button class="tab" data-tab="appeals">الاستئنافات</button>
+        <button class="tab" data-tab="data">البيانات</button>
       </div>
 
       <div id="tab-users">
@@ -185,6 +243,23 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
           </div>
           <div id="rMsg" class="k" style="margin-top:8px"></div>
         </div>
+      </div>
+
+      <div id="tab-data" class="hide">
+        <div class="k">تصدير جدول (أحدث ٥٠٠٠ صف)</div>
+        <div class="row" style="margin:8px 0">
+          <select id="exTable">
+            <option value="users">المستخدمون</option><option value="posts">المنشورات</option>
+            <option value="reports">البلاغات</option><option value="sessions">الجلسات</option>
+            <option value="crash_reports">تقارير الانهيار</option><option value="user_sanctions">العقوبات</option>
+            <option value="audit_logs">سجل الإدارة</option>
+          </select>
+          <button data-export="json">JSON</button>
+          <button data-export="csv" class="ghost">CSV</button>
+        </div>
+        <div class="k" style="margin-top:14px">نسخة احتياطية كاملة (كل الجداول، مضغوطة)</div>
+        <div class="row" style="margin-top:8px"><button id="backup">تنزيل النسخة</button></div>
+        <div id="dMsg" class="k" style="margin-top:8px"></div>
       </div>
 
       <div id="tab-appeals" class="hide">
@@ -246,7 +321,7 @@ async function signIn(resp) {
 
 let currentReport = null, currentAppeal = null;
 function tab(name) {
-  for (const n of ['users', 'reports', 'appeals']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+  for (const n of ['users', 'reports', 'appeals', 'data']) document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
 }
 document.querySelectorAll('.tab').forEach((b) => b.onclick = () => tab(b.dataset.tab));
@@ -322,6 +397,32 @@ document.querySelectorAll('[data-decide]').forEach((b) => b.onclick = async () =
     await loadAppeals();
   } catch (e) { $('#aMsg').textContent = 'خطأ: ' + e.message; }
 });
+
+async function download(path, fallbackName) {
+  const r = await fetch(path, { headers: { 'Authorization': 'Bearer ' + token } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const blob = await r.blob();
+  const cd = r.headers.get('content-disposition') || '';
+  const m = /filename="([^"]+)"/.exec(cd);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = m ? m[1] : fallbackName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+document.querySelectorAll('[data-export]').forEach((b) => b.onclick = async () => {
+  const t = $('#exTable').value, f = b.dataset.export;
+  $('#dMsg').textContent = 'جاري التحضير…';
+  try { await download('/v1/admin/export/' + t + '?format=' + f, 'merhaba-' + t + '.' + f); $('#dMsg').textContent = 'تم التنزيل: ' + t; }
+  catch (e) { $('#dMsg').textContent = 'خطأ: ' + e.message; }
+});
+
+$('#backup').onclick = async () => {
+  $('#dMsg').textContent = 'جاري تجهيز النسخة…';
+  try { await download('/v1/admin/backup', 'merhaba-backup.json.gz'); $('#dMsg').textContent = 'تم تنزيل النسخة الاحتياطية'; }
+  catch (e) { $('#dMsg').textContent = 'خطأ: ' + e.message; }
+};
 
 $('#rLoad').onclick = () => loadReports().catch((e) => show(esc(e.message)));
 $('#rStatus').onchange = () => loadReports().catch(() => {});

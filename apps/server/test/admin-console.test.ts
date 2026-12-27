@@ -66,3 +66,29 @@ describe('admin console', () => {
     expect(r.body).toContain('لوحة تحكم مرحبا');
   });
 });
+
+describe('admin console data tools', () => {
+  it('exports a whitelisted table and refuses the rest', async () => {
+    const token = (await login(OWNER)).json().data.token as string;
+    const bad = await app.inject({ method: 'GET', url: '/v1/admin/export/admin_users', headers: { authorization: `Bearer ${token}` } });
+    expect(bad.statusCode).toBe(404);
+    const csv = await app.inject({ method: 'GET', url: '/v1/admin/export/users?format=csv', headers: { authorization: `Bearer ${token}` } });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    const json = await app.inject({ method: 'GET', url: '/v1/admin/export/reports', headers: { authorization: `Bearer ${token}` } });
+    expect(json.statusCode).toBe(200);
+    expect(json.json().data.table).toBe('reports');
+    const logged = (await db.query("SELECT count(*) n FROM audit_logs WHERE action='data_export'")).rows as any[];
+    expect(Number(logged[0].n)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('produces a gzipped backup', async () => {
+    const token = (await login(OWNER)).json().data.token as string;
+    const r = await app.inject({ method: 'GET', url: '/v1/admin/backup', headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toContain('gzip');
+    expect(r.rawPayload.length).toBeGreaterThan(20);
+    expect(r.rawPayload[0]).toBe(0x1f);   // gzip magic
+    expect(r.rawPayload[1]).toBe(0x8b);
+  });
+});
