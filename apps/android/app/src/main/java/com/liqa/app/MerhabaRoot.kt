@@ -26,7 +26,15 @@ object MerhabaSession {
     @Volatile private var api: MerhabaApi? = null
     fun api(context: Context): MerhabaApi? {
         if (BuildConfig.MERHABA_API_URL.isEmpty()) return null
-        return api ?: synchronized(this) { api ?: MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext)).also { api = it } }
+        return api ?: synchronized(this) {
+            api ?: try {
+                MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext)).also { api = it }
+            } catch (t: Throwable) {
+                // Building the HTTP client must never be able to kill the app at launch.
+                CrashGuard.mark("api_init_fail_" + t.javaClass.simpleName)
+                null
+            }
+        }
     }
 }
 
@@ -35,7 +43,16 @@ object MerhabaSession {
 fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     val ctx = LocalContext.current
     CrashGuard.crumb(ctx, "consent_check")
-    val model = remember { MerhabaAuthModel(MerhabaSession.api(ctx)!!, Executors.newSingleThreadExecutor()).also { it.start() } }
+    val sessionApi = remember { MerhabaSession.api(ctx) }
+    val model = remember {
+        sessionApi?.let { a -> MerhabaAuthModel(a, Executors.newSingleThreadExecutor()).also { it.start() } }
+    }
+    if (model == null) {
+        // No client at all: show the plain sign-in screen instead of crashing on a null.
+        CrashGuard.crumb(ctx, "api_unavailable")
+        MerhabaSignInScreen(false, "تعذّر تجهيز الاتصال بالخادم. أعد فتح التطبيق.") { }
+        return
+    }
     CrashGuard.crumb(ctx, "auth_start")
     CrashGuard.crumb(ctx, "gms_" + runCatching { ctx.packageManager.getPackageInfo("com.google.android.gms", 0).versionName }.getOrNull())
     CrashGuard.crumb(ctx, "google_client_build")

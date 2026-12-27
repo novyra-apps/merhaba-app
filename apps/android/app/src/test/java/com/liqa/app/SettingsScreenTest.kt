@@ -19,7 +19,7 @@ class SettingsScreenTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun settingsShowTheSwitchAndTheEmptyBlockList() {
-        val social = MerhabaSocial({ null }) { it() }
+        val social = MerhabaSocial({ null }, { it() })
         rule.setContent { MerhabaTheme { MerhabaSettingsScreen(social, {}, {}) } }
         rule.waitForIdle()
         rule.onNodeWithText("الإعدادات").assertExists()

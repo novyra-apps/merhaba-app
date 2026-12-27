@@ -52,7 +52,12 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
 
     fun start() {
         state = MState.Busy
-        safe("start") { if (!api.health()) state = MState.Offline else restore() }
+        safe("start") {
+            CrashGuard.mark("auth_health_begin")
+            val up = api.health()
+            CrashGuard.mark("auth_health_" + if (up) "ok" else "down")
+            if (!up) state = MState.Offline else { CrashGuard.mark("auth_restore_call_begin"); restore() }
+        }
     }
 
     fun saveInterests(list: List<String>) {

@@ -30,7 +30,7 @@ class PostsFeedRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun social(posts: List<MPost>, imgs: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap()) =
-        MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        MerhabaSocial({ null }, { it() }).also { it.seedPostsForPreview(posts, imgs) }
 
     private val sara = MPeer("u1", "Sara", "مرحبا", "TR", "ar", "female", null)
 
@@ -76,7 +76,7 @@ class PostsFeedRenderTest {
 /** The decode budget: big photos must be sampled down, small ones left alone. */
 class PhotoSampleTest {
     @org.junit.Test fun samplesLargePhotosDownToScreenSize() {
-        val s = MerhabaSocial({ null }) { it() }
+        val s = MerhabaSocial({ null }, { it() })
         org.junit.Assert.assertEquals(1, s.sampleFor(1080, 800))
         org.junit.Assert.assertEquals(2, s.sampleFor(2160, 1600))
         org.junit.Assert.assertEquals(2, s.sampleFor(4000, 3000))   // 2000px long edge, still >= 1080
@@ -131,7 +131,7 @@ class PostsArabicLocaleTest {
                 "2026-12-2${i % 9}T0${i % 9}:15:00.000Z", i % 7, i % 2 == 0, i % 3, i % 6 == 0)
         }
         val imgs = posts.associate { "p:${it.id}" to bmp } + posts.mapNotNull { it.owner?.id }.associate { "u:$it" to bmp }
-        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        val social = MerhabaSocial({ null }, { it() }).also { it.seedPostsForPreview(posts, imgs) }
         rule.setContent { MerhabaTheme { MerhabaPostsScreen(social, setOf("u1", "u2"), {}, {}) } }
         rule.waitForIdle()
         // Nothing thrown: the screen composed, measured and laid out with the Arabic locale active.
@@ -146,7 +146,7 @@ class PostsArabicLocaleTest {
             MPost("", null, "ج", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
             MPost("", null, "د", "2026-12-12T06:00:00.000Z", 0, false, 0, false),
         )
-        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(dup, emptyMap()) }
+        val social = MerhabaSocial({ null }, { it() }).also { it.seedPostsForPreview(dup, emptyMap()) }
         rule.setContent { MerhabaTheme { MerhabaPostsScreen(social, emptySet(), {}, {}) } }
         rule.waitForIdle()
         rule.onNodeWithText("المنشورات").assertExists()

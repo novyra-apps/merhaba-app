@@ -47,7 +47,7 @@ class PostsNavFlowTest {
         val bmp = Bitmap.createBitmap(900, 700, Bitmap.Config.ARGB_8888).asImageBitmap()
         val posts = feed()
         val imgs = posts.associate { "p:${it.id}" to bmp }
-        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        val social = MerhabaSocial({ null }, { it() }).also { it.seedPostsForPreview(posts, imgs) }
         val page = androidx.compose.runtime.mutableStateOf("home")
         rule.setContent {
             MerhabaTheme {
@@ -87,7 +87,7 @@ class PostsNavFlowTest {
         val bmp = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).asImageBitmap()
         val posts = feed()
         val imgs = posts.associate { "p:${it.id}" to bmp }
-        val social = MerhabaSocial({ null }) { it() }.also { it.seedPostsForPreview(posts, imgs) }
+        val social = MerhabaSocial({ null }, { it() }).also { it.seedPostsForPreview(posts, imgs) }
         val page = androidx.compose.runtime.mutableStateOf("home")
         val restorer = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restorer.setContent {
@@ -121,7 +121,7 @@ class PostsNavFlowTest {
 
     @Test fun threadWithRepeatedMessageIdsRenders() {
         val peer = MPeer("u2", "ليان", "مرحبا", "SA", "ar", "female", null)
-        val social = MerhabaSocial({ null }) { it() }.also {
+        val social = MerhabaSocial({ null }, { it() }).also {
             it.seedThreadForPreview(peer, listOf(
                 MMessage(1, true, "أهلاً", "2026-12-12T06:00:00.000Z"),
                 MMessage(1, false, "هلا", "2026-12-12T06:01:00.000Z"),
