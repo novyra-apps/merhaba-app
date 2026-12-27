@@ -46,13 +46,22 @@ object CrashGuard {
     /**
      * Last abnormal process exit reported by the system (API 30+), including
      * the native tombstone text for native crashes. Shown once per exit.
+     *
+     * Blocking: asks the system server for exit history and reads the exit trace
+     * stream, which for an ANR is megabytes. Never call it on the main thread
+     * (that is what turned one bad exit into a boot-time ANR); use
+     * [lastAbnormalExitAsync] from the UI and keep the result cached.
      */
     fun lastAbnormalExit(context: Context): String? {
         if (Build.VERSION.SDK_INT < 30) return null
         val prefs = context.getSharedPreferences("crash_guard", Context.MODE_PRIVATE)
         val shownUpTo = prefs.getLong("shown_up_to", 0L)
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 5) ?: return null
+        val exits = try {
+            am.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+        } catch (_: Throwable) {
+            null
+        } ?: return null
         val interesting = setOf(
             ApplicationExitInfo.REASON_SIGNALED,
             ApplicationExitInfo.REASON_LOW_MEMORY,
@@ -73,12 +82,46 @@ object CrashGuard {
             .append(" importance=").append(latest.importance).append('\n')
         latest.description?.let { sb.append("desc: ").append(it).append('\n') }
         try {
+            // Bounded read: an ANR trace can be several megabytes and reading it all
+            // stalls whoever is waiting, so stop at what we actually display.
             latest.traceInputStream?.use { stream ->
-                sb.append(stream.readBytes().toString(Charsets.UTF_8).take(12000))
+                val buf = ByteArray(12288)
+                var n = 0
+                while (n < buf.size) {
+                    val read = stream.read(buf, n, buf.size - n)
+                    if (read <= 0) break
+                    n += read
+                }
+                sb.append(String(buf, 0, n, Charsets.UTF_8))
             }
         } catch (_: Exception) {
         }
         return sb.toString()
+    }
+
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "crashguard-io").apply { isDaemon = true }
+    }
+
+    @Volatile private var exitLoaded = false
+    @Volatile private var exitCache: String? = null
+
+    /**
+     * [lastAbnormalExit] off the main thread, read at most once per process.
+     * The callback runs on the main thread; a null result means nothing to report.
+     */
+    fun lastAbnormalExitAsync(context: Context, onResult: (String?) -> Unit) {
+        if (exitLoaded) {
+            onResult(exitCache)
+            return
+        }
+        val app = context.applicationContext
+        io.execute {
+            val value = synchronized(this) {
+                if (exitLoaded) exitCache else lastAbnormalExit(app).also { exitCache = it; exitLoaded = true }
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { onResult(value) }
+        }
     }
 
     private fun reasonName(reason: Int): String = when (reason) {

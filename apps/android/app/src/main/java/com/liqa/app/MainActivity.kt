@@ -43,6 +43,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.liqa.app.ui.CallScreen
 import com.liqa.app.ui.HomeScreen
 import com.liqa.app.ui.LiqaTheme
@@ -62,16 +64,30 @@ class MainActivity : ComponentActivity() {
         CrashGuard.install(this)
         CrashGuard.crumb(this, "app_start")
         Diag.init(this)
+        CrashGuard.crumb(this, "boot_diag")
         CrashGuard.peek(this)?.let { Diag.uploadCrash(it) }
-        // Record why the previous run died while we are still alive enough to write it down.
-        CrashGuard.lastAbnormalExit(this)?.lineSequence()?.firstOrNull()?.let { CrashGuard.crumb(this, "prev_exit:" + it.take(80)) }
+        // Record why the previous run died, off the main thread: the exit history and its
+        // trace stream are slow (an ANR trace is megabytes), and doing that inline here is
+        // what made the run after a bad exit hang at boot too.
+        CrashGuard.lastAbnormalExitAsync(this) { line ->
+            line?.lineSequence()?.firstOrNull()?.let { CrashGuard.crumb(applicationContext, "prev_exit:" + it.take(80)) }
+        }
         Diag.event("app_start")
         NoticePoll.schedule(this)
+        CrashGuard.crumb(this, "boot_ui")
         setContent {
             val appCtx = LocalContext.current
             // peek, not take: a dismissed dialog must not throw the only trace away. It stays until the
             // user actually sends it, and a compact button on the shell keeps it reachable.
-            val crash = remember { mutableStateOf(listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx)).joinToString("\n\n").ifEmpty { null }) }
+            val crash = remember { mutableStateOf<String?>(null) }
+            // Built off the main thread, after the first frame, so the dialog never delays boot.
+            LaunchedEffect(Unit) {
+                val built = withContext(Dispatchers.IO) {
+                    listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
+                        .joinToString("\n\n").ifEmpty { null }
+                }
+                if (built != null) crash.value = built
+            }
             crash.value?.let { trace ->
                 AlertDialog(
                     onDismissRequest = { /* stays until he picks a button: this build exists to get the reason */ },
@@ -168,7 +184,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     LaunchedEffect(Unit) {
         if (!Push.configured()) return@LaunchedEffect
         if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        MerhabaSession.api(ctx)?.let { Push.register(ctx, it) }
+        // Firebase init and the token fetch touch disk and play services: keep them off the main thread.
+        withContext(Dispatchers.IO) { MerhabaSession.api(ctx)?.let { Push.register(ctx, it) } }
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {
