@@ -10,6 +10,8 @@ const schema = z.object({
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   /** Requests per minute per IP across the API. 0 turns the limiter off (default in tests). Auth and admin login have stricter fixed limits. */
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).optional(),
+  /** Google accounts allowed into the web console, comma separated. Defaults to the owner's own account. */
+  ADMIN_EMAILS: z.string().optional(),
   /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */
   TRUST_PROXY: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

@@ -10,6 +10,7 @@ import { noticeRoutes } from './routes/notices.js';
 import { fcmSender, setPushSender } from './notify.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminOpsRoutes } from './routes/adminOps.js';
+import { adminConsoleRoutes } from './routes/adminConsole.js';
 import { blockRoutes } from './routes/blocks.js';
 import { friendRoutes } from './routes/friends.js';
 import { matchHistoryRoutes } from './routes/matchHistory.js';
@@ -32,8 +33,9 @@ export function buildApp(cfg: Config, deps?: Deps) {
   });
   // Security headers on every response. The API serves JSON only.
   app.addHook('onSend', async (_req, reply) => {
-    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer')
-      .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer');
+    // The admin console is a real page and sets its own policy; every API answer stays JSON-only.
+    if (!reply.hasHeader('Content-Security-Policy')) reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'no-store');
   });
   // Post photos upload as a raw byte stream (see routes/posts.ts); JSON stays the default everywhere else.
@@ -60,6 +62,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
     if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
     let liveRef: { online: () => number; queued: () => number } | null = null;
     adminOpsRoutes(app, deps.db, cfg.JWT_SECRET, () => liveRef);
+    // The web console: a Google-only sign-in for the owner and the page itself.
+    adminConsoleRoutes(app, deps.db, deps.google, cfg);
     if (cfg.FCM_SERVICE_ACCOUNT_JSON) setPushSender(fcmSender(cfg.FCM_SERVICE_ACCOUNT_JSON));
     noticeRoutes(app, deps.db, cfg.JWT_SECRET);
     authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
