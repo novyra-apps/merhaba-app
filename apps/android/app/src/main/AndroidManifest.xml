@@ -24,7 +24,8 @@
         <activity
             android:name="androidx.activity.ComponentActivity"
             android:exported="false"
-            tools:node="merge" />
+            tools:node="merge"
+            tools:replace="android:exported" />
 
         <activity
             android:name=".MainActivity"
