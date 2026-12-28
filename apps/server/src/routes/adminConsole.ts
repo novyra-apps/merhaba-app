@@ -691,18 +691,21 @@ async function loadMore() {
   $('#ovGrid').innerHTML = cells.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
   try {
     const d = await api('/v1/admin/daily');
-    const u = d.users, se = d.sessions, c = d.content, i = d.issues;
-    const cells2 = [['مستخدمون', u.total], ['جدد ٢٤س', u.new24], ['نشطون ٢٤س', u.active24],
-      ['جلسات اليوم', se.today], ['متوسط المدة', se.avgSeconds + ' ث'], ['فاشلة ٢٤س', se.failed24],
-      ['منشورات ٢٤س', c.posts24], ['رسائل ٢٤س', c.messages24],
-      ['بلاغات مفتوحة', i.reportsOpen], ['انهيارات ٢٤س', i.crashes24], ['حذف معلّق', u.pendingDeletion]];
+    // the API returns Postgres-shaped keys (all lowercase); accept both shapes
+    const g = (o, k) => { const v = o[k] !== undefined ? o[k] : o[k.toLowerCase()]; return v === undefined || v === null ? '—' : v; };
+    const u = d.users || {}, se = d.sessions || {}, c = d.content || {}, i = d.issues || {};
+    const cells2 = [['مستخدمون', g(u, 'total')], ['جدد ٢٤س', g(u, 'new24')], ['نشطون ٢٤س', g(u, 'active24')],
+      ['جلسات اليوم', g(se, 'today')], ['متوسط المدة', g(se, 'avgSeconds') + ' ث'], ['فاشلة ٢٤س', g(se, 'failed24')],
+      ['منشورات ٢٤س', g(c, 'posts24')], ['رسائل ٢٤س', g(c, 'messages24')],
+      ['بلاغات مفتوحة', g(i, 'reportsOpen')], ['انهيارات ٢٤س', g(i, 'crashes24')], ['حذف معلّق', g(u, 'pendingDeletion')]];
     $('#dailyGrid').innerHTML = cells2.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
-    window.__dailyText = 'تقرير مرحبا — ' + new Date(d.generatedAt).toLocaleString('ar') + String.fromCharCode(10)
-      + 'مستخدمون: ' + u.total + ' (جدد ٢٤س ' + u.new24 + ' · نشطون ' + u.active24 + ')' + String.fromCharCode(10)
-      + 'جلسات اليوم: ' + se.today + ' · متوسط ' + se.avgSeconds + ' ث · فاشلة ٢٤س ' + se.failed24 + String.fromCharCode(10)
-      + 'محتوى ٢٤س: منشورات ' + c.posts24 + ' · تعليقات ' + c.comments24 + ' · رسائل ' + c.messages24 + String.fromCharCode(10)
-      + 'بلاغات مفتوحة: ' + i.reportsOpen + ' (٢٤س ' + i.reports24 + ') · انهيارات ٢٤س: ' + i.crashes24
-      + (d.crashesByVersion && d.crashesByVersion.length ? ' (' + d.crashesByVersion.map((v) => v.app_version + ':' + v.n).join(' · ') + ')' : '');
+    const N = String.fromCharCode(10);
+    const vb = (d.crashesByVersion || []).map((v) => v.app_version + ':' + v.n).join(' · ');
+    window.__dailyText = 'تقرير مرحبا — ' + new Date(d.generatedAt).toLocaleString('ar') + N
+      + 'مستخدمون: ' + g(u, 'total') + ' (جدد ٢٤س ' + g(u, 'new24') + ' · نشطون ' + g(u, 'active24') + ')' + N
+      + 'جلسات اليوم: ' + g(se, 'today') + ' · متوسط ' + g(se, 'avgSeconds') + ' ث · فاشلة ٢٤س ' + g(se, 'failed24') + N
+      + 'محتوى ٢٤س: منشورات ' + g(c, 'posts24') + ' · تعليقات ' + g(c, 'comments24') + ' · رسائل ' + g(c, 'messages24') + N
+      + 'بلاغات مفتوحة: ' + g(i, 'reportsOpen') + ' (٢٤س ' + g(i, 'reports24') + ') · انهيارات ٢٤س: ' + g(i, 'crashes24') + (vb ? ' (' + vb + ')' : '');
   } catch (e) { $('#dailyGrid').innerHTML = '<div class="k">تعذّر تحميل التقرير اليومي</div>'; }
   const st = await api('/v1/admin/settings');
   const list = Array.isArray(st) ? st : [];
