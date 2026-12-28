@@ -19,6 +19,7 @@ import { chatRoutes } from './routes/chats.js';
 import { crashReportRoutes } from './routes/crashReports.js';
 import { coinRoutes } from './routes/coins.js';
 import { inviteRoutes } from './routes/invites.js';
+import { legalRoutes } from './routes/legal.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
 import { RateLimiter } from './ratelimit.js';
@@ -87,6 +88,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
     coinRoutes(app, deps.db, cfg.JWT_SECRET);
     inviteRoutes(app, deps.db, cfg.JWT_SECRET);
+    legalRoutes(app);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');

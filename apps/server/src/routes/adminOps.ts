@@ -79,6 +79,44 @@ export function adminOpsRoutes(app: FastifyInstance, db: Db, secret: string, liv
     } };
   });
 
+  /**
+   * The daily report as data: today's numbers, the 24-hour deltas, and what is waiting for a human.
+   * One call, so the number in the message and the number in the console can never disagree.
+   */
+  app.get('/v1/admin/daily', async (req, reply) => {
+    const a = await need(req, reply, 'analytics.read'); if (!a) return;
+    const one = async (sql: string) => (await db.query(sql)).rows[0] as any;
+    const [users, sessions, content, issues, versions] = await Promise.all([
+      one(`SELECT count(*)::int total,
+                  count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int new24,
+                  count(*) FILTER (WHERE last_seen_at > now() - interval '24 hours')::int active24,
+                  count(*) FILTER (WHERE account_status='pending_deletion')::int pendingDeletion,
+                  count(*) FILTER (WHERE account_status IN ('suspended','banned'))::int restricted
+           FROM users WHERE account_status<>'deleted'`),
+      one(`SELECT count(*) FILTER (WHERE started_at > now() - interval '24 hours')::int today,
+                  count(*) FILTER (WHERE status='active')::int active,
+                  count(*) FILTER (WHERE status='failed' AND started_at > now() - interval '24 hours')::int failed24,
+                  coalesce(round(avg(extract(epoch FROM (ended_at - started_at))) FILTER (WHERE ended_at IS NOT NULL))::int, 0) avgSeconds
+           FROM sessions`),
+      one(`SELECT (SELECT count(*) FROM posts WHERE created_at > now() - interval '24 hours')::int posts24,
+                  (SELECT count(*) FROM post_comments WHERE created_at > now() - interval '24 hours')::int comments24,
+                  (SELECT count(*) FROM chat_messages WHERE created_at > now() - interval '24 hours')::int messages24`),
+      one(`SELECT (SELECT count(*) FROM reports WHERE status IN ('pending','escalated'))::int reportsOpen,
+                  (SELECT count(*) FROM reports WHERE created_at > now() - interval '24 hours')::int reports24,
+                  (SELECT count(*) FROM crash_reports WHERE kind='crash' AND created_at > now() - interval '24 hours')::int crashes24,
+                  (SELECT count(DISTINCT pr.post_id) FROM post_reports pr JOIN posts p ON p.id=pr.post_id WHERE NOT p.hidden)::int postReportsOpen`),
+      db.query(`SELECT app_version, count(*)::int n FROM crash_reports
+                WHERE kind='crash' AND created_at > now() - interval '24 hours'
+                GROUP BY app_version ORDER BY n DESC LIMIT 5`).then((r) => r.rows),
+    ]);
+    return { ok: true, data: {
+      generatedAt: new Date().toISOString(),
+      users, sessions, content, issues,
+      crashesByVersion: versions,
+      health: { database: 'up', uptimeSeconds: Math.round(process.uptime()) },
+    } };
+  });
+
   // ---- users
   app.get<{ Querystring: { q?: string; status?: string; country?: string; limit?: string } }>('/v1/admin/users', async (req, reply) => {
     const a = await need(req, reply, ['users.read', 'users.read.limited']); if (!a) return;

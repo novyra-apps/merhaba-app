@@ -166,3 +166,34 @@ describe('admin console crashes', () => {
     expect(Object.prototype.hasOwnProperty.call(list[0], 'gender')).toBe(true);
   });
 });
+
+describe('public legal pages', () => {
+  it('serves the privacy policy and the terms to anyone, in Arabic', async () => {
+    for (const [path, needle] of [['/privacy', 'سياسة الخصوصية'], ['/terms', 'شروط الاستخدام']] as const) {
+      const r = await app.inject({ method: 'GET', url: path });
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['content-type']).toContain('text/html');
+      expect(r.body).toContain(needle);
+    }
+    // The policy must match the code: the deletion grace and the crash retention are the real numbers.
+    const p = await app.inject({ method: 'GET', url: '/privacy' });
+    expect(p.body).toContain('١٤');
+    expect(p.body).toContain('٣٠');
+    expect(p.body).toContain('لا نسجّل المكالمات');
+  });
+});
+
+describe('daily report', () => {
+  it('answers a signed-in owner with the numbers the daily message is built from', async () => {
+    const token = (await login(OWNER)).json().data.token as string;
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/daily' })).statusCode).toBe(401);
+    const r = await app.inject({ method: 'GET', url: '/v1/admin/daily', headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    const d = r.json().data;
+    for (const k of ['users', 'sessions', 'content', 'issues']) expect(typeof d[k]).toBe('object');
+    expect(typeof d.users.total).toBe('number');
+    expect(typeof d.sessions.today).toBe('number');
+    expect(typeof d.issues.crashes24).toBe('number');
+    expect(Array.isArray(d.crashesByVersion)).toBe(true);
+  });
+});
