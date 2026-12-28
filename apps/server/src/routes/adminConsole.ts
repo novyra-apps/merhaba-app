@@ -400,6 +400,12 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
       </div>
 
       <div id="tab-more" class="hide">
+        <div class="k">التقرير اليومي</div>
+        <div class="grid" id="dailyGrid" style="margin:8px 0 10px"></div>
+        <div class="row" style="margin-bottom:14px">
+          <button id="dailyCopy">نسخ التقرير كنص</button>
+          <span id="dailyMsg" class="k"></span>
+        </div>
         <div class="k">نظرة عامة</div>
         <div class="grid" id="ovGrid" style="margin:8px 0 16px"></div>
         <div class="k">إعدادات النظام</div>
@@ -683,6 +689,21 @@ async function loadMore() {
     ['جلسات نشطة', o.activeSessions], ['جلسات اليوم', o.sessionsToday], ['متوسط المدة', (o.avgSessionSeconds ?? '—') + ' ث'],
     ['نجاح المطابقة', (o.matchingSuccessRate ?? '—') + '٪'], ['بلاغات معلّقة', o.reportsAwaitingReview]];
   $('#ovGrid').innerHTML = cells.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
+  try {
+    const d = await api('/v1/admin/daily');
+    const u = d.users, se = d.sessions, c = d.content, i = d.issues;
+    const cells2 = [['مستخدمون', u.total], ['جدد ٢٤س', u.new24], ['نشطون ٢٤س', u.active24],
+      ['جلسات اليوم', se.today], ['متوسط المدة', se.avgSeconds + ' ث'], ['فاشلة ٢٤س', se.failed24],
+      ['منشورات ٢٤س', c.posts24], ['رسائل ٢٤س', c.messages24],
+      ['بلاغات مفتوحة', i.reportsOpen], ['انهيارات ٢٤س', i.crashes24], ['حذف معلّق', u.pendingDeletion]];
+    $('#dailyGrid').innerHTML = cells2.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('');
+    window.__dailyText = 'تقرير مرحبا — ' + new Date(d.generatedAt).toLocaleString('ar') + String.fromCharCode(10)
+      + 'مستخدمون: ' + u.total + ' (جدد ٢٤س ' + u.new24 + ' · نشطون ' + u.active24 + ')' + String.fromCharCode(10)
+      + 'جلسات اليوم: ' + se.today + ' · متوسط ' + se.avgSeconds + ' ث · فاشلة ٢٤س ' + se.failed24 + String.fromCharCode(10)
+      + 'محتوى ٢٤س: منشورات ' + c.posts24 + ' · تعليقات ' + c.comments24 + ' · رسائل ' + c.messages24 + String.fromCharCode(10)
+      + 'بلاغات مفتوحة: ' + i.reportsOpen + ' (٢٤س ' + i.reports24 + ') · انهيارات ٢٤س: ' + i.crashes24
+      + (d.crashesByVersion && d.crashesByVersion.length ? ' (' + d.crashesByVersion.map((v) => v.app_version + ':' + v.n).join(' · ') + ')' : '');
+  } catch (e) { $('#dailyGrid').innerHTML = '<div class="k">تعذّر تحميل التقرير اليومي</div>'; }
   const st = await api('/v1/admin/settings');
   const list = Array.isArray(st) ? st : [];
   $('#setList tbody').innerHTML = list.map((x) =>
@@ -690,6 +711,10 @@ async function loadMore() {
   ).join('') || '<tr><td colspan="3" class="k">لا إعدادات</td></tr>';
 }
 
+$('#dailyCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(window.__dailyText || ''); $('#dailyMsg').textContent = 'تم النسخ'; }
+  catch { $('#dailyMsg').textContent = 'ما اننسخ — انسخه من الشبكة فوق'; }
+};
 $('#uLoad').onclick = () => loadUsers().catch((e) => show(esc(e.message)));
 $('#cLoad').onclick = () => loadCrashes().catch((e) => show(esc(e.message)));
 $('#nAdd').onclick = async () => {
@@ -752,4 +777,6 @@ function boot() {
 boot();
 $('#refresh').onclick = () => { load().catch((e) => show(esc(e.message))); loadLogs().catch(() => {}); };
 $('#out').onclick = () => { token = null; sessionStorage.removeItem('merhaba_admin_token'); location.reload(); };
-</script></body></html>`;
+</script>
+<div class="k" style="margin-top:18px;padding:0 16px 24px">صفحات عامة: <a href="/privacy" target="_blank">سياسة الخصوصية</a> · <a href="/terms" target="_blank">شروط الاستخدام</a></div>
+</body></html>`;
