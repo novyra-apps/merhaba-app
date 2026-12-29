@@ -23,6 +23,22 @@ async function acct(sub: string) {
 const H = (t: string) => ({ authorization: `Bearer ${t}` });
 
 describe('coins', () => {
+  // The app only accepts an answer whose body says ok:true (MerhabaApi.kt result()). Without it the
+  // daily bonus and every gift read as a failure, which is exactly what happened before this fix.
+  it('answers with the ok envelope the app requires', async () => {
+    const t = await acct('coin_env');
+    const list = await app.inject({ method: 'GET', url: '/v1/coins', headers: H(t) });
+    expect(list.json().ok).toBe(true);
+    const claim = await app.inject({ method: 'POST', url: '/v1/coins/claim-daily', headers: H(t) });
+    expect(claim.json().ok).toBe(true);
+    const spend = await app.inject({ method: 'POST', url: '/v1/coins/spend', headers: H(t), payload: { gift: '❤️' } });
+    expect(spend.json().ok).toBe(true);
+    // Refusals keep the same shape, with ok:false.
+    const tooEarly = await app.inject({ method: 'POST', url: '/v1/coins/claim-daily', headers: H(t) });
+    expect(tooEarly.statusCode).toBe(429);
+    expect(tooEarly.json().ok).toBe(false);
+  });
+
   it('starts at 50 and shows in the own profile', async () => {
     const t = await acct('coin_a');
     const me = await app.inject({ method: 'GET', url: '/v1/me', headers: H(t) });
@@ -38,7 +54,7 @@ describe('coins', () => {
     const again = await app.inject({ method: 'POST', url: '/v1/coins/claim-daily', headers: H(t) });
     expect(again.statusCode).toBe(429);
     expect(again.json().error.claimAvailableAt).toBeTruthy();
-    const ledger = (await db.query("SELECT delta, reason FROM coin_ledger WHERE reason='daily_claim'")).rows as any[];
+    const ledger = (await db.query("SELECT delta, reason FROM coin_ledger WHERE reason='daily_claim' AND user_id=(SELECT id FROM users WHERE provider_subject='coin_b')")).rows as any[];
     expect(ledger.length).toBe(1);
     expect(ledger[0].delta).toBe(25);
   });
@@ -62,7 +78,7 @@ describe('coins', () => {
     const short = await app.inject({ method: 'POST', url: '/v1/coins/spend', headers: H(t), payload: { gift: '🌹' } });
     expect(short.statusCode).toBe(402);
     expect(short.json().error.code).toBe('insufficient_coins');
-    const ledger = (await db.query("SELECT delta, reason, meta FROM coin_ledger WHERE reason='gift'")).rows as any[];
+    const ledger = (await db.query("SELECT delta, reason, meta FROM coin_ledger WHERE reason='gift' AND user_id=(SELECT id FROM users WHERE provider_subject='coin_d')")).rows as any[];
     expect(ledger.length).toBe(1);
     expect(ledger[0].delta).toBe(-price);
   });

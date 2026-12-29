@@ -18,7 +18,7 @@ export function coinRoutes(app: FastifyInstance, db: Db, secret: string) {
     const r = (await db.query('SELECT coins, last_coin_claim FROM users WHERE id=$1', [uid])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'user not found');
     const next = r.last_coin_claim ? new Date(r.last_coin_claim).getTime() + DAILY_CLAIM_INTERVAL_HOURS * 3600_000 : 0;
-    return { data: { coins: r.coins, claimAvailableAt: next > Date.now() ? new Date(next).toISOString() : null, dailyAmount: DAILY_CLAIM_AMOUNT, giftPrices: GIFT_PRICES } };
+    return { ok: true, data: { coins: r.coins, claimAvailableAt: next > Date.now() ? new Date(next).toISOString() : null, dailyAmount: DAILY_CLAIM_AMOUNT, giftPrices: GIFT_PRICES } };
   });
 
   app.post('/v1/coins/claim-daily', async (req, reply) => {
@@ -34,7 +34,7 @@ export function coinRoutes(app: FastifyInstance, db: Db, secret: string) {
       return reply.status(429).send({ ok: false, error: { code: 'claim_too_early', message: 'daily claim not ready yet', claimAvailableAt: new Date(next).toISOString() } });
     }
     await db.query('INSERT INTO coin_ledger (user_id, delta, reason) VALUES ($1, $2, $3)', [uid, DAILY_CLAIM_AMOUNT, 'daily_claim']);
-    return { data: { coins: claimed.coins, claimed: DAILY_CLAIM_AMOUNT } };
+    return { ok: true, data: { coins: claimed.coins, claimed: DAILY_CLAIM_AMOUNT } };
   });
 
   app.post('/v1/coins/spend', async (req, reply) => {
@@ -51,6 +51,6 @@ export function coinRoutes(app: FastifyInstance, db: Db, secret: string) {
       return reply.status(402).send({ ok: false, error: { code: 'insufficient_coins', message: 'not enough coins', coins: r.coins, price } });
     }
     await db.query('INSERT INTO coin_ledger (user_id, delta, reason, meta) VALUES ($1, $2, $3, $4)', [uid, -price, 'gift', JSON.stringify({ gift: body.data.gift })]);
-    return { data: { coins: spent.coins, spent: price } };
+    return { ok: true, data: { coins: spent.coins, spent: price } };
   });
 }
