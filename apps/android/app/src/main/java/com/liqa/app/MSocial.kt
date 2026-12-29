@@ -55,6 +55,8 @@ class MerhabaSocial(
     var posts by mutableStateOf<List<MPost>>(emptyList()); private set
     var postsState by mutableStateOf<Load>(Load.Idle); private set
     var chats by mutableStateOf<List<MChat>>(emptyList()); private set
+    /** Everything unread across conversations: the number on the messages icon. */
+    val chatsUnread: Int get() = chats.sumOf { it.unread }
     var chatsState by mutableStateOf<Load>(Load.Idle); private set
     var thread by mutableStateOf<List<MMessage>>(emptyList()); private set
     /** How far the other side has read this conversation (double tick), and whether they are in the app. */

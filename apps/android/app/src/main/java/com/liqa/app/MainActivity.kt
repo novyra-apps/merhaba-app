@@ -164,6 +164,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.ProfileSetup -> ProfileSetupScreen(vm)
         Screen.Home -> HomeScreen(vm)
         Screen.Searching -> SearchingScreen(vm)
+        Screen.Ringing -> com.liqa.app.ui.RingingScreen(vm)
         Screen.Call -> CallScreen(vm)
         Screen.Settings -> SettingsScreen(vm)
         Screen.Profile -> ProfileScreen(vm)
@@ -205,6 +206,9 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     }
     LaunchedEffect(page, friendsTick) { // refresh on launch and whenever the page changes; one request, not a poll
         val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
+        // The unread count lives on the messages icon, so the list is refreshed whenever a page that
+        // shows it is opened, not only when the messages screen itself is composed.
+        if (page == "home" || page == "messages" || page == "friends" || page == "posts") social.refreshChats()
         if (page == "friends" || page == "messages" || page == "posts") {
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
             if (f is Api.Ok) friends = f.value
@@ -232,6 +236,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             onCancel = { vm.cancelSearch() })
         return
     }
+    if (vm.incomingCall != null) { com.liqa.app.ui.IncomingCallScreen(vm); return }
+    if (vm.outgoingCall != null || vm.screen == Screen.Ringing) { com.liqa.app.ui.RingingScreen(vm); return }
     if (vm.screen == Screen.Call) { CallScreen(vm); return }
     // Every page switch leaves a breadcrumb on disk, so a crash trace says which screen was open
     // even when the process died before it could write a stack.
@@ -327,7 +333,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                             } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
                         }.start()
                     }
-                    com.liqa.app.ui.MerhabaMessagesScreen(social, friends, { act(it, true) }, { act(it, false) }, { page = "friends" }, { social.openThread(it); page = "thread" }) }
+                    com.liqa.app.ui.MerhabaMessagesScreen(social, friends, { act(it, true) }, { act(it, false) }, { page = "friends" }, { social.openThread(it); page = "thread" }, { vm.callFriend(it.id, it.displayName) }) }
                 "posts" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     com.liqa.app.ui.MerhabaPostsScreen(social,
@@ -339,7 +345,9 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 }
                 "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }
-                    social.threadWith?.let { com.liqa.app.ui.MerhabaThreadScreen(social, it) { page = "messages" } } }
+                    social.threadWith?.let { p ->
+                        com.liqa.app.ui.MerhabaThreadScreen(social, p, onBack = { page = "messages" }, onCall = { vm.callFriend(p.id, p.displayName) })
+                    } }
                 "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaCoinsScreen(vm.coins, vm.coinsClaiming, { vm.claimDailyCoins() }, { page = "home" }) }
                 "history" -> { androidx.activity.compose.BackHandler { page = "home" }
@@ -357,7 +365,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         // Bottom bar from the album design: five destinations, the search action raised in the middle.
         if (page in listOf("home", "messages", "posts", "profile", "friends")) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-                com.liqa.app.ui.MerhabaNavBar(page) { dest -> page = dest }
+                com.liqa.app.ui.MerhabaNavBar(page, social.chatsUnread) { dest -> page = dest }
             }
         }
     }

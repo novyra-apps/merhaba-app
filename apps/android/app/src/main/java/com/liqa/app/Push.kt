@@ -23,6 +23,10 @@ import com.google.firebase.messaging.RemoteMessage
  */
 object Push {
     const val CHANNEL_ID = "merhaba_notices"
+    /** Calls get their own high-importance channel: a ring must not wait behind a like. */
+    const val CHANNEL_CALLS = "merhaba_calls"
+    const val EXTRA_CALL_ID = "callId"
+    private const val CALL_NOTIFICATION_ID = 3001
     const val GENERIC_TITLE = "مرحبا"
     const val GENERIC_TEXT = "عندك إشعار جديد"
 
@@ -54,6 +58,19 @@ object Push {
         return true
     }
 
+    fun ensureCallChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_CALLS, "المكالمات", NotificationManager.IMPORTANCE_HIGH).apply {
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            enableVibration(true)
+            setSound(
+                android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build(),
+            )
+        })
+    }
+
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -78,6 +95,42 @@ object Push {
     }
 
     fun showGeneric(context: Context) = show(context, null)
+
+    /**
+     * A friend is ringing. Full screen when the phone allows it, and a heads-up with two buttons when it
+     * does not: a refused full-screen intent must never cost the call, only the jump to the front.
+     */
+    fun showIncomingCall(context: Context, callId: String, name: String?) {
+        if (!canPost(context)) return
+        ensureCallChannel(context)
+        val open = PendingIntent.getActivity(context, CALL_NOTIFICATION_ID, Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_CALL_ID, callId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val decline = PendingIntent.getBroadcast(context, CALL_NOTIFICATION_ID, Intent(context, DeclineCallReceiver::class.java)
+            .setAction(DeclineCallReceiver.ACTION).putExtra(EXTRA_CALL_ID, callId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val builder = NotificationCompat.Builder(context, CHANNEL_CALLS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("مكالمة من " + (name?.takeIf { it.isNotBlank() } ?: "صديق"))
+            .setContentText("اضغط للرد")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setOngoing(true).setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(0, "قبول", open)
+            .addAction(0, "رفض", decline)
+        // Android 14 lets the user refuse full-screen intents. Ask, and fall back to the heads-up.
+        val canFull = Build.VERSION.SDK_INT < 34 ||
+            runCatching { context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() }.getOrDefault(false)
+        if (canFull) builder.setFullScreenIntent(open, true)
+        NotificationManagerCompat.from(context).notify(CALL_NOTIFICATION_ID, builder.build())
+    }
+
+    fun cancelIncomingCall(context: Context) {
+        try { NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID) } catch (_: Throwable) { }
+    }
 
     /**
      * One notice of [type]. A background push is a data message, so it lands here even when the app is
@@ -117,5 +170,11 @@ class MerhabaMessagingService : FirebaseMessagingService() {
         if (api.signedIn) Thread { api.registerDevice(token) }.start()
     }
     /** A data-only push: the type decides the Arabic text, and the app's own switch decides whether to show it. */
-    override fun onMessageReceived(message: RemoteMessage) { Push.show(applicationContext, message.data["type"]) }
+    override fun onMessageReceived(message: RemoteMessage) {
+        val type = message.data["type"]
+        val callId = message.data["callId"]
+        // A ring is not a notice: it gets its own channel and two buttons.
+        if (type == "call_invite" && !callId.isNullOrBlank()) Push.showIncomingCall(applicationContext, callId, message.data["name"])
+        else Push.show(applicationContext, type)
+    }
 }

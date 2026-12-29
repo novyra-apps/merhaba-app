@@ -378,11 +378,24 @@ fun MerhabaMessagesScreen(
     onRemove: (MPeer) -> Unit,
     onFriends: () -> Unit,
     onOpenChat: (MPeer) -> Unit,
+    onCall: (MPeer) -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { social.refreshChats() }
+    // The list refreshes itself while it is open: a message that arrives must move the counter without
+    // the user leaving the page and coming back.
+    LaunchedEffect(Unit) { while (true) { social.refreshChats(); delay(20_000) } }
     MerhabaScreen("الرسائل") {
         MerhabaSubTabs(listOf("الدردشات", "الأصدقاء" + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
+        // One line with the total, so the number is readable without counting the rows.
+        if (tab == 0 && social.chatsUnread > 0) {
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MerhabaPrimary.copy(alpha = 0.18f)).border(1.dp, MerhabaPrimary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text(
+                    if (social.chatsUnread == 1) "عندك رسالة غير مقروءة." else "عندك ${social.chatsUnread} رسائل غير مقروءة.",
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk,
+                )
+            }
+        }
         Spacer(Modifier.height(10.dp))
         if (tab == 0) {
             when {
@@ -460,6 +473,7 @@ fun MerhabaMessagesScreen(
                                 Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Text(peerLine(p), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            IconButton(onClick = { onCall(p) }) { Icon(MIcons.Cam, contentDescription = "مكالمة", tint = MerhabaInk) }
                             TextButton(onClick = { onOpenChat(p) }) { Text("مراسلة") }
                         }
                     }
@@ -501,7 +515,7 @@ fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compos
 
 /** One conversation. Polls for new messages every 5 seconds while open (incremental after-cursor). */
 @Composable
-fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) {
+fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}) {
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val view2 = LocalView.current
@@ -542,12 +556,13 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                 }
                 MerhabaRingAvatar(with.displayName, social.images["u:${with.id}"], size = 36)
                 Spacer(Modifier.width(10.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
+                IconButton(onClick = onCall) { Icon(MIcons.Cam, contentDescription = "مكالمة", tint = MerhabaInk) }
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {

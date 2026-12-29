@@ -43,6 +43,14 @@ class SignalingClient(private val listener: Listener) {
         fun onClosed()
         /** Server answer to a block/report: [saved] true after it is stored durably (block_ack/report_ack), false on storage_error. */
         fun onSafetySaved(kind: String, saved: Boolean) {}
+        /** A friend is ringing me. [peerJson] is their public profile. */
+        fun onCallInvite(callId: String, peerJson: JSONObject) {}
+        fun onCallAccepted(callId: String) {}
+        fun onCallDeclined(callId: String) {}
+        fun onCallNoAnswer(callId: String) {}
+        fun onCallCancelled(callId: String) {}
+        /** My join arrived and the other side is not here yet. */
+        fun onCallWaiting() {}
     }
 
     private val client = OkHttpClient.Builder()
@@ -103,6 +111,16 @@ class SignalingClient(private val listener: Listener) {
                         "block_ack" -> listener.onSafetySaved("block", true)
                         "report_ack" -> listener.onSafetySaved("report", true)
                         "storage_error" -> listener.onSafetySaved(if (msg.optString("of").startsWith("report")) "report" else "block", false)
+                        "call_invite" -> {
+                            val peer = msg.optJSONObject("peer") ?: JSONObject()
+                            listener.onPeerInfo(PeerInfo.fromJson(peer))
+                            listener.onCallInvite(msg.optString("callId", ""), peer)
+                        }
+                        "call_accepted" -> listener.onCallAccepted(msg.optString("callId", ""))
+                        "call_declined" -> listener.onCallDeclined(msg.optString("callId", ""))
+                        "call_no_answer" -> listener.onCallNoAnswer(msg.optString("callId", ""))
+                        "call_cancelled" -> listener.onCallCancelled(msg.optString("callId", ""))
+                        "call_waiting" -> listener.onCallWaiting()
                         "error" -> listener.onError(msg.optString("message", "error"))
                     }
                 } catch (e: Exception) {
@@ -147,6 +165,8 @@ class SignalingClient(private val listener: Listener) {
 
     /** Media is up: the Merhaba server marks the session active. Old servers ignore it. */
     fun connected(room: String) = send(JSONObject().put("type", "connected").put("room", room).put("session", room))
+    /** I accepted (or I am the caller and they did): ask the server to put us in one room. */
+    fun joinCall(callId: String) = send(JSONObject().put("type", "join").put("callId", callId))
     fun next() = send(JSONObject().put("type", "next"))
     fun leave() = send(JSONObject().put("type", "leave"))
 

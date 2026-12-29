@@ -48,6 +48,8 @@ data class MMessage(
 )
 /** One poll of a conversation: the messages, how far the other side has read, and their presence. */
 data class MThread(val messages: List<MMessage>, val peerLastReadId: Long = 0, val peerOnline: Boolean = false, val peerLastSeenAt: String? = null)
+/** A friend call invite: ringing, accepted, declined, expired or cancelled. */
+data class MCall(val id: String, val status: String, val mine: Boolean, val peer: MPeer, val expiresAt: String)
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
 fun reportCategory(label: String) = when (label) {
@@ -331,6 +333,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun sendChatGift(withId: String, gift: String): Api<Int> =
         authed("POST", "/v1/chats/$withId/gift", JSONObject().put("gift", gift)) { it.getJSONObject("data").getInt("coins") }
 
+    /** Rings a friend. Err("busy") when either side is already in a call, Err("too_soon") on a repeat. */
+    fun inviteCall(toId: String): Api<MCall> =
+        authed("POST", "/v1/calls/invite", JSONObject().put("toId", toId)) { call(it.getJSONObject("data")) }
+    fun acceptCall(id: String): Api<MCall> = authed("POST", "/v1/calls/$id/accept") { call(it.getJSONObject("data")) }
+    fun declineCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/decline") { true }
+    fun cancelCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/cancel") { true }
+    /** One call by id, for an app that a notification opened. */
+    fun callInfo(id: String): Api<MCall> = authed("GET", "/v1/calls/$id") { call(it.getJSONObject("data")) }
+
     /** Absolute URL for a server path such as a signed media link, so the system player can open it. */
     fun absoluteUrl(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
 
@@ -348,6 +359,8 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         return MCoins(o.getInt("coins"), s(o, "claimAvailableAt"), o.optInt("dailyAmount", 25), prices)
     }
     private fun strs(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
+    private fun call(o: JSONObject) = MCall(o.getString("id"), o.getString("status"), o.optBoolean("mine"),
+        peer(o.getJSONObject("peer")), o.optString("expiresAt"))
     private fun peer(o: JSONObject) = MPeer(o.getString("id"), o.getString("displayName"), s(o, "bio"), s(o, "country"), s(o, "language"), s(o, "gender"), s(o, "profileImage"))
     private fun peers(a: JSONArray) = (0 until a.length()).map { peer(a.getJSONObject(it)) }
     private fun session(o: JSONObject): MSession { val p = o.getJSONObject("peer")

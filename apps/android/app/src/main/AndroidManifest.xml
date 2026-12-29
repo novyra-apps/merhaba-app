@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- A friend's call opens its screen over the lock screen. Allowed for calling apps; on
+         Android 14+ the phone may still refuse it, and the notification falls back to a heads-up. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- Cleartext is on only in debug/pilot builds (placeholder set in build.gradle.kts) so a ws:// LAN test server works.
          Release builds refuse cleartext. Backups are off: sign-in tokens must not leave the phone. -->
@@ -37,6 +40,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".DeclineCallReceiver" android:exported="false">
+            <intent-filter><action android:name="com.liqa.app.DECLINE_CALL" /></intent-filter>
+        </receiver>
         <service android:name=".MerhabaMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>

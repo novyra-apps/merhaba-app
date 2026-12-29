@@ -401,7 +401,7 @@ fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
  * Icons only - the labels are the screen titles.
  */
 @Composable
-fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
+fun MerhabaNavBar(selected: String, messagesUnread: Int = 0, onSelect: (String) -> Unit) {
     val pill = RoundedCornerShape(50)
     val off = 1.9f
     val on = 2.7f
@@ -414,7 +414,7 @@ fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             NavIcon(if (selected == "profile") NavIcons.person(on) else NavIcons.person(off), "حسابي", selected == "profile") { onSelect("profile") }
-            NavIcon(if (selected == "messages") NavIcons.mail(on) else NavIcons.mail(off), "الرسائل", selected == "messages") { onSelect("messages") }
+            NavIcon(if (selected == "messages") NavIcons.mail(on) else NavIcons.mail(off), "الرسائل", selected == "messages", messagesUnread) { onSelect("messages") }
             Box(Modifier.width(62.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(58.dp).offset(y = (-12).dp).clip(CircleShape).background(MerhabaPrimary)
@@ -431,17 +431,24 @@ fun MerhabaNavBar(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun NavIcon(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+private fun NavIcon(icon: ImageVector, label: String, active: Boolean, badge: Int = 0, onClick: () -> Unit) {
     Column(
         Modifier.width(62.dp).clickable { onClick() }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(34.dp).clip(CircleShape)
-                .background(if (active) MerhabaPrimary else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.size(23.dp))
+        // Unread messages are counted on the icon itself, so the number is visible from any page.
+        BadgedBox(badge = {
+            if (badge > 0) Badge(containerColor = MerhabaDanger, contentColor = Color.White) {
+                Text(if (badge > 99) "99" else badge.toString(), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }) {
+            Box(
+                Modifier.size(34.dp).clip(CircleShape)
+                    .background(if (active) MerhabaPrimary else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = label, tint = if (active) MerhabaInk else MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.size(23.dp))
+            }
         }
         Spacer(Modifier.height(2.dp))
         Text(label, fontSize = 10.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,

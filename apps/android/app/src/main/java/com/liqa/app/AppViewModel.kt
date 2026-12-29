@@ -12,7 +12,7 @@ import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceViewRenderer
 
-enum class Screen { Onboarding, ProfileSetup, Home, Searching, Call, Settings, Profile, Coins, Notifications, PhotoFilters, Thread }
+enum class Screen { Onboarding, ProfileSetup, Home, Searching, Ringing, Call, Settings, Profile, Coins, Notifications, PhotoFilters, Thread }
 
 enum class Tab { Posts, Matching, Messages }
 
@@ -170,6 +170,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** Latest gift to animate: emoji, who sent it, and a counter so repeats re-trigger. */
     var giftBurst by mutableStateOf<GiftBurst?>(null)
+
+    // ---- friend calls. A ring is an invite row on the server; the room is the same room a random
+    // match uses, so everything after "matched" is the code that already exists.
+    /** Somebody is ringing me. */
+    var incomingCall by mutableStateOf<MCall?>(null)
+    /** I am ringing somebody. */
+    var outgoingCall by mutableStateOf<MCall?>(null)
+    /** Ring this friend as soon as the socket is ready. */
+    private var inviteTo: String? = null
+    /** Accepted: join this room as soon as the socket is ready. */
+    private var joinCallId: String? = null
         private set
     var hearts by mutableStateOf<List<HeartFx>>(emptyList())
         private set
@@ -232,6 +243,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         onState = { st ->
             conn = st
             if (st.phase == ConnPhase.Failed && screen == Screen.Searching) screen = Screen.Home
+            // A friend call that cannot reach the server must not leave a ringing screen up forever.
+            if (st.phase == ConnPhase.Failed && screen == Screen.Ringing) {
+                inviteTo = null; outgoingCall = null; screen = Screen.Home
+                statusMessage = "ما قدرت أوصل للخادم. جرّب مرة تانية."
+            }
         },
     )
 
@@ -255,7 +271,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // The pilot server database can be wiped on restart, so re-send the
             // blocks kept on this device on every connection (idempotent).
             store.blockedSubs().forEach { signaling.block(it) }
-            sendFind()
+            // A friend call asks the server for a room instead of the queue.
+            val join = joinCallId
+            val invite = inviteTo
+            when {
+                join != null -> { joinCallId = null; signaling.joinCall(join) }
+                invite != null -> { inviteTo = null; ringFriend(invite) }
+                else -> sendFind()
+            }
         }
 
         override fun onQueued() {
@@ -326,6 +349,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             peerName = ""
         }
 
+        override fun onCallInvite(callId: String, peerJson: JSONObject) {
+            if (callId.isBlank()) return
+            val p = PeerInfo.fromJson(peerJson)
+            mainHandler.post {
+                if (screen == Screen.Call) return@post    // already on a call: the server refuses ours
+                incomingCall = MCall(callId, "ringing", false, MPeer(p.id, p.name, null, p.country, null, p.gender, p.profileImage), "")
+            }
+        }
+
+        override fun onCallAccepted(callId: String) {
+            mainHandler.post {
+                if (joinCallId == null && outgoingCall?.id == callId) { joinCallId = callId; signaling.joinCall(callId) }
+            }
+        }
+
+        override fun onCallDeclined(callId: String) {
+            mainHandler.post {
+                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = "رفض المكالمة." }
+            }
+        }
+
+        override fun onCallNoAnswer(callId: String) {
+            mainHandler.post {
+                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = "ما رد." }
+            }
+        }
+
+        override fun onCallCancelled(callId: String) {
+            mainHandler.post { if (incomingCall?.id == callId) { incomingCall = null; Push.cancelIncomingCall(getApplication()) } }
+        }
+
+        override fun onCallWaiting() {
+            mainHandler.post { callPhase = CallPhase.Connecting }
+        }
+
         override fun onError(message: String) {
             // Never surface raw exceptions or server codes to the user.
             if (flow.state.phase != ConnPhase.Idle && flow.state.phase != ConnPhase.Matched) {
@@ -388,6 +446,116 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sendFind() {
         signaling.findMatch(matchFilters)
+    }
+
+    /** Rings a friend: the socket first, then the invite, so the answer cannot arrive unheard. */
+    fun callFriend(peerId: String, peerLabel: String) {
+        if (peerId.isBlank()) return
+        if (screen == Screen.Call || outgoingCall != null || incomingCall != null) return
+        statusMessage = null
+        inviteTo = peerId
+        peerName = peerLabel
+        screen = Screen.Ringing
+        val url = signalingUrl()
+        if (url.isBlank() || url.contains("YOUR-SERVER-HOST") || !cleartextAllowed(url)) {
+            inviteTo = null
+            statusMessage = "المكالمات غير متاحة الآن."
+            screen = Screen.Home
+            return
+        }
+        if (signaling.isConnected) { inviteTo = null; ringFriend(peerId) } else { pendingUrl = url; flow.start() }
+    }
+
+    private fun ringFriend(peerId: String) {
+        val api = merhaba ?: return
+        Thread {
+            val r = api.inviteCall(peerId)
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> outgoingCall = r.value
+                    is Api.Err -> {
+                        outgoingCall = null
+                        screen = Screen.Home
+                        statusMessage = when (r.error) {
+                            "busy" -> "مشغول بمكالمة تانية."
+                            "too_soon" -> "جرّب بعد شوي."
+                            "not_friends" -> "المكالمات بين الأصدقاء فقط."
+                            else -> "ما قدرت أبدأ المكالمة."
+                        }
+                    }
+                }
+            }
+        }.start()
+    }
+
+    /** I give up while it rings. */
+    fun cancelFriendCall() {
+        val call = outgoingCall
+        outgoingCall = null
+        if (screen == Screen.Ringing) screen = Screen.Home
+        signaling.disconnect()
+        val api = merhaba ?: return
+        if (call != null) Thread { api.cancelCall(call.id) }.start()
+    }
+
+    /** The callee said yes: join the room. */
+    fun acceptIncomingCall() {
+        val call = incomingCall ?: return
+        incomingCall = null
+        Push.cancelIncomingCall(getApplication())
+        val api = merhaba ?: return
+        Thread {
+            val r = api.acceptCall(call.id)
+            mainHandler.post {
+                if (r is Api.Ok) {
+                    joinCallId = call.id
+                    peerName = call.peer.displayName
+                    callPhase = CallPhase.Connecting
+                    screen = Screen.Call
+                    if (signaling.isConnected) { joinCallId = null; signaling.joinCall(call.id) }
+                    else {
+                        val url = signalingUrl()
+                        if (url.isBlank()) { statusMessage = "المكالمات غير متاحة الآن."; screen = Screen.Home }
+                        else { pendingUrl = url; flow.start() }
+                    }
+                } else {
+                    statusMessage = "انتهت المكالمة."
+                    screen = Screen.Home
+                }
+            }
+        }.start()
+    }
+
+    fun declineIncomingCall() {
+        val call = incomingCall ?: return
+        incomingCall = null
+        Push.cancelIncomingCall(getApplication())
+        val api = merhaba ?: return
+        Thread { api.declineCall(call.id) }.start()
+    }
+
+    /** A notification opened the app for this call. */
+    fun openCallFromNotification(callId: String) {
+        val api = merhaba ?: return
+        Thread {
+            val r = api.callInfo(callId)
+            mainHandler.post {
+                val call = (r as? Api.Ok)?.value ?: return@post
+                when (call.status) {
+                    "ringing" -> if (!call.mine) incomingCall = call else outgoingCall = call
+                    "accepted" -> {
+                        // The other side already said yes: join and let the server pair us.
+                        peerName = call.peer.displayName
+                        callPhase = CallPhase.Connecting
+                        screen = Screen.Call
+                        joinCallId = call.id
+                        val url = signalingUrl()
+                        if (url.isNotBlank()) { pendingUrl = url; flow.start() }
+                    }
+                    else -> statusMessage = "انتهت المكالمة."
+                }
+            }
+        }.start()
     }
 
     fun navigate(to: Screen) {
