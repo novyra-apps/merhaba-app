@@ -9,6 +9,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.util.concurrent.Executors
 
+/**
+ * Merge a poll result into the conversation. The same message id never appears twice, and the list
+ * stays ordered by id: two polls in flight used to fetch the same window and append it twice, which
+ * is the message that showed up two times right after sending it.
+ */
+internal fun mergeThread(existing: List<MMessage>, incoming: List<MMessage>): List<MMessage> {
+    if (incoming.isEmpty()) return existing
+    val seen = existing.mapTo(HashSet()) { it.id }
+    val fresh = incoming.filter { seen.add(it.id) }
+    if (fresh.isEmpty()) return existing
+    return (existing + fresh).sortedBy { it.id }
+}
+
 /** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
 internal fun chatPreview(last: String, kind: String): String = when {
     last.isNotBlank() -> last
@@ -184,8 +197,14 @@ class MerhabaSocial(
         bg({ it.markChatRead(u.id, last) }) { r -> handle(r, { refreshChats() }, { Diag.event("read_fail:" + it.take(40)) }) }
     }
     fun closeThread() { threadWith = null; thread = emptyList(); peerLastReadId = 0; peerOnline = false; peerLastSeenAt = null }
-    fun refreshThread() {
+    /** One poll at a time is enough: a burst of them all ask for the same window. */
+    private var lastPollAt = 0L
+
+    fun refreshThread(force: Boolean = false) {
         val u = threadWith ?: return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPollAt < 1_000) return
+        lastPollAt = now
         val after = thread.lastOrNull()?.id ?: 0
         bg({ it.thread(u.id, after) }) { r ->
             handle(r, { got ->
@@ -193,7 +212,7 @@ class MerhabaSocial(
                 peerLastReadId = got.peerLastReadId
                 peerOnline = got.peerOnline
                 peerLastSeenAt = got.peerLastSeenAt
-                if (got.messages.isNotEmpty()) thread = thread + got.messages
+                thread = mergeThread(thread, got.messages)
                 markRead(u)
             }, { Diag.event("thread_poll_fail:" + it.take(60)) })
         }
@@ -201,7 +220,7 @@ class MerhabaSocial(
     fun send(text: String) {
         val u = threadWith ?: return
         if (text.isBlank()) return
-        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
+        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(force = true); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
     }
 
     /** True while a photo or video is uploading, so the picker cannot send two of them. */
@@ -214,7 +233,7 @@ class MerhabaSocial(
         sendingMedia = true
         bg({ it.sendAttachment(u.id, media, caption.trim()) }) { r ->
             sendingMedia = false
-            handle(r, { Diag.event("media_ok"); refreshThread(); refreshChats() }, {
+            handle(r, { Diag.event("media_ok"); refreshThread(force = true); refreshChats() }, {
                 toast = when (it) {
                     "too_large" -> "المقطع كبير. الحد ٣ ميغا للصورة و٨ ميغا للفيديو."
                     "unsupported_media" -> "هذا النوع غير مدعوم. صورة JPG أو PNG، أو فيديو MP4."
@@ -228,7 +247,7 @@ class MerhabaSocial(
     fun sendGiftInChat(emoji: String) {
         val u = threadWith ?: return
         bg({ it.sendChatGift(u.id, emoji) }) { r ->
-            handle(r, { Diag.event("gift_ok"); refreshThread(); refreshChats() }, {
+            handle(r, { Diag.event("gift_ok"); refreshThread(force = true); refreshChats() }, {
                 toast = if (it == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات." else it
             })
         }
