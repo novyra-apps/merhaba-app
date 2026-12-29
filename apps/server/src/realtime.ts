@@ -9,7 +9,7 @@ import type { IceServer } from './ice.js';
 import { moderationEvents, refreshSuspension } from './moderation.js';
 import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
 import { touchPresence } from './presence.js';
-import { callEvents, JOIN_TIMEOUT_MS } from './calls.js';
+import { callEvents, clearAcceptTimer, JOIN_TIMEOUT_MS } from './calls.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
@@ -173,6 +173,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     if (!w.caller || !w.callee) return send(c.ws, { type: 'call_waiting' });
     clearTimeout(w.timer);
     waitingCalls.delete(callId);
+    clearAcceptTimer(callId);   // both sides are here: the accept timeout has nothing left to guard
     const caller = w.caller, callee = w.callee;
     const res = await pair(caller, callee);
     if (!res.ok) {

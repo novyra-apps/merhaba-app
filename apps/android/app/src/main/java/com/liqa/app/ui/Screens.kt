@@ -361,6 +361,7 @@ fun CallScreen(vm: AppViewModel) {
                 slow = slow,
                 notice = vm.statusMessage ?: vm.social.toast,
                 chat = vm.chat,
+                chatTranslations = vm.chatTranslations,
                 chatUnread = vm.chatUnread,
                 chatOpen = chatOpen,
                 gift = vm.giftBurst,

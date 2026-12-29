@@ -4,7 +4,7 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
-import { emitToUser, INVITE_TTL_SECONDS, RING_COOLDOWN_MS } from '../calls.js';
+import { armAcceptTimer, emitToUser, INVITE_TTL_SECONDS, MAX_RINGS_PER_DAY, RING_COOLDOWN_MS } from '../calls.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
@@ -51,10 +51,16 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
       [uid, other])).rows[0];
     if (ringing) return fail(reply, 409, 'busy', 'A call is already ringing');
 
+    // The cooldown belongs to the pair: ringing one friend must not lock you out of another,
+    // and ringing the same friend over and over is the thing worth slowing down.
     const recent = (await db.query(
-      "SELECT 1 FROM call_invites WHERE caller_id=$1 AND created_at > now() - ($2 || ' milliseconds')::interval",
-      [uid, String(RING_COOLDOWN_MS)])).rows[0];
-    if (recent) return fail(reply, 429, 'too_soon', 'You just called somebody');
+      "SELECT 1 FROM call_invites WHERE caller_id=$1 AND callee_id=$2 AND created_at > now() - ($3 || ' milliseconds')::interval",
+      [uid, other, String(RING_COOLDOWN_MS)])).rows[0];
+    if (recent) return fail(reply, 429, 'too_soon', 'You just called this friend');
+    const today = (await db.query(
+      "SELECT count(*)::int AS n FROM call_invites WHERE caller_id=$1 AND created_at > now() - interval '1 day'",
+      [uid])).rows[0];
+    if (today && today.n >= MAX_RINGS_PER_DAY) return fail(reply, 429, 'too_many_calls', 'That is a lot of calls for one day');
 
     // The unique partial indexes are the last line of defence for two invites that race in.
     const row = await (async () => {
@@ -98,6 +104,16 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
        RETURNING *`, [req.params.id, uid])).rows[0];
     if (!won) return settled(reply, db, req.params.id, uid);
     const caller = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [won.caller_id])).rows[0];
+    // If neither side opens a socket in time, the call is called off by the server. A client that
+    // dies after accepting must not leave the other side waiting on a screen that never changes.
+    armAcceptTimer(won.id, () => {
+      void (async () => {
+        const done = (await db.query(
+          "UPDATE call_invites SET status='expired' WHERE id=$1 AND status='accepted' RETURNING id, caller_id, callee_id", [won.id])).rows[0];
+        if (!done) return;
+        for (const who of [done.caller_id, done.callee_id]) emitToUser(String(who), { type: 'call_incomplete', callId: done.id });
+      })().catch(() => undefined);
+    });
     emitToUser(won.caller_id, { type: 'call_accepted', callId: won.id, peer: publicProfile(caller) });
     return { ok: true, data: view(won, uid, caller) };
   });
@@ -123,6 +139,9 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
        WHERE id=$1 AND caller_id=$2 AND status='ringing' RETURNING *`, [req.params.id, uid])).rows[0];
     if (!won) return settled(reply, db, req.params.id, uid);
     emitToUser(won.callee_id, { type: 'call_cancelled', callId: won.id });
+    // The callee's phone may be asleep: without this the ring stays on the lock screen for a call
+    // that no longer exists.
+    await notify(db, won.callee_id, 'call_cancelled', 'مكالمة ملغاة', 'صاحبك أغلق المكالمة.', { data: { callId: won.id }, pushOnly: true });
     return { ok: true, data: { id: won.id, status: 'cancelled' } };
   });
 

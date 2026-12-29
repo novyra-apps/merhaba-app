@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { migrate } from './migrate.js';
 import { buildApp } from './app.js';
+import { sweepCalls } from './calls.js';
 import { loadConfig } from './config.js';
 import { purgeExpiredDeletions } from './accountDeletion.js';
 import { googleVerifier } from './google.js';
@@ -30,6 +31,10 @@ const app = buildApp(cfg, deps);
 if (pool) {
   const sweep = () => purgeExpiredDeletions(pool).then((n) => n && console.log('purged accounts:', n)).catch((e) => console.error('purge failed', e.message));
   void sweep(); setInterval(sweep, 3600_000).unref();
+  // Rings that outlived their thirty seconds, and call rows nobody will read again. Every minute:
+  // one indexed update, so a slept process cannot leave a stale ring behind.
+  const calls = () => sweepCalls(pool).catch((e) => console.error('call sweep failed', e.message));
+  void calls(); setInterval(calls, 60_000).unref();
 }
 app.listen({ port: cfg.PORT, host: '0.0.0.0' }).catch((e) => { console.error(e); process.exit(1); });
 

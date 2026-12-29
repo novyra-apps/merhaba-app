@@ -283,6 +283,7 @@ fun CallChrome(
     slow: Boolean,
     notice: String?,
     chat: List<ChatLine>,
+    chatTranslations: Map<Long, String> = emptyMap(),
     chatUnread: Int,
     chatOpen: Boolean,
     gift: GiftBurst?,
@@ -446,7 +447,7 @@ fun CallChrome(
 
                 // Automatic floating chat bubbles over video
                 if (!chatOpen) {
-                    FloatingChatBubbles(chat)
+                    FloatingChatBubbles(chat, chatTranslations)
                 } else {
                     QuickChatBar(onSendChat, onChat)
                 }
@@ -500,8 +501,9 @@ fun CallChrome(
     }
 
     @Composable
-    private fun FloatingChatBubbles(chat: List<ChatLine>, modifier: Modifier = Modifier) {
-        val recent = remember(chat.size) { chat.takeLast(3) }
+    private fun FloatingChatBubbles(chat: List<ChatLine>, translations: Map<Long, String>, modifier: Modifier = Modifier) {
+        // Keyed on the list itself: past 200 lines the size stops changing and the bubbles went stale.
+        val recent = remember(chat) { chat.takeLast(3) }
         if (recent.isEmpty()) return
 
         Column(
@@ -511,28 +513,31 @@ fun CallChrome(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             recent.forEach { m ->
-                key(m.hashCode()) {
+                key(m.id) {
                     Surface(
                         color = Color(0xDD0F172A),
                         shape = RoundedCornerShape(16.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF))
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (m.mine) "أنت: " else "الشريك: ",
-                                color = if (m.mine) MerhabaPrimary else MerhabaGold,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = m.text,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (m.mine) "أنت: " else "الشريك: ",
+                                    color = if (m.mine) MerhabaPrimary else MerhabaGold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = m.text,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            // The translation under the original, small: the call overlay has no room for more.
+                            translations[m.id]?.let { tr ->
+                                Text(tr, color = Color(0xFFB9C3D6), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                            }
                         }
                     }
                 }

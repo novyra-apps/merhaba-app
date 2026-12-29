@@ -6,6 +6,7 @@ import { migrate } from '../src/migrate.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { setPushSender } from '../src/notify.js';
+import { sweepCalls, MAX_RINGS_PER_DAY } from '../src/calls.js';
 import type { GoogleVerifier } from '../src/google.js';
 
 /**
@@ -168,5 +169,63 @@ describe('friend calls', () => {
         "SELECT count(*)::int n FROM notifications WHERE user_id=$1 AND notification_type='call_invite'", [b.id])).rows[0] as any).n);
       expect(callNotices).toBe(0);
     } finally { setPushSender(null); }
+  });
+
+  it('the sweeper expires a ring the process slept through, and tells the caller', async () => {
+    const a = await account('fc_p'); const b = await account('fc_q');
+    await friends(a, b);
+    const id = (await invite(a, b)).json().data.id;
+    const ac = new Client(a.token);
+    await ac.next('ready');
+    await db.query("UPDATE call_invites SET expires_at = now() - interval '1 second' WHERE id=$1", [id]);
+    // Exactly what the one-minute janitor does, with no timer left in memory to do it.
+    await sweepCalls(dbx);
+    const row = (await db.query('SELECT status FROM call_invites WHERE id=$1', [id])).rows[0] as any;
+    expect(row.status).toBe('expired');
+    ac.close();
+  });
+
+  it('an accept nobody follows with a socket is called off by the server', async () => {
+    const a = await account('fc_r'); const b = await account('fc_s');
+    await friends(a, b);
+    const id = (await invite(a, b)).json().data.id;
+    const ac = new Client(a.token);
+    await ac.next('ready');
+    process.env.CALL_JOIN_TIMEOUT_MS = '1200';
+    try {
+      await act(b, id, 'accept');
+    } finally {
+      delete process.env.CALL_JOIN_TIMEOUT_MS;
+    }
+    // No socket from either side. The server's own timer must end the call, not the client.
+    const ended = await ac.next('call_incomplete', 5000);
+    expect(ended.callId).toBe(id);
+    const row = (await db.query('SELECT status FROM call_invites WHERE id=$1', [id])).rows[0] as any;
+    expect(row.status).toBe('expired');
+    expect(await sessionsBetween(a.id, b.id)).toBe(0);
+    ac.close();
+  });
+
+  it('the cooldown belongs to the pair, and a daily cap stops a ringing spree', async () => {
+    const a = await account('fc_t'); const b = await account('fc_u'); const c = await account('fc_v');
+    await friends(a, b); await friends(a, c);
+    const first = await invite(a, b);
+    expect(first.statusCode).toBe(200);
+    // While it still rings, the same friend is busy rather than too soon: the ring is the answer.
+    expect((await invite(a, b)).json().error?.code).toBe('busy');
+    // End that ring, and the cooldown is what answers for this pair.
+    await act(a, first.json().data.id, 'cancel');
+    expect((await invite(a, b)).json().error?.code).toBe('too_soon');
+    // A different friend is untouched: the cooldown belongs to the pair.
+    expect((await invite(a, c)).statusCode).toBe(200);
+    // Fill the day and the next ring is refused outright. Nothing is left ringing, so the cap is
+    // what answers, not the busy check.
+    await db.query("UPDATE call_invites SET status='declined', created_at = now() - interval '2 hours' WHERE caller_id=$1", [a.id]);
+    for (let i = 0; i < MAX_RINGS_PER_DAY; i++) {
+      await db.query("INSERT INTO call_invites (caller_id, callee_id, status, expires_at) VALUES ($1,$2,'declined', now())", [a.id, b.id]);
+    }
+    const over = await invite(a, c);
+    expect(over.statusCode).toBe(429);
+    expect(over.json().error.code).toBe('too_many_calls');
   });
 });

@@ -18,11 +18,11 @@ enum class Tab { Posts, Matching, Messages }
 
 enum class CallPhase { Idle, Connecting, Connected, PeerLeft }
 
-data class ChatLine(val mine: Boolean, val text: String)
+data class ChatLine(val mine: Boolean, val text: String, val id: Long = 0L)
 data class HeartFx(val id: Long, val x: Float, val y: Float, val mine: Boolean)
 data class GiftBurst(val emoji: String, val mine: Boolean, val n: Int)
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val store = LocalStore(app)
 
@@ -161,6 +161,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var chat by mutableStateOf<List<ChatLine>>(emptyList())
         private set
     var chatUnread by mutableStateOf(0)
+
+    /** Translated call chat, per line id, in memory only: a call leaves nothing behind. */
+    val chatTranslations = androidx.compose.runtime.mutableStateMapOf<Long, String>()
+    private var chatSeq = 0L
+    private val chatTranslating = java.util.HashSet<Long>()
+
+    /**
+     * Translates one incoming line of call chat, on the phone. A call is short and a bubble is gone in
+     * seconds, so this runs by itself instead of waiting for a tap; the original stays in the bubble.
+     */
+    private fun translateChatLine(line: ChatLine) {
+        val to = store.language.ifBlank { java.util.Locale.getDefault().language }
+        if (line.id == 0L || line.id in chatTranslating || chatTranslations.containsKey(line.id)) return
+        if (!Translate.needsTranslation(line.text, to)) return
+        chatTranslating.add(line.id)
+        Translate.translate(app, line.text, null, to) { out, _ ->
+            // A failure just leaves the original in place: there is no room for a toast over a video call.
+            chatTranslating.remove(line.id)
+            if (out != null) chatTranslations[line.id] = out
+        }
+    }
         private set
     var camOn by mutableStateOf(true)
         private set
@@ -430,7 +451,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val m = CallWire.decode(text) ?: return
             mainHandler.post {
                 when (m) {
-                    is CallMsg.Chat -> { chat = (chat + ChatLine(false, m.text)).takeLast(200); chatUnread += 1 }
+                    is CallMsg.Chat -> {
+                        val line = ChatLine(false, m.text, ++chatSeq)
+                        chat = (chat + line).takeLast(200); chatUnread += 1
+                        translateChatLine(line)
+                    }
                     is CallMsg.Gift -> giftBurst = GiftBurst(m.emoji, false, (giftBurst?.n ?: 0) + 1)
                     is CallMsg.Cam -> remoteCamOn = m.on
                     is CallMsg.Heart -> addHeart(m.x, m.y, false)
@@ -718,6 +743,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun resetCallExtras() {
         chat = emptyList(); chatUnread = 0; remoteCamOn = true; dataOpen = false; giftBurst = null; hearts = emptyList()
+        chatTranslations.clear(); chatTranslating.clear()
     }
 
     private fun dataChannelChanged(open: Boolean) {
@@ -745,7 +771,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun sendChat(text: String) {
         val t = text.trim().take(CallWire.MAX_CHAT)
         if (t.isEmpty()) return
-        if (webRtc.sendData(CallWire.encode(CallMsg.Chat(t)))) chat = (chat + ChatLine(true, t)).takeLast(200)
+        if (webRtc.sendData(CallWire.encode(CallMsg.Chat(t)))) chat = (chat + ChatLine(true, t, ++chatSeq)).takeLast(200)
         else statusMessage = "الرسالة لم تُرسل: الاتصال لم يكتمل بعد."
     }
 
