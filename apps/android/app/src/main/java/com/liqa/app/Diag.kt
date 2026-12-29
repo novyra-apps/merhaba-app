@@ -12,11 +12,21 @@ import java.util.concurrent.Executors
 object Diag {
     private val exec = Executors.newSingleThreadExecutor()
     @Volatile private var api: MerhabaApi? = null
+    @Volatile private var appCtx: Context? = null
+
+    /** The client, built again if an earlier attempt came back empty. Diagnostics must not
+     *  stay switched off for the whole session because of one failed build at launch. */
+    private fun client(): MerhabaApi? {
+        api?.let { return it }
+        val ctx = appCtx ?: return null
+        return MerhabaSession.api(ctx)?.also { api = it }
+    }
     /** Recent events kept in memory so a later crash trace carries what led up to it. */
     private val recent = ArrayDeque<String>()
     private const val KEEP = 30
 
     fun init(context: Context) {
+        appCtx = context.applicationContext
         if (api == null) api = MerhabaSession.api(context.applicationContext)
     }
 
@@ -31,7 +41,7 @@ object Diag {
     fun recentEvents(): String = synchronized(recent) { recent.joinToString("\n") }
 
     fun send(kind: String, trace: String) {
-        val c = api ?: return
+        val c = client() ?: return
         exec.execute {
             try {
                 c.report(kind, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, trace)
@@ -48,7 +58,7 @@ object Diag {
      * guaranteed to happen, so this is the only chance to get the stack off the phone.
      */
     fun uploadCrashBlocking(trace: String) {
-        val c = api ?: return
+        val c = client() ?: return
         try {
             c.report("crash", BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, trace + "\n-- recent events --\n" + recentEvents())
         } catch (_: Throwable) {

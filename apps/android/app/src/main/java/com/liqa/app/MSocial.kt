@@ -48,7 +48,7 @@ class MerhabaSocial(
 
     private fun <T> bg(work: (MerhabaApi) -> T, done: (T) -> Unit) {
         val c = api()
-        if (c == null) { runOnMain { toast = "الخادم غير مُعدّ." }; return }
+        if (c == null) { runOnMain { toast = "تعذّر تجهيز الاتصال بالخادم. جرّب مرة تانية." }; return }
         exec.execute {
             // An uncaught throw on this thread would kill the whole app; turn it into a toast + diagnostic.
             val r = try { work(c) } catch (t: Throwable) {

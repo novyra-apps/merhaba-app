@@ -24,18 +24,31 @@ class PrefsTokenStore(context: Context) : MTokenStore {
 /** One MerhabaApi for the whole process: refresh tokens rotate, so two clients on the same storage would trip reuse detection. */
 object MerhabaSession {
     @Volatile private var api: MerhabaApi? = null
+
+    /** How the client is built. A test swaps this to make the first attempt fail. */
+    internal var build: (String, MTokenStore) -> MerhabaApi? = { url, store -> MerhabaApi(url, store) }
+
     fun api(context: Context): MerhabaApi? {
         if (BuildConfig.MERHABA_API_URL.isEmpty()) return null
-        return api ?: synchronized(this) {
-            api ?: try {
-                MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext)).also { api = it }
-            } catch (t: Throwable) {
-                // Building the HTTP client must never be able to kill the app at launch.
-                CrashGuard.mark("api_init_fail_" + t.javaClass.simpleName)
-                null
+        api?.let { return it }
+        return synchronized(this) {
+            api ?: run {
+                // A failure here is never kept: the next call builds again. One bad moment at
+                // launch must not leave the whole session without a server.
+                val made = try {
+                    build(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext))
+                } catch (t: Throwable) {
+                    CrashGuard.mark("api_init_fail_" + t.javaClass.simpleName + ":" + (t.message ?: "").take(120))
+                    null
+                }
+                if (made != null) api = made
+                made
             }
         }
     }
+
+    /** Tests only: forget the client so the next call builds it again. */
+    internal fun resetForTest() { api = null }
 }
 
 /** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
