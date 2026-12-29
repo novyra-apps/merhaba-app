@@ -357,6 +357,7 @@ fun MerhabaMessagesScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MerhabaInk)
+                                    PresenceLine(c.online, c.lastSeenAt)
                                     Text(c.last, fontSize = 13.sp, maxLines = 1,
                                         fontWeight = if (c.unread > 0) FontWeight.Bold else FontWeight.Normal,
                                         color = if (c.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -420,6 +421,36 @@ fun MerhabaMessagesScreen(
     }
 }
 
+/** "آخر ظهور قبل ٥ د" — whether somebody is online at all is decided by the server. */
+fun lastSeenLabel(iso: String?, now: Long = System.currentTimeMillis()): String {
+    val t = iso?.takeIf { it.isNotBlank() }?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+        ?: return "آخر ظهور غير معروف"
+    val mins = ((now - t) / 60_000L).coerceAtLeast(0)
+    return when {
+        mins < 1 -> "آخر ظهور قبل لحظات"
+        mins < 60 -> "آخر ظهور قبل $mins د"
+        mins < 1440 -> "آخر ظهور قبل ${mins / 60} س"
+        else -> "آخر ظهور قبل ${mins / 1440} ي"
+    }
+}
+
+/** A small green dot and the presence line under a friend's name. */
+@Composable
+fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compose.ui.unit.TextUnit = 11.sp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (online) androidx.compose.ui.graphics.Color(0xFF35C759) else MerhabaInk.copy(alpha = 0.35f)),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            if (online) "متصل الآن" else lastSeenLabel(lastSeenAt),
+            fontSize = fontSize,
+            color = if (online) androidx.compose.ui.graphics.Color(0xFF1E9E4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** One conversation. Polls for new messages every 5 seconds while open (incremental after-cursor). */
 @Composable
 fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) {
@@ -442,6 +473,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -474,7 +506,13 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                                         .background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                 ) { Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = if (m.mine) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurface) }
-                                Text(fmtClock(m.at), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                // ✓ sent, ✓✓ the other side has read up to this message.
+                                Text(
+                                    if (m.mine) fmtClock(m.at) + (if (m.id <= social.peerLastReadId) "  ✓✓" else "  ✓") else fmtClock(m.at),
+                                    fontSize = 10.sp,
+                                    color = if (m.mine && m.id <= social.peerLastReadId) androidx.compose.ui.graphics.Color(0xFF1E9E4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
                             }
                         }
                     }

@@ -4,6 +4,7 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
+import { isOnline } from '../presence.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
@@ -25,7 +26,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
   app.get('/v1/chats', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const friends = (await db.query(
-      `SELECT u.${PCOLS.replace(/, /g, ', u.')} FROM friendships f JOIN users u
+      `SELECT u.${PCOLS.replace(/, /g, ', u.')}, u.last_seen_at FROM friendships f JOIN users u
          ON u.id = CASE WHEN f.requester_id=$1 THEN f.addressee_id ELSE f.requester_id END
        WHERE f.status='accepted' AND (f.requester_id=$1 OR f.addressee_id=$1) AND u.account_status='active'`,
       [uid])).rows;
@@ -41,7 +42,11 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
       const unread = Number((await db.query(
         'SELECT count(*)::int AS n FROM chat_messages WHERE sender_id=$1 AND recipient_id=$2 AND id > $3',
         [f.id, uid, Number(read?.last_read_id ?? 0)])).rows[0].n);
-      return { with: publicProfile(f), last: m.text, at: new Date(m.created_at).toISOString(), unread };
+      return {
+        with: publicProfile(f), last: m.text, at: new Date(m.created_at).toISOString(), unread,
+        online: isOnline(f.id),                       // using the app within the last 90 seconds
+        lastSeenAt: f.last_seen_at ? new Date(f.last_seen_at).toISOString() : null,
+      };
     }))).filter((c): c is NonNullable<typeof c> => c !== null);
     chats.sort((a, b) => (a.at < b.at ? 1 : -1));
     return { ok: true, data: { chats } };
@@ -62,7 +67,20 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
        WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) AND id > $3
        ORDER BY id ASC LIMIT 200`,
       [uid, other, after])).rows;
-    return { ok: true, data: { messages: rows.map((r) => ({ id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString() })) } };
+    // How far the other side has read, and whether they are in the app, in one query.
+    const peer = (await db.query(
+      `SELECT u.last_seen_at, COALESCE(r.last_read_id, 0) AS last_read_id
+       FROM users u LEFT JOIN chat_reads r ON r.user_id = u.id AND r.peer_id = $1
+       WHERE u.id = $2`, [uid, other])).rows[0];
+    return {
+      ok: true,
+      data: {
+        messages: rows.map((r) => ({ id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString() })),
+        peerLastReadId: Number(peer?.last_read_id ?? 0),   // read receipts: what the double tick keys on
+        peerOnline: isOnline(other),
+        peerLastSeenAt: peer?.last_seen_at ? new Date(peer.last_seen_at).toISOString() : null,
+      },
+    };
   });
 
   // Mark a conversation read up to a message id I have actually seen.

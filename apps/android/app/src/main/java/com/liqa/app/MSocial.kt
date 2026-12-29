@@ -35,6 +35,10 @@ class MerhabaSocial(
     var chats by mutableStateOf<List<MChat>>(emptyList()); private set
     var chatsState by mutableStateOf<Load>(Load.Idle); private set
     var thread by mutableStateOf<List<MMessage>>(emptyList()); private set
+    /** How far the other side has read this conversation (double tick), and whether they are in the app. */
+    var peerLastReadId by mutableStateOf(0L); private set
+    var peerOnline by mutableStateOf(false); private set
+    var peerLastSeenAt by mutableStateOf<String?>(null); private set
     var threadWith by mutableStateOf<MPeer?>(null); private set
     var commentsFor by mutableStateOf<MPost?>(null); private set
     var comments by mutableStateOf<List<MComment>>(emptyList()); private set
@@ -170,14 +174,18 @@ class MerhabaSocial(
         val last = thread.lastOrNull()?.id ?: return
         bg({ it.markChatRead(u.id, last) }) { r -> handle(r, { refreshChats() }, { Diag.event("read_fail:" + it.take(40)) }) }
     }
-    fun closeThread() { threadWith = null; thread = emptyList() }
+    fun closeThread() { threadWith = null; thread = emptyList(); peerLastReadId = 0; peerOnline = false; peerLastSeenAt = null }
     fun refreshThread() {
         val u = threadWith ?: return
         val after = thread.lastOrNull()?.id ?: 0
         bg({ it.thread(u.id, after) }) { r ->
             handle(r, { got ->
-                if (threadWith?.id == u.id && got.isNotEmpty()) { thread = thread + got; markRead(u) }
-                else if (threadWith?.id == u.id) markRead(u)
+                if (threadWith?.id != u.id) return@handle
+                peerLastReadId = got.peerLastReadId
+                peerOnline = got.peerOnline
+                peerLastSeenAt = got.peerLastSeenAt
+                if (got.messages.isNotEmpty()) thread = thread + got.messages
+                markRead(u)
             }, { Diag.event("thread_poll_fail:" + it.take(60)) })
         }
     }

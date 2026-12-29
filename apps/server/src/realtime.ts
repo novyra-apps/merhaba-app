@@ -8,6 +8,7 @@ import { publicProfile } from './routes/profile.js';
 import type { IceServer } from './ice.js';
 import { moderationEvents, refreshSuspension } from './moderation.js';
 import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
+import { touchPresence } from './presence.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
@@ -255,9 +256,11 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
         clearTimeout(timer);
         me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, lastPartnerAt: 0, sigCount: 0, sigWindow: 0, lastFindAt: 0, lastNextAt: 0, queueTimer: null };
         byUser.set(uid, me);
+        touchPresence(db, uid);
         return send(ws, ice.length ? { type: 'ready', iceServers: ice } : { type: 'ready' });
       }
       if (!me) return send(ws, { type: 'error', message: 'hello_first' });
+      touchPresence(db, me.userId);
       switch (msg.type) {
         case 'find': {
           const now = Date.now();
