@@ -1,0 +1,205 @@
+package com.liqa.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.liqa.app.MProfile
+import com.liqa.app.flagEmoji
+import org.json.JSONObject
+
+/** Google-only sign-in with the 18+ declaration. The button stays disabled until the box is ticked. */
+@Composable
+fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean) -> Unit) {
+    var age by remember { mutableStateOf(false) }
+    MerhabaCanvas {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(52.dp))
+            MerhabaBrandMark(tagline = "دردشة فيديو عشوائية مع أشخاص جدد", large = true)
+            Spacer(Modifier.height(30.dp))
+            MerhabaCard {
+                Text(
+                    "أهلاً بك في مرحبا",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MerhabaInk,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "سجّل دخولك وابدأ مقابلة أشخاص من كل أنحاء العالم",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MerhabaInk.copy(alpha = 0.75f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(14.dp))
+                GooglePill(enabled = age && !busy, busy = busy) { onGoogle(age) }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(value = age, role = Role.Checkbox, onValueChange = { age = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = age, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = MerhabaPrimary, checkmarkColor = MerhabaInk))
+                    Spacer(Modifier.width(6.dp))
+                    Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 14.sp, color = MerhabaInk)
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error, color = MerhabaDanger, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "بالمتابعة أنت توافق على شروط الاستخدام وسياسة الخصوصية",
+                    fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(1.5.dp).background(MerhabaInk.copy(alpha = 0.15f)))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("متصل الآن", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f))
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                        listOf(MerhabaAccent, MerhabaPrimary, MerhabaDanger).forEach { c ->
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(c).border(2.dp, MerhabaCard, CircleShape))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("مرحبا ١.٠", color = MerhabaOnBg, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        }
+    }
+}
+
+/** The Google sign-in pill: cream, ink outline, hard shadow, the multicolour G. */
+@Composable
+private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+        if (enabled) Box(Modifier.matchParentSize().offset(x = 4.dp, y = 4.dp).background(MerhabaInk, shape))
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).clip(shape).background(MerhabaCard)
+                .border(2.5.dp, MerhabaInk, shape)
+                .clickable(enabled = enabled, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MerhabaInk)
+            else {
+                Text("الدخول بحساب جوجل", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                Spacer(Modifier.width(10.dp))
+                Text("G", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
+            }
+        }
+    }
+}
+
+/** Edit profile. Sends only what is valid; the server re-validates everything. */
+@Composable
+fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}, onSettings: (() -> Unit)? = null) {
+    var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString("، ") ?: "") }
+    var name by remember { mutableStateOf(profile.displayName) }
+    var bio by remember { mutableStateOf(profile.bio ?: "") }
+    var country by remember { mutableStateOf(profile.country ?: "") }
+    var language by remember { mutableStateOf(profile.language ?: "") }
+    var gender by remember { mutableStateOf(profile.gender) }
+    var visible by remember { mutableStateOf(profile.genderVisible) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
+    MerhabaCanvas {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MerhabaScreenHeader(if (firstTime) "أكمل ملفك الشخصي" else "حسابي", onBack = null)
+            Spacer(Modifier.height(4.dp))
+            // Hero card: avatar, name and the facts, as in the reference.
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk)
+                        Spacer(Modifier.height(2.dp))
+                        val where = listOfNotNull(
+                            profile.country?.let { countryName(it) },
+                            profile.language?.let { langName(it) },
+                        ).joinToString(" · ")
+                        if (where.isNotBlank()) Text(where, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaPrimary) }
+                            profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
+                        }
+                    }
+                    MerhabaRingAvatar(profile.displayName, null, 78)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            // The form lives on a cream card: text fields are transparent, so they need a light surface.
+            MerhabaCard {
+            MerhabaSectionTitle("معلومات أساسية", color = MerhabaInk)
+            OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(bio, { bio = it.take(280) }, label = { Text("نبذة (اختياري)") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, modifier = Modifier.fillMaxWidth())
+            MerhabaSectionTitle("الموقع واللغة", color = MerhabaInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(country, { country = it.take(2).uppercase() }, label = { Text("البلد (TR)") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(language, { language = it.take(3).lowercase() }, label = { Text("اللغة (ar)") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            MerhabaSectionTitle("الجنس والخصوصية", color = MerhabaInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("male" to "ذكر", "female" to "أنثى", "other" to "آخر").forEach { (k, l) ->
+                    FilterChip(selected = gender == k, onClick = { gender = k }, label = { Text(l) })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("أظهر جنسي للآخرين", fontSize = 14.sp, color = MerhabaInk)
+                    Text("إذا أطفيتها ما بيشوفها أحد بملفك", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
+                }
+                Switch(checked = visible, onCheckedChange = { visible = it }, colors = SwitchDefaults.colors(checkedTrackColor = MerhabaPrimary))
+            }
+            MerhabaSectionTitle("الاهتمامات", color = MerhabaInk)
+            OutlinedTextField(interests, { interests = it.take(200) }, label = { Text("الاهتمامات (مفصولة بفاصلة)") }, leadingIcon = { Icon(Icons.Filled.Star, null) }, modifier = Modifier.fillMaxWidth())
+            }
+            if (error != null) Text(error, color = MerhabaDanger, fontSize = 13.sp)
+            Spacer(Modifier.height(4.dp))
+            MerhabaPrimaryButton("حفظ", {
+                onInterests(interests.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() })
+                onSave(JSONObject().put("displayName", name.trim()).put("bio", if (bio.isBlank()) JSONObject.NULL else bio.trim())
+                    .put("country", country).put("language", language).put("gender", gender).put("genderVisible", visible))
+            }, enabled = valid, icon = Icons.Filled.Check)
+            if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
+            if (!firstTime) {
+                if (onSettings != null && !firstTime) {
+                    MerhabaGhostButton("الإعدادات", onSettings, icon = Icons.Filled.Settings)
+                }
+                MerhabaGhostButton("تسجيل الخروج", onSignOut, icon = Icons.Filled.ExitToApp)
+                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
+        title = { Text("حذف الحساب؟") }, text = { Text("سيتوقف حسابك فوراً. عندك 14 يوماً ليرجع إذا سجّلت الدخول بجوجل، وبعدها تُمسح بياناتك نهائياً.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("احذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
+}

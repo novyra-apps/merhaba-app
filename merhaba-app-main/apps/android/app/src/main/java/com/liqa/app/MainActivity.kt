@@ -1,0 +1,365 @@
+package com.liqa.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Share
+import com.liqa.app.ui.MerhabaPrimary
+import com.liqa.app.ui.MerhabaGold
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.liqa.app.ui.CallScreen
+import com.liqa.app.ui.HomeScreen
+import com.liqa.app.ui.LiqaTheme
+import com.liqa.app.ui.OnboardingScreen
+import com.liqa.app.ui.ProfileSetupScreen
+import com.liqa.app.ui.CoinsScreen
+import com.liqa.app.ui.NotificationsScreen
+import com.liqa.app.ui.PhotoFilterScreen
+import com.liqa.app.ui.ProfileScreen
+import com.liqa.app.ui.ThreadScreen
+import com.liqa.app.ui.SearchingScreen
+import com.liqa.app.ui.SettingsScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CrashGuard.install(this)
+        CrashGuard.crumb(this, "app_start")
+        Diag.init(this)
+        CrashGuard.crumb(this, "boot_diag")
+        CrashGuard.peek(this)?.let { Diag.uploadCrash(it) }
+        // Record why the previous run died, off the main thread: the exit history and its
+        // trace stream are slow (an ANR trace is megabytes), and doing that inline here is
+        // what made the run after a bad exit hang at boot too.
+        CrashGuard.lastAbnormalExitAsync(this) { line ->
+            line?.lineSequence()?.firstOrNull()?.let { CrashGuard.crumb(applicationContext, "prev_exit:" + it.take(80)) }
+        }
+        Diag.event("app_start")
+        NoticePoll.schedule(this)
+        CrashGuard.crumb(this, "boot_ui")
+        // Watchdog: if the UI thread stalls, the stall lands on disk before the system kills us,
+        // which is the difference between "it died somewhere" and a stack to read.
+        Thread {
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            while (true) {
+                try { Thread.sleep(1000) } catch (_: InterruptedException) { return@Thread }
+                val posted = android.os.SystemClock.uptimeMillis()
+                h.post {
+                    val lag = android.os.SystemClock.uptimeMillis() - posted
+                    if (lag > 1500) CrashGuard.mark("main_lag_" + lag)
+                }
+            }
+        }.apply { isDaemon = true; name = "main-watchdog" }.start()
+        setContent {
+            val appCtx = LocalContext.current
+            CrashGuard.crumb(appCtx, "boot_compose")
+            // peek, not take: a dismissed dialog must not throw the only trace away. It stays until the
+            // user actually sends it, and a compact button on the shell keeps it reachable.
+            val crash = remember { mutableStateOf<String?>(null) }
+            // Built off the main thread, after the first frame, so the dialog never delays boot.
+            LaunchedEffect(Unit) {
+                val built = withContext(Dispatchers.IO) {
+                    try {
+                        listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
+                            .joinToString("\n\n").ifEmpty { null }
+                    } catch (t: Throwable) { null }
+                }
+                if (built != null) {
+                    // One dialog per crash: the same trace must not greet him on every launch.
+                    // And a trace older than a day is history, not news.
+                    val fp = Integer.toHexString(built.hashCode())
+                    val prefs = appCtx.getSharedPreferences("crash_guard", android.content.Context.MODE_PRIVATE)
+                    val newest = Regex("1\\d{12}").findAll(built).mapNotNull { it.value.toLongOrNull() }.maxOrNull() ?: 0L
+                    val fresh = newest == 0L || System.currentTimeMillis() - newest < 24L * 3600 * 1000
+                    if (fresh && prefs.getString("dialog_fp", null) != fp) {
+                        prefs.edit().putString("dialog_fp", fp).apply()
+                        crash.value = built
+                    }
+                }
+                CrashGuard.crumb(appCtx, "first_frame")
+            }
+            crash.value?.let { trace ->
+                AlertDialog(
+                    onDismissRequest = { /* stays until he picks a button: this build exists to get the reason */ },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + trace)
+                            appCtx.startActivity(android.content.Intent.createChooser(send, "إرسال تفاصيل الخطأ"))
+                            CrashGuard.clear(appCtx); crash.value = null
+                        }) { Text("مشاركة التفاصيل") }
+                    },
+                    dismissButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
+                    title = { Text("التطبيق وقف — أرسل التفاصيل") },
+                    text = {
+                        SelectionContainer {
+                            Text(
+                                "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n" + trace,
+                                fontSize = 10.sp,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
+                )
+            }
+            if (BuildConfig.MERHABA_API_URL.isNotEmpty()) com.liqa.app.ui.MerhabaTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MerhabaRoot { profile, model -> MerhabaApp(profile, model) }
+                }
+            } else LiqaTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    AppRoot()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppRoot(vm: AppViewModel = viewModel()) {
+    when (vm.screen) {
+        Screen.Onboarding -> OnboardingScreen(vm)
+        Screen.ProfileSetup -> ProfileSetupScreen(vm)
+        Screen.Home -> HomeScreen(vm)
+        Screen.Searching -> SearchingScreen(vm)
+        Screen.Call -> CallScreen(vm)
+        Screen.Settings -> SettingsScreen(vm)
+        Screen.Profile -> ProfileScreen(vm)
+        Screen.Coins -> CoinsScreen(vm)
+        Screen.Notifications -> NotificationsScreen(vm)
+        Screen.PhotoFilters -> PhotoFilterScreen(vm)
+        Screen.Thread -> ThreadScreen(vm)
+    }
+}
+
+/** Merhaba mode: camera-first home plus messages and posts tabs, search and call screens, and the supporting pages. */
+@Composable
+fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = viewModel()) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
+    // A stored crash report stays reachable until it is actually sent (peek never deletes it).
+    var crashStored by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(CrashGuard.peek(ctx)) }
+    var notices by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MNotice>?>(null) }
+    var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
+    var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
+    val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { it.restorePostsFilter() } }
+    val signOut: () -> Unit = { social.clearAll(); model.signOut() }
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    social.toast?.let { t -> LaunchedEffect(t) { snackbar.showSnackbar(t); social.toast = null } }
+    val myPhoto by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadGooglePhoto(profile.profileImage) }
+    }
+    // Coming back to the app refreshes friends, so an accepted request shows up on both sides
+    // without the user hunting for a refresh button.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) friendsTick += 1
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(page, friendsTick) { // refresh on launch and whenever the page changes; one request, not a poll
+        val api = MerhabaSession.api(ctx) ?: return@LaunchedEffect
+        if (page == "friends" || page == "messages" || page == "posts") {
+            val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
+            if (f is Api.Ok) friends = f.value
+        }
+        if (page == "history") {
+            val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.historyList() }
+            if (h is Api.Ok) history = h.value
+        }
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.notices(null) }
+        if (r is Api.Ok) { notices = r.value.second; unread = r.value.first
+            if (page == "notices" && r.value.first > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.markNoticesRead() } }
+    }
+    // Ask for the notification permission once (Android 13+), then register this device for push if Firebase is configured.
+    val askPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    // Notification permission only. Firebase registration happens after sign-in (see MerhabaRoot).
+    LaunchedEffect(Unit) {
+        if (!Push.configured()) return@LaunchedEffect
+        if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
+    if (vm.screen == Screen.Searching) {
+        com.liqa.app.ui.SearchingContent(vm.conn, profile.displayName, myPhoto,
+            filtersLine = if (vm.matchFilters.isDefault) "بحث عالمي: مع الجميع" else "بحث بفلاتر: " + com.liqa.app.ui.filterSummary(vm.matchFilters),
+            onCancel = { vm.cancelSearch() })
+        return
+    }
+    if (vm.screen == Screen.Call) { CallScreen(vm); return }
+    // Every page switch leaves a breadcrumb on disk, so a crash trace says which screen was open
+    // even when the process died before it could write a stack.
+    LaunchedEffect(page) { CrashGuard.crumb(ctx, "page_" + page) }
+    val online = com.liqa.app.ui.rememberOnline()
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+        // Offline is the one state the app used to hide: every screen just failed quietly.
+        com.liqa.app.ui.MerhabaOfflineBar(online)
+        if (crashStored != null) {
+            androidx.compose.material3.Surface(
+                color = com.liqa.app.ui.MerhabaPrimary,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(2.dp, com.liqa.app.ui.MerhabaInk),
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable {
+                        val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + crashStored)
+                        ctx.startActivity(android.content.Intent.createChooser(send, "إرسال تقرير الانهيار"))
+                        CrashGuard.clear(ctx); crashStored = null
+                    },
+            ) {
+                androidx.compose.material3.Text(
+                    "تقرير انهيار محفوظ — إرسال",
+                    color = com.liqa.app.ui.MerhabaInk, fontSize = 13.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+            when (page) {
+                "profile" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    LaunchedEffect(profile.id, profile.displayName) {
+                        social.loadMyPosts(profile.id)
+                        profile.profileImage?.let { social.loadAvatar(profile.id, it) }
+                    }
+                    com.liqa.app.ui.MerhabaMyProfileScreen(
+                        profile = profile,
+                        posts = social.myPosts,
+                        photos = social.images,
+                        avatar = social.images["u:${profile.id}"],
+                        friendsCount = friends?.friends?.size ?: 0,
+                        onEdit = { page = "editprofile" },
+                        onSettings = { page = "settings" },
+                        onPost = { page = "posts" },
+                        onRefresh = { social.loadMyPosts(profile.id) },
+                    ) }
+                "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
+                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }) }
+                "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
+                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }) }
+                "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaNoticesScreen(notices, onMarkAllRead = {
+                        Thread {
+                            try {
+                                val api = MerhabaSession.api(ctx)
+                                api?.markNoticesRead()
+                                val r = api?.notices(null)
+                                if (r is Api.Ok) { notices = r.value.second; unread = r.value.first }
+                            } catch (_: Throwable) {}
+                        }.start()
+                    }) { page = "home" } }
+                "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
+                    val api = MerhabaSession.api(ctx)
+                    val act: (MPeer, Boolean) -> Unit = { p, accept ->
+                        Thread {
+                            try {
+                                val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                                if (r is Api.Ok) friendsTick += 1
+                            } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
+                        }.start()
+                    }
+                    val share = vm.inviteText
+                    if (share != null) {
+                        androidx.compose.runtime.LaunchedEffect(share) {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, share)
+                            ctx.startActivity(android.content.Intent.createChooser(send, "شارك رابط الدعوة"))
+                            vm.clearInvite()
+                        }
+                    }
+                    com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" },
+                        onInvite = { vm.requestInvite() }, inviteBusy = vm.inviteBusy, onClaim = { c -> vm.claimInvite(c) { friendsTick += 1 } },
+                        onMessage = { p -> social.openThread(p); page = "thread" }) }
+                "messages" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    val api = MerhabaSession.api(ctx)
+                    val act: (MPeer, Boolean) -> Unit = { p, accept ->
+                        Thread {
+                            try {
+                                val r = if (accept) api?.acceptFriend(p.id) else api?.removeFriend(p.id)
+                                if (r is Api.Ok) friendsTick += 1
+                            } catch (t: Throwable) { Diag.send("event", "friend_act_throw:" + t.javaClass.simpleName) }
+                        }.start()
+                    }
+                    com.liqa.app.ui.MerhabaMessagesScreen(social, friends, { act(it, true) }, { act(it, false) }, { page = "friends" }, { social.openThread(it); page = "thread" }) }
+                "posts" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    val api = MerhabaSession.api(ctx)
+                    com.liqa.app.ui.MerhabaPostsScreen(social,
+                        friendIds = friends?.friends?.map { it.id }?.toSet() ?: emptySet(),
+                        onMessage = { social.openThread(it); page = "thread" },
+                        onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() },
+                        myCountry = profile.country,
+                        requestedIds = friends?.outgoing?.map { it.id }?.toSet() ?: emptySet())
+                }
+                "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
+                    LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }
+                    social.threadWith?.let { com.liqa.app.ui.MerhabaThreadScreen(social, it) { page = "messages" } } }
+                "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaCoinsScreen(vm.coins, vm.coinsClaiming, { vm.claimDailyCoins() }, { page = "home" }) }
+                "history" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaHistoryScreen(history) { page = "home" } }
+                "photofilters" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaPhotoFiltersScreen(vm) { page = "home" } }
+                "support" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    com.liqa.app.ui.MerhabaSupportScreen({ to -> ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$to"))) }, { page = "home" }) }
+                else -> {
+                    androidx.compose.runtime.LaunchedEffect(profile.id) { vm.refreshCoins() }
+                    com.liqa.app.ui.MerhabaHomeScreen(vm, profile, signOut, { model.deleteAccount() }, { page = "profile" }, { page = "support" }, unread, { page = "notices" }, { page = "friends" }, { page = "coins" }, { page = "history" }, { page = "photofilters" })
+                }
+            }
+        }
+        // Bottom bar from the album design: five destinations, the search action raised in the middle.
+        if (page in listOf("home", "messages", "posts", "profile", "friends")) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                com.liqa.app.ui.MerhabaNavBar(page) { dest -> page = dest }
+            }
+        }
+    }
+    androidx.compose.material3.SnackbarHost(snackbar, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))
+    }
+}

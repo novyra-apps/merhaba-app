@@ -1,0 +1,98 @@
+import { DELETION_GRACE_DAYS } from '../accountDeletion.js';
+import { moderationEvents } from '../moderation.js';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Db } from '../db.js';
+import { fail, requireUser } from '../http.js';
+
+const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
+/** Older Android builds formatted dates with the phone locale, producing Arabic-Indic digits. Normalize to ASCII before validating. */
+const asciiDigits = (s: string) => s.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0));
+const patch = z.object({
+  displayName: z.string().trim().min(1).max(40),
+  bio: z.string().max(280).nullable(),
+  country: cc.nullable(),
+  language: z.string().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/).nullable(),
+  gender: z.enum(['male', 'female', 'other']).nullable(),
+  genderVisible: z.boolean(),
+  birthYear: z.number().int(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  profileImage: z.string().url().max(500).refine((u) => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(h.hostname); } catch { return false; } }, 'Only Google profile photo URLs are accepted').nullable(),
+}).partial().strict();
+const prefs = z.object({
+  preferredCountry: cc.nullable(),
+  preferredLanguage: z.string().max(10).nullable(),
+  preferredGender: z.enum(['any', 'male', 'female']),
+  interests: z.array(z.string().trim().min(1).max(30)).max(10),
+}).partial().strict();
+
+const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, birth_date, profile_image, verification_status, created_at, coins, last_coin_claim';
+const mine = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender, genderVisible: r.gender_visible, birthYear: r.birth_year, birthDate: r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null, profileImage: r.profile_image, verificationStatus: r.verification_status, createdAt: r.created_at, coins: r.coins ?? 50, lastCoinClaim: r.last_coin_claim ?? null });
+/** What another user may see: gender only when its owner made it visible. No birth year, email or exact age. */
+export const publicProfile = (r: any) => {
+  // Age comes from the stored birth year, never from a default: a missing year means "unknown", not 0.
+  const by = r.birth_year ?? null;
+  const age = by ? Math.max(0, new Date().getUTCFullYear() - Number(by)) : null;
+  return { id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender_visible ? r.gender : null, profileImage: r.profile_image, age };
+};
+
+export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
+  app.get('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const r = (await db.query(`SELECT ${COLS} FROM users WHERE id=$1`, [uid])).rows[0];
+    const p = (await db.query('SELECT preferred_country, preferred_language, preferred_gender, interests FROM user_preferences WHERE user_id=$1', [uid])).rows[0];
+    return { ok: true, data: { ...mine(r), preferences: p ? { preferredCountry: p.preferred_country, preferredLanguage: p.preferred_language, preferredGender: p.preferred_gender, interests: p.interests } : null } };
+  });
+
+  app.patch('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const body = req.body as Record<string, unknown>;
+    if (body && typeof body.birthDate === 'string') body.birthDate = asciiDigits(body.birthDate);
+    const b = patch.safeParse(body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
+    const d = b.data;
+    if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
+    if (d.birthDate !== undefined) {
+      const bd = new Date(d.birthDate + 'T00:00:00Z');
+      const age = (Date.now() - bd.getTime()) / (365.25 * 24 * 3600 * 1000);
+      if (Number.isNaN(bd.getTime()) || age < 18 || age > 120) return fail(reply, 400, 'under_age', 'You must be 18 or older');
+    }
+    const map: Record<string, string> = { displayName: 'display_name', bio: 'bio', country: 'country', language: 'language', gender: 'gender', genderVisible: 'gender_visible', birthYear: 'birth_year', birthDate: 'birth_date', profileImage: 'profile_image' };
+    const sets: string[] = []; const vals: unknown[] = [];
+    for (const [k, col] of Object.entries(map)) if ((d as any)[k] !== undefined) { vals.push((d as any)[k]); sets.push(`${col}=$${vals.length}`); }
+    if (!sets.length) return fail(reply, 400, 'invalid_request', 'Nothing to update');
+    vals.push(uid);
+    const r = (await db.query(`UPDATE users SET ${sets.join(', ')}, updated_at=now() WHERE id=$${vals.length} RETURNING ${COLS}`, vals)).rows[0];
+    return { ok: true, data: mine(r) };
+  });
+
+  app.put('/v1/me/preferences', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const b = prefs.safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
+    const d = b.data;
+    await db.query(
+      `INSERT INTO user_preferences (user_id, preferred_country, preferred_language, preferred_gender, interests)
+       VALUES ($1,$2::char(2),$3::text,COALESCE($4::text,'any'),COALESCE($5::text[],'{}'::text[]))
+       ON CONFLICT (user_id) DO UPDATE SET
+         preferred_country = CASE WHEN $6::boolean THEN $2::char(2) ELSE user_preferences.preferred_country END,
+         preferred_language = CASE WHEN $7::boolean THEN $3::text ELSE user_preferences.preferred_language END,
+         preferred_gender = COALESCE($4::text, user_preferences.preferred_gender),
+         interests = COALESCE($5::text[], user_preferences.interests)`,
+      [uid, d.preferredCountry ?? null, d.preferredLanguage ?? null, d.preferredGender ?? null, d.interests ?? null, d.preferredCountry !== undefined, d.preferredLanguage !== undefined]);
+    return { ok: true, data: {} };
+  });
+
+  // Delete account: the account stops working at once (sessions end, tokens revoked, hidden from matching) but the data is kept
+  // for DELETION_GRACE_DAYS. Signing in with Google again inside that time restores it. After that it is purged.
+  app.delete('/v1/me', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    await db.query("UPDATE sessions SET status='ended', ended_at=now(), termination_reason='account_deleted' WHERE status IN ('connecting','active') AND $1 IN (participant_one_id, participant_two_id)", [uid]);
+    await db.query("UPDATE users SET account_status='pending_deletion', deletion_requested_at=now(), updated_at=now() WHERE id=$1", [uid]);
+    await db.query('UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [uid]);
+    await db.query('DELETE FROM matching_queue WHERE user_id=$1', [uid]);
+    await db.query('DELETE FROM device_tokens WHERE user_id=$1', [uid]);       // no push to a phone that signed out
+    moderationEvents.emit('suspended', uid);      // closes the live socket and ends the call for the peer
+    return { ok: true, data: { graceDays: DELETION_GRACE_DAYS } };
+  });
+}

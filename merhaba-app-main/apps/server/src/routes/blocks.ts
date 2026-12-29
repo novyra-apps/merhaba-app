@@ -1,0 +1,30 @@
+import type { FastifyInstance } from 'fastify';
+import type { Db } from '../db.js';
+import { fail, requireUser } from '../http.js';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export function blockRoutes(app: FastifyInstance, db: Db, secret: string) {
+  // Blocking is one-way to set, two-way in effect: neither side is ever matched with the other again.
+  app.post<{ Params: { id: string } }>('/v1/blocks/:id', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id) || req.params.id === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const t = (await db.query('SELECT 1 FROM users WHERE id=$1', [req.params.id])).rows[0];
+    if (!t) return fail(reply, 404, 'not_found', 'User not found');
+    await db.query('INSERT INTO blocks (blocker_id, blocked_user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [uid, req.params.id]);
+    // Blocking unfriends and drops any pending request between the pair.
+    await db.query('DELETE FROM friendships WHERE (requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1)', [uid, req.params.id]);
+    return { ok: true, data: {} };
+  });
+  app.delete<{ Params: { id: string } }>('/v1/blocks/:id', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    await db.query('DELETE FROM blocks WHERE blocker_id=$1 AND blocked_user_id=$2', [uid, req.params.id]);
+    return { ok: true, data: {} };
+  });
+  app.get('/v1/blocks', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const rows = (await db.query('SELECT blocked_user_id FROM blocks WHERE blocker_id=$1 ORDER BY created_at DESC', [uid])).rows;
+    return { ok: true, data: rows.map((r) => r.blocked_user_id) };
+  });
+}

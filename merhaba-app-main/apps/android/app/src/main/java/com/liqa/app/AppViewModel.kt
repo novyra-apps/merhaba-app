@@ -1,0 +1,699 @@
+package com.liqa.app
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import org.webrtc.IceCandidate
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceViewRenderer
+
+enum class Screen { Onboarding, ProfileSetup, Home, Searching, Call, Settings, Profile, Coins, Notifications, PhotoFilters, Thread }
+
+enum class Tab { Posts, Matching, Messages }
+
+enum class CallPhase { Idle, Connecting, Connected, PeerLeft }
+
+data class ChatLine(val mine: Boolean, val text: String)
+data class HeartFx(val id: Long, val x: Float, val y: Float, val mine: Boolean)
+data class GiftBurst(val emoji: String, val mine: Boolean, val n: Int)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+
+    val store = LocalStore(app)
+
+    init {
+        VideoFilterState.current = runCatching { MFilter.valueOf(store.beautyFilter) }.getOrDefault(MFilter.NONE)
+    }
+
+    /** Server-authoritative coin balance; the local value is only a cache. */
+    fun refreshCoins() {
+        val m = merhaba ?: return
+        if (!m.signedIn) return
+        Thread {
+            val r = m.coins()
+            if (r is Api.Ok) mainHandler.post { coins = r.value.coins; store.coins = r.value.coins }
+        }.start()
+    }
+
+    /** Share text for the invite, handed to the share sheet once and then cleared. */
+    var inviteText by mutableStateOf<String?>(null); private set
+    var inviteBusy by mutableStateOf(false); private set
+
+    fun requestInvite() {
+        val m = merhaba ?: run { statusMessage = "الدعوات تحتاج اتصالاً بالخادم."; return }
+        if (inviteBusy) return
+        inviteBusy = true
+        Thread {
+            val r = m.createInvite()
+            mainHandler.post {
+                inviteBusy = false
+                when (r) {
+                    is Api.Ok -> inviteText = r.value.text
+                    is Api.Err -> statusMessage = "تعذر تجهيز رابط الدعوة، تحقق من الاتصال."
+                }
+            }
+        }.start()
+    }
+
+    fun clearInvite() { inviteText = null }
+
+    /** Claim a friend's code. [onClaimed] refreshes the friends list on success. */
+    fun claimInvite(code: String, onClaimed: () -> Unit) {
+        val m = merhaba ?: return
+        val c = code.trim()
+        if (c.length < 4) { statusMessage = "الرمز قصير."; return }
+        Thread {
+            val r = m.claimInvite(c)
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> { statusMessage = if (r.value) "صار عندك صديق جديد." else "صار عندك صديق جديد."; onClaimed() }
+                    is Api.Err -> statusMessage = when (r.status) {
+                        404 -> "الرمز غير صحيح."
+                        400 -> "هاد رمزك، شاركه مع صديق بدل ما تستخدمه."
+                        403 -> "ما في إمكانية إضافة هذا الشخص."
+                        else -> "تعذر إضافة الصديق، تحقق من الاتصال."
+                    }
+                }
+            }
+        }.start()
+    }
+
+    var coinsClaiming by mutableStateOf(false); private set
+    /** Daily +25. Server refuses when the interval has not passed. */
+    fun claimDailyCoins() {
+        val m = merhaba ?: return
+        if (coinsClaiming) return
+        coinsClaiming = true
+        Thread {
+            val r = m.claimDaily()
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> { coins = r.value.coins; store.coins = r.value.coins; statusMessage = "انضافت ${r.value.dailyAmount} عملة لرصيدك." }
+                    is Api.Err -> statusMessage = if (r.status == 429 || r.error == "claim_too_early") "مكافأتك اليومية لسا بدري عليها، جرّب بعد شوي." else "تعذر جمع المكافأة، تحقق من الاتصال."
+                }
+                coinsClaiming = false
+            }
+        }.start()
+    }
+
+    /** Choose the camera beauty filter; persists across restarts. */
+    fun setBeautyFilter(f: MFilter) {
+        webRtc.beautyFilter = f
+        store.beautyFilter = f.name
+    }
+    val auth = GoogleAuthManager(app)
+
+    var screen by mutableStateOf(
+        if (store.idToken.isNotEmpty()) (if (store.displayName.isNotBlank() && store.gender != "other" && store.birthDate.isNotBlank()) Screen.Home else Screen.ProfileSetup)
+        else if (store.ageConfirmed) Screen.Onboarding
+        else Screen.Onboarding
+    )
+        private set
+
+    var tab by mutableStateOf(Tab.Matching)
+    var matchFilters by mutableStateOf(MatchFilters.fromJson(runCatching { JSONObject(store.matchFiltersJson) }.getOrNull()))
+        private set
+    var profileError by mutableStateOf<String?>(null)
+    var profileSaving by mutableStateOf(false)
+        private set
+
+    fun updateFilters(f: MatchFilters) {
+        matchFilters = f.normalized()
+        store.matchFiltersJson = matchFilters.toJson().toString()
+    }
+
+    /** Merhaba mode: the new server (JWT sign-in, /ws). Empty MERHABA_API_URL keeps the old Liqa server. */
+    private val merhaba: MerhabaApi? = MerhabaSession.api(app)
+    private fun signalingUrl(): String =
+        if (merhaba != null) merhabaSignalingUrl(BuildConfig.MERHABA_API_URL) else store.serverUrl.ifBlank { BuildConfig.DEFAULT_SIGNALING_URL }
+
+    private fun serverBase(): String? {
+        // The Merhaba server has no posts/friends/chat endpoints yet, so those screens stay unavailable in Merhaba mode.
+        if (merhaba != null) return null
+        val url = store.serverUrl.ifBlank { BuildConfig.DEFAULT_SIGNALING_URL }
+        return if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) null else ApiClient.baseFromSignaling(url)
+    }
+
+    val social = SocialController(
+        api = { serverBase()?.let { ApiClient(it, { store.idToken }) } },
+        runOnMain = { r -> Handler(Looper.getMainLooper()).post(r) },
+    )
+
+    var ageChecked by mutableStateOf(false)
+    var signInError by mutableStateOf<String?>(null)
+
+    // Match / call state
+    var callPhase by mutableStateOf(CallPhase.Idle)
+        private set
+    var peerName by mutableStateOf("")
+        private set
+    var peerSub by mutableStateOf("")
+        private set
+    /** Saved-profile facts about the current match (id, age, country...). */
+    var peerInfo by mutableStateOf(PeerInfo())
+        private set
+    /** In-call text chat: lives only in memory for the current match. */
+    var chat by mutableStateOf<List<ChatLine>>(emptyList())
+        private set
+    var chatUnread by mutableStateOf(0)
+        private set
+    var camOn by mutableStateOf(true)
+        private set
+    var remoteCamOn by mutableStateOf(true)
+        private set
+    var dataOpen by mutableStateOf(false)
+        private set
+    /** Latest gift to animate: emoji, who sent it, and a counter so repeats re-trigger. */
+    var giftBurst by mutableStateOf<GiftBurst?>(null)
+        private set
+    var hearts by mutableStateOf<List<HeartFx>>(emptyList())
+        private set
+    private var heartSeq = 0L
+    private var lastHeartSent = 0L
+    var coins by mutableStateOf(store.coins)
+        private set
+    /** Friend state with the current peer: none, requested, friends. Drives the button/badge on the call screen. */
+    var peerFriendStatus by mutableStateOf("none")
+        private set
+    var incomingFriendRequest by mutableStateOf(false)
+        private set
+    private val clearStatusRunnable = Runnable { _statusMessage.value = null }
+    private val _statusMessage = mutableStateOf<String?>(null)
+    var statusMessage: String?
+        get() = _statusMessage.value
+        set(value) {
+            _statusMessage.value = value
+            mainHandler.removeCallbacks(clearStatusRunnable)
+            if (value != null) {
+                mainHandler.postDelayed(clearStatusRunnable, 3000L)
+            }
+        }
+
+    /** Connection state of the current search (connecting, waking server, queued, failed). */
+    var conn by mutableStateOf(ConnState())
+        private set
+    private var pendingUrl = ""
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val flow = ConnectionFlow(
+        scheduler = object : FlowScheduler {
+            override fun schedule(delayMs: Long, action: () -> Unit): () -> Unit {
+                val r = Runnable { action() }
+                mainHandler.postDelayed(r, delayMs)
+                return { mainHandler.removeCallbacks(r) }
+            }
+        },
+        connect = {
+            if (merhaba == null) {
+                signaling.connect(url = pendingUrl, token = store.idToken, name = store.displayName, gender = store.gender, region = store.region)
+            } else {
+                // Access tokens last 15 minutes: get a fresh one off the main thread, then dial.
+                Thread {
+                    val t = merhaba.freshAccessToken()
+                    mainHandler.post {
+                        if (t == null) { statusMessage = "انتهت الجلسة. سجّل دخول من جديد."; screen = Screen.Home }
+                        else signaling.connect(url = pendingUrl, token = t, name = "", gender = "other", region = "world")
+                    }
+                }.start()
+            }
+        },
+        disconnect = { signaling.disconnect() },
+        onState = { st ->
+            conn = st
+            if (st.phase == ConnPhase.Failed && screen == Screen.Searching) screen = Screen.Home
+        },
+    )
+
+    private var room: String? = null
+    private var initiator = false
+    private var uiReady = false
+    // Call views, kept so a second match ("next") can rebuild the peer connection.
+    private var localView: SurfaceViewRenderer? = null
+    private var remoteView: SurfaceViewRenderer? = null
+    // Signals that arrive before our peer connection exists (camera init, slow
+    // composition) are buffered, not dropped.
+    private val gate = SignalGate<JSONObject> { webRtc.handleSignalJson(it) }
+
+    private val signaling: SignalingClient by lazy { SignalingClient(object : SignalingClient.Listener {
+        override fun onIceServers(servers: List<IceEntry>) {
+            webRtc.setExtraIceServers(servers)
+        }
+
+        override fun onReady() {
+            flow.onReady()
+            // The pilot server database can be wiped on restart, so re-send the
+            // blocks kept on this device on every connection (idempotent).
+            store.blockedSubs().forEach { signaling.block(it) }
+            sendFind()
+        }
+
+        override fun onQueued() {
+            flow.onQueued()
+        }
+
+        override fun onPeerInfo(info: PeerInfo) {
+            peerInfo = info
+            if (info.id.isNotBlank()) {
+                social.loadAvatar(info.id)
+            }
+            // One lookup per match: mark the call screen when this peer is already a friend.
+            if (merhaba != null && info.hasProfile) Thread {
+                val f = merhaba.friends()
+                val isFriend = f is Api.Ok && f.value.friends.any { it.id == info.id }
+                mainHandler.post { if (isFriend && peerInfo.id == info.id) peerFriendStatus = "friends" }
+            }.start()
+        }
+
+        override fun onMatched(roomId: String, isInitiator: Boolean, peer: String, sub: String) {
+            flow.onMatched()
+            resetCallExtras()
+            statusMessage = null
+            gate.close()
+            this@AppViewModel.room = roomId
+            this@AppViewModel.initiator = isInitiator
+            this@AppViewModel.peerName = peer.ifBlank { "ضيف" }
+            this@AppViewModel.peerSub = sub
+            callPhase = CallPhase.Connecting
+            screen = Screen.Call
+            // Already in the call screen (after "next"): rebuild for the new peer.
+            if (localView != null && remoteView != null) startPeer()
+        }
+
+        override fun onSignal(data: JSONObject) {
+            val action = data.optString("action")
+            if (action == "friend_request") {
+                mainHandler.post { incomingFriendRequest = true }
+            } else if (action == "friend_accept") {
+                mainHandler.post {
+                    peerFriendStatus = "friends"
+                    social.toast = "أصبحتما صديقين."
+                }
+            } else {
+                gate.offer(data)
+            }
+        }
+
+        override fun onSafetySaved(kind: String, saved: Boolean) {
+            if (!saved) social.toast = if (kind == "report") "لم يُحفظ البلاغ على الخادم بعد. أعد الإبلاغ بعد قليل." else "لم يُحفظ الحظر على الخادم بعد. سيُعاد إرساله عند الاتصال التالي."
+        }
+
+        override fun onPeerLeft() {
+            callPhase = CallPhase.PeerLeft
+            peerName = ""
+        }
+
+        override fun onError(message: String) {
+            // Never surface raw exceptions or server codes to the user.
+            if (flow.state.phase != ConnPhase.Idle && flow.state.phase != ConnPhase.Matched) {
+                flow.onError(message)
+                return
+            }
+            statusMessage = ServerErrors.failureFor(message).message
+            if (screen == Screen.Searching) screen = Screen.Home
+        }
+
+        override fun onClosed() {
+            flow.onClosed()
+            if (screen == Screen.Searching && flow.state.phase == ConnPhase.Idle) screen = Screen.Home
+        }
+    }) }
+
+    val webRtc: WebRtcClient = WebRtcClient(app, object : WebRtcClient.SignalingHandler {
+        override fun onLocalSdp(sdp: SessionDescription) {
+            room?.let { signaling.sendSignal(it, sdpToJson(sdp)) }
+        }
+
+        override fun onLocalIceCandidate(candidate: IceCandidate) {
+            room?.let { signaling.sendSignal(it, candidateToJson(candidate)) }
+        }
+
+        override fun onReconnecting() {
+            mainHandler.post { if (callPhase == CallPhase.Connected) statusMessage = "جارٍ إعادة الاتصال…" }
+        }
+
+        override fun onReconnected() {
+            mainHandler.post { statusMessage = null }
+        }
+
+        override fun onRemoteTrack() {
+            callPhase = CallPhase.Connected
+            room?.let { signaling.connected(it) }
+        }
+
+        override fun onDataOpen(open: Boolean) {
+            mainHandler.post { dataChannelChanged(open) }
+        }
+
+        override fun onDataMessage(text: String) {
+            val m = CallWire.decode(text) ?: return
+            mainHandler.post {
+                when (m) {
+                    is CallMsg.Chat -> { chat = (chat + ChatLine(false, m.text)).takeLast(200); chatUnread += 1 }
+                    is CallMsg.Gift -> giftBurst = GiftBurst(m.emoji, false, (giftBurst?.n ?: 0) + 1)
+                    is CallMsg.Cam -> remoteCamOn = m.on
+                    is CallMsg.Heart -> addHeart(m.x, m.y, false)
+                }
+            }
+        }
+
+        override fun onConnectionFailed() {
+            statusMessage = "فشل الاتصال بالطرف الآخر"
+            nextMatch()
+        }
+    })
+
+    private fun sendFind() {
+        signaling.findMatch(matchFilters)
+    }
+
+    fun navigate(to: Screen) {
+        screen = to
+    }
+
+    fun confirmAgeAndContinue() {
+        store.ageConfirmed = true
+    }
+
+    fun onGoogleProfile(token: String, name: String, email: String) {
+        store.idToken = token
+        store.email = email
+        if (name.isNotBlank()) store.displayName = name
+        screen = if (profileComplete()) Screen.Home else Screen.ProfileSetup
+        // The server is the source of truth for the profile: restore it after sign-in.
+        social.loadMe { found ->
+            val p = social.me
+            if (found && p != null) { cacheProfile(p); if (screen == Screen.ProfileSetup) screen = Screen.Home }
+        }
+    }
+
+    private fun cacheProfile(p: MyProfile) {
+        store.displayName = p.displayName; store.gender = p.gender; store.birthDate = p.birthDate
+        store.interests = p.interests; store.country = p.country ?: ""; store.countrySource = p.countrySource
+        store.language = p.language ?: ""; store.languageSource = p.languageSource
+    }
+
+    /**
+     * Validates the 18+ rule on the phone, then saves to the server. The profile is only treated
+     * as complete once the server accepted it (the server re-checks the age).
+     */
+    fun completeProfile(name: String, birthDate: String, gender: String, interests: List<String>, country: String?, countrySource: String, language: String?, languageSource: String) {
+        profileError = null
+        if (!AgeRules.isAdult(birthDate, AgeRules.today())) {
+            profileError = if (AgeRules.ageOn(birthDate, AgeRules.today()) < 0) "تاريخ الميلاد غير صحيح." else "يجب أن يكون عمرك 18 سنة أو أكثر لاستخدام التطبيق."
+            return
+        }
+        val f = JSONObject().put("displayName", name).put("birthDate", birthDate).put("gender", gender)
+            .put("interests", org.json.JSONArray(interests))
+            .put("country", country ?: JSONObject.NULL).put("countrySource", countrySource)
+            .put("language", language ?: JSONObject.NULL).put("languageSource", languageSource)
+        profileSaving = true
+        social.saveMe(f) { err ->
+            profileSaving = false
+            if (err != null) profileError = err
+            else { social.me?.let { cacheProfile(it) }; screen = Screen.Home }
+        }
+    }
+
+    fun openTab(t: Tab) {
+        tab = t
+        when (t) {
+            Tab.Posts -> social.refreshPosts()
+            Tab.Messages -> social.refreshMessages()
+            Tab.Matching -> {}
+        }
+    }
+
+    fun profileComplete(): Boolean =
+        store.displayName.isNotBlank() && store.gender != "other" && store.birthDate.isNotBlank()
+
+    fun startSearch() {
+        val url = signalingUrl()
+        // Backend not configured yet: say so plainly instead of dialing a
+        // placeholder host and showing a raw resolution exception.
+        if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) {
+            statusMessage = "المكالمات غير متاحة بعد: خادم الاتصال لم يُفعَّل. سنخبرك فور جاهزيته."
+            screen = Screen.Home
+            return
+        }
+        // Manifest permits cleartext so a LAN test server (ws://) can be used,
+        // but cleartext must never reach the open internet: refuse ws:// unless
+        // the host is a private/loopback/link-local address. wss:// is unaffected.
+        if (!cleartextAllowed(url)) {
+            statusMessage = "ws:// غير المشفّر مسموح فقط لخادم اختبار على شبكتك المحلية. استخدم wss:// للاتصال عبر الإنترنت."
+            screen = Screen.Home
+            return
+        }
+        statusMessage = null
+        pendingUrl = url
+        screen = Screen.Searching
+        // The flow connects, retries while the free host wakes up, and reports
+        // failures. find is sent from onReady(), after the server accepted hello.
+        flow.start()
+    }
+
+
+    /** True when [url] is not cleartext-ws, or its host is LAN-only. */
+    private fun cleartextAllowed(url: String): Boolean {
+        if (!url.startsWith("ws://")) return true
+        val host = url.removePrefix("ws://").substringBefore('/').substringBeforeLast(':')
+        return isLanOnlyHost(host)
+    }
+
+    private fun isLanOnlyHost(host: String): Boolean {
+        if (host.equals("localhost", ignoreCase = true)) return true
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+        val o = parts.map { it.toIntOrNull() ?: return false }
+        if (o.any { it !in 0..255 }) return false
+        return when (o[0]) {
+            10, 127 -> true                       // RFC1918 / loopback
+            169 -> o[1] == 254                    // link-local
+            172 -> o[1] in 16..31                 // RFC1918
+            192 -> o[1] == 168                    // RFC1918
+            else -> false
+        }
+    }
+
+    fun dismissFailure() {
+        if (conn.phase == ConnPhase.Failed) flow.cancel()
+    }
+
+    fun cancelSearch() {
+        statusMessage = null
+        flow.cancel()
+        signaling.leave()
+        signaling.disconnect()
+        screen = Screen.Home
+    }
+
+    /** Called when the call screen's video views exist. */
+    fun onCallUiReady(local: SurfaceViewRenderer, remote: SurfaceViewRenderer) {
+        if (uiReady) return
+        uiReady = true
+        localView = local
+        remoteView = remote
+        try {
+            webRtc.init()
+            webRtc.startLocalMedia(local)
+            webRtc.attachLocalSink(local)
+            startPeer()
+        } catch (t: Throwable) {
+            CrashGuard.record(getApplication(), t, "call_start")
+            statusMessage = "call_start_error: " + t.javaClass.simpleName + ": " + (t.message ?: "?")
+        }
+    }
+
+    /** Called when the call screen leaves composition. */
+    fun onCallUiGone() {
+        localView?.let { webRtc.detachLocalSink(it) }
+        localView = null
+        remoteView = null
+        uiReady = false
+        gate.close()
+    }
+
+    private fun startPeer() {
+        val remote = remoteView ?: return
+        gate.close()
+        webRtc.createPeerConnection(remote, initiator)
+        gate.open()
+        if (initiator) {
+            webRtc.createOffer()
+        }
+    }
+
+    private fun resetCallExtras() {
+        chat = emptyList(); chatUnread = 0; remoteCamOn = true; dataOpen = false; giftBurst = null; hearts = emptyList()
+    }
+
+    private fun dataChannelChanged(open: Boolean) {
+        dataOpen = open
+        if (open) webRtc.sendData(CallWire.encode(CallMsg.Cam(webRtc.camEnabled)))
+    }
+
+    private fun addHeart(x: Float, y: Float, mine: Boolean) {
+        val h = HeartFx(++heartSeq, x, y, mine)
+        hearts = (hearts + h).takeLast(12)
+        mainHandler.postDelayed({ hearts = hearts.filter { it.id != h.id } }, 1600)
+    }
+
+    /** Screen tap: hearts on the other phone (and a small echo here). Free, not stored, at most ~6 per second. */
+    fun tapHeart(x: Float, y: Float) {
+        val now = System.currentTimeMillis()
+        if (now - lastHeartSent < 160) return
+        if (callPhase != CallPhase.Connected) return
+        lastHeartSent = now
+        val fx = x.coerceIn(0f, 1f); val fy = y.coerceIn(0f, 1f)
+        webRtc.sendData(CallWire.encode(CallMsg.Heart(fx, fy)))
+        addHeart(fx, fy, true)
+    }
+
+    fun sendChat(text: String) {
+        val t = text.trim().take(CallWire.MAX_CHAT)
+        if (t.isEmpty()) return
+        if (webRtc.sendData(CallWire.encode(CallMsg.Chat(t)))) chat = (chat + ChatLine(true, t)).takeLast(200)
+        else statusMessage = "الرسالة لم تُرسل: الاتصال لم يكتمل بعد."
+    }
+
+    fun sendGift(emoji: String) {
+        val m = merhaba
+        if (m == null) { statusMessage = "الهدايا تحتاج اتصالاً بالخادم."; return }
+        Thread {
+            val r = m.spendGift(emoji)
+            mainHandler.post {
+                when (r) {
+                    is Api.Ok -> {
+                        coins = r.value; store.coins = r.value
+                        if (webRtc.sendData(CallWire.encode(CallMsg.Gift(emoji)))) giftBurst = GiftBurst(emoji, true, (giftBurst?.n ?: 0) + 1)
+                        else statusMessage = "الهدية لم تُرسل: الاتصال لم يكتمل بعد."
+                    }
+                    is Api.Err -> statusMessage = if (r.status == 402 || r.error == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات."
+                        else "تعذر إرسال الهدية، تحقق من الاتصال."
+                }
+            }
+        }.start()
+    }
+
+    fun toggleCam() {
+        camOn = !camOn
+        webRtc.setCameraEnabled(camOn)
+        webRtc.sendData(CallWire.encode(CallMsg.Cam(camOn)))
+    }
+
+    fun markChatRead() { chatUnread = 0 }
+
+    fun addPeerFriend() {
+        if (!peerInfo.hasProfile) { statusMessage = "ما عنده ملف شخصي محفوظ بعد."; return }
+        if (merhaba != null) {
+            val id = peerInfo.id
+            Thread {
+                val res = merhaba.requestFriend(id)
+                mainHandler.post {
+                    if (res is Api.Ok) {
+                        peerFriendStatus = if (res.value == "requested") "requested" else "friends"
+                        room?.let { r ->
+                            signaling.sendSignal(r, JSONObject().put("action", "friend_request"))
+                        }
+                    }
+                    statusMessage = when {
+                        res is Api.Ok && res.value == "friends" -> "أنتما صديقان."
+                        res is Api.Ok && res.value == "accepted" -> "أصبحتما صديقين."
+                        res is Api.Ok -> "أُرسل طلب الصداقة."
+                        res is Api.Err && res.error == "blocked" -> "تعذّر إرسال طلب الصداقة."
+                        res is Api.Err && res.error == "signed_out" -> "انتهت الجلسة. سجّل دخول من جديد."
+                        else -> "لم يُرسل الطلب. حاول بعد قليل."
+                    }
+                }
+            }.start()
+        } else social.addFriend(peerInfo.id)
+    }
+
+    fun acceptIncomingFriendRequest() {
+        incomingFriendRequest = false
+        if (!peerInfo.hasProfile) return
+        if (merhaba != null) {
+            val id = peerInfo.id
+            Thread {
+                val res = merhaba.acceptFriend(id)
+                mainHandler.post {
+                    if (res is Api.Ok) {
+                        peerFriendStatus = "friends"
+                        room?.let { r ->
+                            signaling.sendSignal(r, JSONObject().put("action", "friend_accept"))
+                        }
+                        social.toast = "أصبحتما صديقين."
+                    }
+                }
+            }.start()
+        }
+    }
+
+    fun rejectIncomingFriendRequest() {
+        incomingFriendRequest = false
+    }
+
+    fun nextMatch() {
+        callPhase = CallPhase.Idle
+        peerInfo = PeerInfo()
+        peerFriendStatus = "none"
+        incomingFriendRequest = false
+        resetCallExtras()
+        peerName = ""
+        uiReady = false
+        gate.reset()
+        signaling.next()
+        // Server responds with a fresh "matched" when one is found.
+    }
+
+    fun endCall() {
+        statusMessage = null
+        flow.cancel()
+        signaling.leave()
+        signaling.disconnect()
+        webRtc.close()
+        callPhase = CallPhase.Idle
+        peerName = ""
+        peerInfo = PeerInfo()
+        peerFriendStatus = "none"
+        incomingFriendRequest = false
+        resetCallExtras()
+        camOn = true
+        webRtc.setCameraEnabled(true)
+        uiReady = false
+        screen = Screen.Home
+    }
+
+    fun reportCurrentPeer(reason: String) {
+        val r = room ?: return
+        // The Merhaba server takes reports over REST (room is the session id). The old Liqa server takes them over the socket.
+        if (merhaba != null) Thread {
+            val res = merhaba.report(r, reportCategory(reason))
+            val ok = res is Api.Ok || (res is Api.Err && res.error == "duplicate_report")
+            mainHandler.post { social.toast = if (ok) "وصل بلاغك." else "لم يُحفظ البلاغ. أعد الإبلاغ بعد قليل." }
+        }.start()
+        else signaling.report(r, reason)
+    }
+
+    fun blockCurrentPeer() {
+        if (peerSub.isNotBlank()) {
+            store.addBlockedSub(peerSub)
+            signaling.block(peerSub)
+        }
+    }
+
+    fun signOut() {
+        endCall()
+        store.signOut()
+        social.clearAll()
+        screen = Screen.Onboarding
+    }
+
+    override fun onCleared() {
+        signaling.disconnect()
+        webRtc.close()
+    }
+}

@@ -1,0 +1,295 @@
+package com.liqa.app
+
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.util.concurrent.Executors
+
+/**
+ * State and background work for the Merhaba posts feed and friend messaging.
+ * All server calls run on a small executor; state is Compose-observable and
+ * only mutated on the main thread via [runOnMain].
+ */
+class MerhabaSocial(
+    private val api: () -> MerhabaApi?,
+    private val runOnMain: (() -> Unit) -> Unit,
+    private val appCtx: android.content.Context? = null,
+) {
+    private val exec = Executors.newFixedThreadPool(2)
+    /** Images get their own pool: a slow chat poll must never leave a photo spinning forever. */
+    private val imgExec = Executors.newFixedThreadPool(2)
+
+    companion object {
+        /** Roughly a phone screen wide; enough to look sharp in the feed. */
+        internal const val TARGET_PX = 1080
+        /** Decoded images kept in memory at once (photos + avatars). */
+        internal const val MAX_IMAGES = 10
+    }
+
+    var posts by mutableStateOf<List<MPost>>(emptyList()); private set
+    var postsState by mutableStateOf<Load>(Load.Idle); private set
+    var chats by mutableStateOf<List<MChat>>(emptyList()); private set
+    var chatsState by mutableStateOf<Load>(Load.Idle); private set
+    var thread by mutableStateOf<List<MMessage>>(emptyList()); private set
+    var threadWith by mutableStateOf<MPeer?>(null); private set
+    var commentsFor by mutableStateOf<MPost?>(null); private set
+    var comments by mutableStateOf<List<MComment>>(emptyList()); private set
+    var toast by mutableStateOf<String?>(null)
+    /** Decoded images, keyed "p:<postId>" for post photos and "u:<userId>" for avatars. */
+    val images = mutableStateMapOf<String, ImageBitmap>()
+
+    private fun <T> bg(work: (MerhabaApi) -> T, done: (T) -> Unit) {
+        val c = api()
+        if (c == null) { runOnMain { toast = "الخادم غير مُعدّ." }; return }
+        exec.execute {
+            // An uncaught throw on this thread would kill the whole app; turn it into a toast + diagnostic.
+            val r = try { work(c) } catch (t: Throwable) {
+                Diag.send("event", "social_bg_throw:" + t.javaClass.simpleName + ":" + (t.message ?: "").take(120))
+                runOnMain { toast = "صار خطأ غير متوقع. جرّب مرة ثانية." }
+                return@execute
+            }
+            runOnMain { done(r) }
+        }
+    }
+
+    private fun <T> handle(r: Api<T>, onOk: (T) -> Unit, onErr: (String) -> Unit = { toast = it }) {
+        when (r) { is Api.Ok -> onOk(r.value); is Api.Err -> onErr(apiErrorText(r)) }
+    }
+
+    // ---- posts
+    /** Current posts filter: "" = every country, gender "any", local = my own country only. */
+    var postsCountry by mutableStateOf("")
+    var postsGender by mutableStateOf("any")
+    var postsLocal by mutableStateOf(false)
+
+    /** Applies a filter, remembers it and reloads the feed. */
+    fun setPostsFilter(country: String = postsCountry, gender: String = postsGender, local: Boolean = postsLocal) {
+        postsCountry = country; postsGender = gender; postsLocal = local
+        appCtx?.let { c ->
+            val st = LocalStore(c)
+            st.postsCountry = country; st.postsGender = gender; st.postsLocal = local
+        }
+        refreshPosts()
+    }
+
+    /** Reads the remembered filter (once, at start) so the feed opens the way it was left. */
+    fun restorePostsFilter() {
+        val c = appCtx ?: return
+        val st = LocalStore(c)
+        postsCountry = st.postsCountry; postsGender = st.postsGender; postsLocal = st.postsLocal
+    }
+
+    fun refreshPosts() {
+        postsState = Load.Busy
+        bg({ it.feed(country = postsCountry, gender = postsGender, local = postsLocal) }) { r ->
+            // A feed with two rows carrying the same id kills the list at measure time
+            // ("Key ... was already used"), so the repository hands the UI a unique list.
+            handle(r, { posts = it.distinctBy { p -> p.id }; postsState = Load.Ready }, { postsState = Load.Failed(it) })
+        }
+    }
+
+    /** One key per publish attempt: a double tap or a retry after a timeout cannot create two posts. */
+    fun publish(image: ByteArray, caption: String, onDone: (Boolean) -> Unit) {
+        if (publishing) return
+        publishing = true
+        val key = java.util.UUID.randomUUID().toString()
+        bg({ it.createPost(image, caption.trim(), key) }) { r ->
+            publishing = false
+            handle(r, { id ->
+                toast = "تم النشر."
+                // Drop any local copy of the same post before reloading, so the feed never shows it twice.
+                posts = posts.filterNot { it.id == id }.ifEmpty { posts }
+                refreshPosts(); onDone(true)
+            }, { toast = it; onDone(false) })
+        }
+    }
+
+    /** True while a publish is in flight, so the button can stay disabled. */
+    var publishing by mutableStateOf(false); private set
+
+    /** The signed-in user's own posts, shown as a grid on the profile. */
+    var myPosts by mutableStateOf<List<MPost>>(emptyList()); private set
+
+    fun loadMyPosts(userId: String) = bg({ it.userPosts(userId) }) { r ->
+        handle(r, { list ->
+            myPosts = list.distinctBy { p -> p.id }
+            list.take(9).forEach { p -> if (p.photoUrl != null) loadPostPhoto(p.id, p.photoUrl) }
+        }, { Diag.event("my_posts_fail:" + it.take(40)) })
+    }
+
+    fun toggleLike(p: MPost) = bg({ it.likePost(p.id, !p.likedByMe) }) { r ->
+        handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })
+    }
+
+    fun deletePost(p: MPost) = bg({ it.deletePost(p.id) }) { r -> handle(r, { posts = posts.filter { x -> x.id != p.id } }) }
+
+    fun reportPost(p: MPost) = bg({ it.reportPost(p.id, "user_report") }) { r ->
+        handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
+    }
+
+    /** Ids this account has blocked, shown in Settings. */
+    var blocked by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun refreshBlocked() = bg({ it.blocked() }) { r -> handle(r, { blocked = it }, { }) }
+
+    fun unblock(userId: String) = bg({ it.unblock(userId) }) { r ->
+        handle(r, { blocked = blocked - userId; toast = "تم إلغاء الحظر." }, { toast = it })
+    }
+
+    fun block(userId: String) = bg({ it.block(userId) }) { r ->
+        handle(r, { toast = "تم الحظر."; refreshPosts(); refreshChats() })
+    }
+
+    fun openComments(p: MPost) { commentsFor = p; comments = emptyList(); reloadComments() }
+    fun closeComments() { commentsFor = null; comments = emptyList() }
+    private fun reloadComments() {
+        val p = commentsFor ?: return
+        bg({ it.comments(p.id) }) { r -> handle(r, { if (commentsFor?.id == p.id) comments = it }) }
+    }
+    fun addComment(text: String) {
+        val p = commentsFor ?: return
+        if (text.isBlank()) return
+        bg({ it.addComment(p.id, text.trim()) }) { r -> handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(comments = x.comments + 1) else x }; reloadComments() }) }
+    }
+
+    // ---- messaging
+    fun refreshChats() {
+        chatsState = Load.Busy
+        Diag.event("chats_refresh")
+        bg({ it.chats() }) { r -> handle(r, { chats = it; chatsState = Load.Ready; Diag.event("chats_ok:" + it.size) }, { chatsState = Load.Failed(it); Diag.event("chats_fail:" + it.take(60)) }) }
+    }
+
+    fun openThread(u: MPeer) { Diag.event("thread_open"); threadWith = u; thread = emptyList(); refreshThread() }
+    /** Opening a conversation marks it read; the badge in the list clears on the next refresh. */
+    private fun markRead(u: MPeer) {
+        val last = thread.lastOrNull()?.id ?: return
+        bg({ it.markChatRead(u.id, last) }) { r -> handle(r, { refreshChats() }, { Diag.event("read_fail:" + it.take(40)) }) }
+    }
+    fun closeThread() { threadWith = null; thread = emptyList() }
+    fun refreshThread() {
+        val u = threadWith ?: return
+        val after = thread.lastOrNull()?.id ?: 0
+        bg({ it.thread(u.id, after) }) { r ->
+            handle(r, { got ->
+                if (threadWith?.id == u.id && got.isNotEmpty()) { thread = thread + got; markRead(u) }
+                else if (threadWith?.id == u.id) markRead(u)
+            }, { Diag.event("thread_poll_fail:" + it.take(60)) })
+        }
+    }
+    fun send(text: String) {
+        val u = threadWith ?: return
+        if (text.isBlank()) return
+        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
+    }
+
+    // ---- images
+    /** Images that failed to load, so the feed can show a retry instead of an endless spinner. */
+    val imageErrors = mutableStateMapOf<String, String>()
+    private val loading = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Post photos arrive as short-lived signed URLs, so they load like any image: no bearer
+     * token, cacheable, and on their own pool so chat polling can never starve them.
+     */
+    fun loadPostPhoto(postId: String, signedUrl: String? = null) {
+        val key = "p:$postId"
+        if (images.containsKey(key) || loading.contains(key)) return
+        loading.add(key)
+        val c = api()
+        imgExec.execute {
+            var code = 0
+            val bytes = try {
+                if (signedUrl != null && c != null) { val r = c.fetchSigned(signedUrl); code = r.first; r.second }
+                else if (c != null) { val r = c.postPhotoWithCode(postId); code = r.first; r.second }
+                else null
+            } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }
+            val img = bytes?.let { decodeSampled(it) }
+            if (img == null) Diag.event("photo_" + code + ":" + postId.take(8))
+            runOnMain {
+                loading.remove(key)
+                if (img != null) {
+                    if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
+                    images[key] = img
+                    imageErrors.remove(key)
+                } else {
+                    imageErrors[key] = "تعذّر تحميل الصورة"
+                }
+            }
+        }
+    }
+
+    /** Decodes at roughly screen width: a phone photo otherwise decodes to tens of megabytes. */
+    private fun decodeSampled(b: ByteArray): ImageBitmap? = try {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+        BitmapFactory.decodeByteArray(b, 0, b.size, opts)?.asImageBitmap()
+    } catch (t: Throwable) { null }
+
+    /** Drops a failed image and fetches it again. */
+    fun retryImage(key: String) {
+        imageErrors.remove(key)
+        if (key.startsWith("p:")) loadPostPhoto(key.removePrefix("p:")) else images.remove(key)
+    }
+    /** Avatars are Google photo URLs: only the Google CDN is fetched (see loadGooglePhoto). */
+    fun loadAvatar(userId: String, url: String?) {
+        val key = "u:$userId"
+        if (url == null || images.containsKey(key)) return
+        exec.execute {
+            val img = try { loadGooglePhoto(url) } catch (t: Throwable) { null }   // OOM-safe
+            runOnMain { if (img != null) images[key] = img }
+        }
+    }
+
+    private fun loadImage(key: String, fetch: (MerhabaApi) -> ByteArray?) {
+        if (images.containsKey(key) || loading.contains(key)) return
+        loading.add(key)
+        bg({
+            try {
+                fetch(it)?.let { b ->
+                    // Decode at roughly screen width instead of full size: a phone photo otherwise
+                    // decodes to tens of megabytes and the graphics stack dies with no Java trace.
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+                    BitmapFactory.decodeByteArray(b, 0, b.size, opts)?.asImageBitmap()
+                }
+            } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }   // a corrupt or huge photo must not kill the app
+        }) { img ->
+            loading.remove(key)
+            if (img != null) {
+                // Bounded cache: a feed must not grow the heap forever.
+                if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
+                images[key] = img
+                imageErrors.remove(key)
+            } else {
+                imageErrors[key] = "تعذّر تحميل الصورة"
+            }
+        }
+    }
+
+    /** Largest power-of-two sample size that keeps the long edge at or above [TARGET_PX]. */
+    internal fun sampleFor(w: Int, h: Int): Int {
+        var s = 1
+        var long = maxOf(w, h)
+        while (long / 2 >= TARGET_PX) { long /= 2; s *= 2 }
+        return s
+    }
+
+    /** Test/preview seeding only. */
+    internal fun seedThreadForPreview(u: MPeer, msgs: List<MMessage>) { threadWith = u; thread = msgs }
+    /** Test/preview seeding only. */
+    internal fun seedPostsForPreview(list: List<MPost>, imgs: Map<String, ImageBitmap> = emptyMap()) {
+        posts = list; postsState = Load.Ready; images.putAll(imgs)
+    }
+
+    fun clearAll() {
+        posts = emptyList(); chats = emptyList(); thread = emptyList(); threadWith = null
+        commentsFor = null; comments = emptyList(); images.clear(); postsState = Load.Idle; chatsState = Load.Idle
+    }
+}

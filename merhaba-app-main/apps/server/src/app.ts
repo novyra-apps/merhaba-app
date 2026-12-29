@@ -1,0 +1,97 @@
+import Fastify from 'fastify';
+import type { Config } from './config.js';
+import type { Db } from './db.js';
+import type { GoogleVerifier } from './google.js';
+import { authRoutes } from './routes/auth.js';
+import { profileRoutes } from './routes/profile.js';
+import { sessionRoutes } from './routes/sessions.js';
+import { reportRoutes } from './routes/reports.js';
+import { noticeRoutes } from './routes/notices.js';
+import { fcmSender, setPushSender } from './notify.js';
+import { adminRoutes } from './routes/admin.js';
+import { adminOpsRoutes } from './routes/adminOps.js';
+import { adminConsoleRoutes } from './routes/adminConsole.js';
+import { blockRoutes } from './routes/blocks.js';
+import { friendRoutes } from './routes/friends.js';
+import { matchHistoryRoutes } from './routes/matchHistory.js';
+import { postRoutes } from './routes/posts.js';
+import { chatRoutes } from './routes/chats.js';
+import { crashReportRoutes } from './routes/crashReports.js';
+import { coinRoutes } from './routes/coins.js';
+import { inviteRoutes } from './routes/invites.js';
+import { attachRealtime } from './realtime.js';
+import { parseIceServers } from './ice.js';
+import { RateLimiter } from './ratelimit.js';
+import { recordLog } from './logbuf.js';
+
+export interface Deps { db: Db; google: GoogleVerifier }
+
+export function buildApp(cfg: Config, deps?: Deps) {
+  const app = Fastify({
+    logger: cfg.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    trustProxy: cfg.TRUST_PROXY === 'true',
+    bodyLimit: 64 * 1024,
+  });
+  // Security headers on every response. The API serves JSON only.
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer');
+    // The admin console is a real page and sets its own policy; every API answer stays JSON-only.
+    if (!reply.hasHeader('Content-Security-Policy')) reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'no-store');
+  });
+  // Post photos upload as a raw byte stream (see routes/posts.ts); JSON stays the default everywhere else.
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+  // Per-IP rate limits: general, stricter for sign-in and admin login (brute force and token farming).
+  if (cfg.RATE_LIMIT_PER_MIN) {
+    const rl = new RateLimiter();
+    const general = cfg.RATE_LIMIT_PER_MIN;
+    app.addHook('onRequest', async (req, reply) => {
+      const strict = req.url.startsWith('/v1/admin/login') ? 10 : req.url.startsWith('/v1/auth/') ? 30 : 0;
+      const ok = rl.allow('g:' + req.ip, general) && (!strict || rl.allow('s:' + req.url.split('?')[0] + ':' + req.ip, strict));
+      if (!ok) return reply.status(429).header('Retry-After', '60').send({ ok: false, error: { code: 'rate_limited', message: 'Too many requests. Try again in a minute.' } });
+    });
+    app.addHook('onClose', async () => { rl.stop(); });
+  }
+  // Anything that goes wrong server-side is kept in memory (200 lines) so the console can show it
+  // without paying for a log service. Only the shape of the failure, never request bodies.
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 500) recordLog({ level: 'error', method: req.method, url: req.url.split('?')[0], status: reply.statusCode, message: 'server error' });
+    else if (reply.statusCode === 429) recordLog({ level: 'warn', method: req.method, url: req.url.split('?')[0], status: 429, message: 'rate limited' });
+  });
+  app.addHook('onError', async (req, _reply, err) => {
+    recordLog({ level: 'error', method: req.method, url: req.url.split('?')[0], status: err.statusCode ?? 500, message: String(err.message).slice(0, 200) });
+  });
+  // Consistent response envelope for errors.
+  app.setErrorHandler((err, _req, reply) => {
+    const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+    const code = status === 500 ? 'internal' : status === 413 ? 'too_large' : 'bad_request';
+    reply.status(status).send({ ok: false, error: { code, message: status === 500 ? 'Internal error' : err.message } });
+  });
+  app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
+  if (deps) {
+    if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
+    let liveRef: { online: () => number; queued: () => number } | null = null;
+    adminOpsRoutes(app, deps.db, cfg.JWT_SECRET, () => liveRef);
+    // The web console: a Google-only sign-in for the owner and the page itself.
+    adminConsoleRoutes(app, deps.db, deps.google, cfg);
+    if (cfg.FCM_SERVICE_ACCOUNT_JSON) setPushSender(fcmSender(cfg.FCM_SERVICE_ACCOUNT_JSON));
+    noticeRoutes(app, deps.db, cfg.JWT_SECRET);
+    authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
+    profileRoutes(app, deps.db, cfg.JWT_SECRET);
+    sessionRoutes(app, deps.db, cfg.JWT_SECRET);
+    blockRoutes(app, deps.db, cfg.JWT_SECRET);
+    friendRoutes(app, deps.db, cfg.JWT_SECRET);
+    matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
+    postRoutes(app, deps.db, cfg.JWT_SECRET);
+    chatRoutes(app, deps.db, cfg.JWT_SECRET);
+    crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
+    coinRoutes(app, deps.db, cfg.JWT_SECRET);
+    inviteRoutes(app, deps.db, cfg.JWT_SECRET);
+    reportRoutes(app, deps.db, cfg.JWT_SECRET);
+    adminRoutes(app, deps.db, cfg.JWT_SECRET);
+    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');
+    liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
+    app.addHook('onClose', async () => { await rt.close(); });
+  }
+  return app;
+}

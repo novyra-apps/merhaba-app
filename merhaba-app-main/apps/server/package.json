@@ -1,0 +1,31 @@
+{
+  "name": "merhaba-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "vitest run",
+    "migrate": "tsx src/migrate-cli.ts",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/src/main.js",
+    "migrate:prod": "node dist/src/migrate-cli.js"
+  },
+  "dependencies": {
+    "fastify": "^4.28.1",
+    "jose": "^6.3.0",
+    "pg": "^8.13.0",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.12",
+    "@types/node": "^20.14.0",
+    "@types/pg": "^8.11.6",
+    "@types/ws": "^8.5.12",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

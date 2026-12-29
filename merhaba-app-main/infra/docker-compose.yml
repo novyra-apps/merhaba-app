@@ -1,0 +1,12 @@
+# Local development only. NOT TESTED in the authoring environment (no Docker available there).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: merhaba
+      POSTGRES_PASSWORD: merhaba
+      POSTGRES_DB: merhaba
+    ports: ["5432:5432"]
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+volumes:
+  dbdata:

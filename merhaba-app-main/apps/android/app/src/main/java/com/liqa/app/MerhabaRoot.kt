@@ -1,0 +1,106 @@
+package com.liqa.app
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Text
+import com.liqa.app.ui.MerhabaOnboardingFlow
+import com.liqa.app.ui.MerhabaAppealScreen
+import com.liqa.app.ui.MerhabaConsentScreen
+import com.liqa.app.ui.MerhabaSplashScreen
+import com.liqa.app.ui.MerhabaSignInScreen
+import java.util.concurrent.Executors
+import kotlinx.coroutines.launch
+
+/** Tokens in app-private SharedPreferences. Never logged, never sent anywhere except the Merhaba server. */
+class PrefsTokenStore(context: Context) : MTokenStore {
+    private val p = context.getSharedPreferences("merhaba_auth", Context.MODE_PRIVATE)
+    override fun load(): MTokens? { val a = p.getString("a", null); val r = p.getString("r", null); return if (a != null && r != null) MTokens(a, r) else null }
+    override fun save(t: MTokens?) { p.edit().apply { if (t == null) clear() else { putString("a", t.access); putString("r", t.refresh) } }.apply() }
+}
+
+/** One MerhabaApi for the whole process: refresh tokens rotate, so two clients on the same storage would trip reuse detection. */
+object MerhabaSession {
+    @Volatile private var api: MerhabaApi? = null
+    fun api(context: Context): MerhabaApi? {
+        if (BuildConfig.MERHABA_API_URL.isEmpty()) return null
+        return api ?: synchronized(this) {
+            api ?: try {
+                MerhabaApi(BuildConfig.MERHABA_API_URL, PrefsTokenStore(context.applicationContext)).also { api = it }
+            } catch (t: Throwable) {
+                // Building the HTTP client must never be able to kill the app at launch.
+                CrashGuard.mark("api_init_fail_" + t.javaClass.simpleName)
+                null
+            }
+        }
+    }
+}
+
+/** Sign-in and profile flow against the Merhaba server. Used only when BuildConfig.MERHABA_API_URL is set. */
+@Composable
+fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
+    val ctx = LocalContext.current
+    CrashGuard.crumb(ctx, "consent_check")
+    val sessionApi = remember { MerhabaSession.api(ctx) }
+    val model = remember {
+        sessionApi?.let { a -> MerhabaAuthModel(a, Executors.newSingleThreadExecutor()).also { it.start() } }
+    }
+    if (model == null) {
+        // No client at all: show the plain sign-in screen instead of crashing on a null.
+        CrashGuard.crumb(ctx, "api_unavailable")
+        MerhabaSignInScreen(false, "تعذّر تجهيز الاتصال بالخادم. أعد فتح التطبيق.") { }
+        return
+    }
+    CrashGuard.crumb(ctx, "auth_start")
+    CrashGuard.crumb(ctx, "gms_" + runCatching { ctx.packageManager.getPackageInfo("com.google.android.gms", 0).versionName }.getOrNull())
+    CrashGuard.crumb(ctx, "google_client_build")
+    val google = remember { GoogleAuthManager(ctx) }
+    CrashGuard.crumb(ctx, "google_client_ready")
+    CrashGuard.crumb(ctx, "post_client_ready")
+    val prefs = remember { ctx.getSharedPreferences("merhaba_onboarding", Context.MODE_PRIVATE) }
+    var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
+    var booted by remember { mutableStateOf(false) }
+    var age by remember { mutableStateOf(false) }
+    val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val scope = rememberCoroutineScope()
+    // Push registration used to run at boot. It now waits for a signed-in session, so nothing
+    // Firebase-related runs on the way to the first screen.
+    LaunchedEffect(model.state) {
+        val st0 = model.state
+        if (st0 == MState.SignedOut || st0 == MState.Busy || st0 == MState.Offline) return@LaunchedEffect
+        if (!Push.configured()) return@LaunchedEffect
+        CrashGuard.crumb(ctx, "push_register_begin")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { MerhabaSession.api(ctx)?.let { Push.register(ctx, it) } } catch (t: Throwable) {
+                CrashGuard.mark("push_register_fail_" + t.javaClass.simpleName)
+            }
+        }
+        CrashGuard.crumb(ctx, "push_register_done")
+    }
+    var splashMin by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
+    LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }
+    val st = model.state
+    if (!booted || st == MState.Offline) { MerhabaSplashScreen(st == MState.Offline) { booted = false; model.start() }; return }
+    when (val s = st) {
+        MState.SignedOut, MState.Busy, MState.Offline -> if (!consented) MerhabaConsentScreen {
+            prefs.edit().putBoolean("consent_v1", true).apply(); consented = true
+            if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
+            if (!google.isConfigured) model.googleFailed() else {
+                age = a
+                if (!a) model.googleSignIn("", false) else scope.launch {
+                    CrashGuard.mark("google_signin_tap")
+                    val res = google.signIn(ctx)
+                    CrashGuard.mark(if (res.isSuccess) "google_signin_ok" else "google_signin_err")
+                    res.fold({ p -> model.googleSignIn(p.idToken, age) }, { t -> model.googleFailed(google.describeError(t)) })
+                }
+            }
+        }
+        is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
+        is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
+        is MState.Ready -> home(s.profile, model)
+    }
+}
