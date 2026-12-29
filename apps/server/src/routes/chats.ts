@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -5,8 +6,34 @@ import { fail, requireUser } from '../http.js';
 import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
 import { isOnline } from '../presence.js';
+import { GIFT_PRICES } from './coins.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
+/** Media caps. Video is deliberately small: it is stored in the database, like post photos. */
+const MAX_IMAGE = 3_000_000;
+const MAX_VIDEO = 8_000_000;
+const MEDIA_TTL_SECONDS = 24 * 3600;
+
+/** Sniff the real format from magic bytes; the declared content type is never trusted. */
+function sniff(b: Buffer): { kind: 'image' | 'video'; mime: string } | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { kind: 'image', mime: 'image/jpeg' };
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { kind: 'image', mime: 'image/png' };
+  if (b.length >= 12 && b.slice(4, 8).toString('latin1') === 'ftyp') {
+    const brand = b.slice(8, 12).toString('latin1');
+    return { kind: 'video', mime: brand === 'qt  ' ? 'video/quicktime' : 'video/mp4' };
+  }
+  if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { kind: 'video', mime: 'video/webm' };
+  return null;
+}
+
+/** Short-lived signature for one message's media, so the app can load it like any URL. */
+const mediaSig = (secret: string, id: string, exp: number) =>
+  createHmac('sha256', 'chat-media:' + secret).update(id + '.' + exp).digest('hex').slice(0, 40);
+
+export function mediaUrl(secret: string, id: string, now = Date.now()): string {
+  const exp = Math.floor(now / 1000) + MEDIA_TTL_SECONDS;
+  return '/v1/chats/media/' + id + '?exp=' + exp + '&sig=' + mediaSig(secret, id, exp);
+}
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 
 /** Messaging is friends-only: an accepted friendship and no block in either direction. */
@@ -63,7 +90,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
     const after = /^\d+$/.test(req.query.after ?? '') ? BigInt(req.query.after!) : 0n;
     const rows = (await db.query(
-      `SELECT id, sender_id, text, created_at FROM chat_messages
+      `SELECT id, sender_id, text, created_at, kind, gift, media_mime, media_size FROM chat_messages
        WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) AND id > $3
        ORDER BY id ASC LIMIT 200`,
       [uid, other, after])).rows;
@@ -75,7 +102,14 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     return {
       ok: true,
       data: {
-        messages: rows.map((r) => ({ id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString() })),
+        messages: rows.map((r) => ({
+          id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString(),
+          kind: r.kind ?? 'text',
+          gift: r.gift ?? null,
+          mediaMime: r.media_mime ?? null,
+          mediaSize: r.media_size ?? null,
+          mediaUrl: r.media_size ? mediaUrl(secret, String(r.id)) : null,   // signed, loads like any image
+        })),
         peerLastReadId: Number(peer?.last_read_id ?? 0),   // read receipts: what the double tick keys on
         peerOnline: isOnline(other),
         peerLastSeenAt: peer?.last_seen_at ? new Date(peer.last_seen_at).toISOString() : null,
@@ -113,11 +147,94 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
     const id = (await db.query('INSERT INTO chat_messages (sender_id, recipient_id, text) VALUES ($1,$2,$3) RETURNING id', [uid, other, b.data.text])).rows[0].id;
-    // Tell the recipient something arrived, at most once per quiet window so a burst is one notice.
-    // The notice never carries the message text: the lock screen stays generic and the text stays in the chat.
+    await noticeMessage(other);
+    return { ok: true, data: { id: Number(id) } };
+  });
+
+  /** One generic notice per quiet window: the lock screen never carries the message itself. */
+  async function noticeMessage(other: string) {
     const recent = (await db.query(
       "SELECT 1 FROM notifications WHERE user_id=$1 AND notification_type='message' AND created_at > now() - interval '10 minutes'", [other])).rows[0];
     if (!recent) await notify(db, other, 'message', 'رسالة جديدة', 'وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها.');
-    return { ok: true, data: { id: Number(id) } };
+  }
+
+  /**
+   * A photo or a short video in the conversation. The body is the raw bytes and the caption rides in
+   * x-caption, exactly like post photos. The real format is sniffed, never taken from the request.
+   */
+  app.post<{ Params: { withId: string } }>('/v1/chats/:withId/attachment', { bodyLimit: MAX_VIDEO + 64 * 1024 }, async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const gate = await chatGate(db, uid, other);
+    if (gate === 'not_found') return fail(reply, 404, 'not_found', 'User not found');
+    if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');
+    if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
+    const buf = req.body as Buffer;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) return fail(reply, 400, 'invalid_request', 'Media body required');
+    const kind = sniff(buf);
+    if (!kind) return fail(reply, 400, 'unsupported_media', 'Only JPEG, PNG, MP4 or WebM are accepted');
+    if (buf.length > (kind.kind === 'image' ? MAX_IMAGE : MAX_VIDEO)) return fail(reply, 413, 'too_large', 'Media is too large');
+    let caption = '';
+    const h = req.headers['x-caption'];
+    if (typeof h === 'string' && h) {
+      try { caption = decodeURIComponent(h).slice(0, 500); } catch { return fail(reply, 400, 'invalid_request', 'Bad caption encoding'); }
+    }
+    const id = (await db.query(
+      `INSERT INTO chat_messages (sender_id, recipient_id, text, kind, media_mime, media_size, media)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [uid, other, caption, kind.kind, kind.mime, buf.length, buf])).rows[0].id;
+    await noticeMessage(other);
+    return { ok: true, data: { id: Number(id), kind: kind.kind } };
+  });
+
+  /** Media is served by a signed link (so the app can load it like an image) or to a participant. */
+  app.get<{ Params: { id: string }; Querystring: { exp?: string; sig?: string } }>('/v1/chats/media/:id', async (req, reply) => {
+    const id = req.params.id;
+    if (!/^[0-9]+$/.test(id)) return fail(reply, 400, 'invalid_request', 'Invalid media');
+    const exp = Number(req.query.exp ?? 0), sig = req.query.sig ?? '';
+    let signed = false;
+    if (sig && exp > 0) {
+      if (exp * 1000 < Date.now()) return fail(reply, 403, 'expired', 'Media link expired');
+      const want = Buffer.from(mediaSig(secret, id, exp)), got = Buffer.from(sig);
+      signed = want.length === got.length && timingSafeEqual(want, got);
+      if (!signed) return fail(reply, 403, 'bad_signature', 'Bad media signature');
+    }
+    if (!signed) {
+      const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+      const part = (await db.query('SELECT 1 FROM chat_messages WHERE id=$1 AND (sender_id=$2 OR recipient_id=$2)', [Number(id), uid])).rows[0];
+      if (!part) return fail(reply, 404, 'not_found', 'Media not found');
+    }
+    const r = (await db.query('SELECT media, media_mime FROM chat_messages WHERE id=$1', [Number(id)])).rows[0];
+    if (!r || !r.media) return fail(reply, 404, 'not_found', 'Media not found');
+    const body = Buffer.isBuffer(r.media) ? r.media : Buffer.from(r.media);
+    return reply.header('Cache-Control', signed ? 'public, max-age=86400' : 'private, max-age=86400').type(r.media_mime || 'application/octet-stream').send(body);
+  });
+
+  /** A gift inside the conversation: the price comes off the balance, and the message says what was sent. */
+  app.post<{ Params: { withId: string } }>('/v1/chats/:withId/gift', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const b = z.object({ gift: z.string().min(1).max(8) }).strict().safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', 'gift is required');
+    const price = GIFT_PRICES[b.data.gift];
+    if (price == null) return fail(reply, 400, 'unknown_gift', 'unknown gift');
+    const gate = await chatGate(db, uid, other);
+    if (gate === 'not_found') return fail(reply, 404, 'not_found', 'User not found');
+    if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');
+    if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
+    const spent = (await db.query('UPDATE users SET coins = coins - $2 WHERE id=$1 AND coins >= $2 RETURNING coins', [uid, price])).rows[0];
+    if (!spent) {
+      const r = (await db.query('SELECT coins FROM users WHERE id=$1', [uid])).rows[0];
+      return reply.status(402).send({ ok: false, error: { code: 'insufficient_coins', message: 'not enough coins', coins: r?.coins ?? 0, price } });
+    }
+    await db.query('INSERT INTO coin_ledger (user_id, delta, reason, meta) VALUES ($1,$2,$3,$4)',
+      [uid, -price, 'gift', JSON.stringify({ gift: b.data.gift, to: other })]);
+    const id = (await db.query(
+      "INSERT INTO chat_messages (sender_id, recipient_id, text, kind, gift) VALUES ($1,$2,'',$3,$4) RETURNING id",
+      [uid, other, 'gift', b.data.gift])).rows[0].id;
+    await noticeMessage(other);
+    return { ok: true, data: { id: Number(id), coins: spent.coins, price } };
   });
 }
