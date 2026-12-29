@@ -52,13 +52,17 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
     if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
-    // The birth date is part of who somebody is: set once, then frozen. Sending the same date again
-    // is allowed, because the progressive onboarding saves each step as it goes.
-    if (d.birthDate !== undefined || d.birthYear !== undefined) {
-      const cur = (await db.query('SELECT birth_date, birth_year FROM users WHERE id=$1', [uid])).rows[0];
+    // Who somebody is, is set once: birth date, gender, country and language are frozen after the first
+    // save. Re-sending the same value is allowed, so a later save of other fields never breaks.
+    {
+      const cur = (await db.query('SELECT birth_date, birth_year, gender, country, language FROM users WHERE id=$1', [uid])).rows[0];
       const storedDate = cur?.birth_date ? new Date(cur.birth_date).toISOString().slice(0, 10) : null;
+      const same = (a: any, b: any) => a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
       if (storedDate && d.birthDate !== undefined && d.birthDate !== storedDate) return fail(reply, 400, 'birth_date_locked', 'Birth date cannot be changed');
       if (storedDate && d.birthYear !== undefined && cur.birth_year != null && Number(cur.birth_year) !== d.birthYear) return fail(reply, 400, 'birth_date_locked', 'Birth year cannot be changed');
+      if (cur?.gender != null && d.gender !== undefined && !same(cur.gender, d.gender)) return fail(reply, 400, 'gender_locked', 'Gender cannot be changed');
+      if (cur?.country != null && d.country !== undefined && !same(cur.country, d.country)) return fail(reply, 400, 'country_locked', 'Country cannot be changed');
+      if (cur?.language != null && d.language !== undefined && !same(cur.language, d.language)) return fail(reply, 400, 'language_locked', 'Language cannot be changed');
     }
     if (d.birthDate !== undefined) {
       const bd = new Date(d.birthDate + 'T00:00:00Z');
@@ -79,6 +83,12 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     const b = prefs.safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
+    // Interests are set once with the profile, like the other identity fields.
+    if (d.interests !== undefined) {
+      const cur = (await db.query('SELECT interests FROM user_preferences WHERE user_id=$1', [uid])).rows[0];
+      const stored = (cur?.interests ?? []) as string[];
+      if (stored.length > 0 && stored.slice().sort().join('|') !== d.interests.slice().sort().join('|')) return fail(reply, 400, 'interests_locked', 'Interests cannot be changed');
+    }
     await db.query(
       `INSERT INTO user_preferences (user_id, preferred_country, preferred_language, preferred_gender, interests)
        VALUES ($1,$2::char(2),$3::text,COALESCE($4::text,'any'),COALESCE($5::text[],'{}'::text[]))

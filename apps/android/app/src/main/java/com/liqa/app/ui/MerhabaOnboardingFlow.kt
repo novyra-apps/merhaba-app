@@ -31,22 +31,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-private val INTEREST_CATALOG = listOf(
-    "موسيقى" to Icons.Filled.Star, "سفر" to Icons.Filled.Place, "رياضة" to Icons.Filled.Favorite,
-    "أفلام" to Icons.Filled.PlayArrow, "قراءة" to Icons.Filled.List, "طبخ" to Icons.Filled.Star,
-    "ألعاب" to Icons.Filled.Star, "تقنية" to Icons.Filled.Settings, "فن" to Icons.Filled.Edit,
-    "موضة" to Icons.Filled.Favorite, "تصوير" to Icons.Filled.Star, "لغات" to Icons.Filled.Email,
+/**
+ * Interest cards, grouped by family. At most two from a family, so a profile cannot be five kinds of
+ * sport: five interests means at least three different families.
+ */
+private val INTEREST_GROUPS: List<Pair<String, List<String>>> = listOf(
+    "فنون" to listOf("موسيقى", "أفلام", "فن", "تصوير"),
+    "رياضة" to listOf("كرة القدم", "الرياضة", "المشي", "سباحة"),
+    "تقنية" to listOf("تقنية", "ألعاب", "برمجة", "ذكاء اصطناعي"),
+    "حياة" to listOf("طبخ", "قراءة", "سفر", "قهوة"),
+    "مجتمع" to listOf("لغات", "موضة", "تطوع", "حيوانات"),
 )
+private const val MAX_PER_GROUP = 2
+private const val MIN_INTERESTS = 5
 
 /** First-run onboarding: info (name/photo from Google, editable), birth date, gender, interest cards, permissions. */
 @Composable
-fun MerhabaOnboardingFlow(
-    profile: MProfile, error: String?, startStep: Int = 0,
-    onProgress: (JSONObject, JSONObject?, Int) -> Unit = { _, _, _ -> },
-    onDone: (JSONObject, JSONObject) -> Unit, onSignOut: () -> Unit,
-) {
-    // Resume where the last session stopped: the earlier steps are already saved on the server.
-    var step by remember { mutableStateOf(startStep.coerceIn(0, 4)) }
+fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject, JSONObject) -> Unit, onSignOut: () -> Unit) {
+    // Nothing is saved until the last tap: an unfinished onboarding starts over, which is what the
+    // owner asked for.
+    var step by remember { mutableStateOf(0) }
     var name by remember { mutableStateOf(profile.displayName) }
     var useGooglePhoto by remember { mutableStateOf(profile.profileImage != null) }
     var day by remember { mutableStateOf<Int?>(null) }
@@ -65,6 +69,7 @@ fun MerhabaOnboardingFlow(
         0 -> name.isNotBlank()
         1 -> day != null && month != null && year != null && (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - year!!) >= 18
         2 -> gender != null
+        3 -> interests.size >= MIN_INTERESTS
         else -> true
     }
     MerhabaCanvas {
@@ -135,29 +140,54 @@ fun MerhabaOnboardingFlow(
                     }
                 }
                 3 -> {
-                    MerhabaScreenHeader("اهتماماتك", subtitle = "اختار اللي بيمثلك. بتنحفظ بملفك.")
-                    Spacer(Modifier.height(16.dp))
-                    INTEREST_CATALOG.chunked(3).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (label, icon) ->
-                                val sel = interests.contains(label)
-                                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (sel) MerhabaPrimary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).border(1.dp, if (sel) MerhabaPrimary else Color.Transparent, RoundedCornerShape(16.dp)).clickable { interests = if (sel) interests - label else interests + label }.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(icon, null, tint = if (sel) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(label, fontSize = 13.sp, color = if (sel) MerhabaPrimary else MaterialTheme.colorScheme.onSurface)
+                    MerhabaScreenHeader("اهتماماتك", subtitle = "اختار ٥ على الأقل. بتنحفظ بملفك.")
+                    Spacer(Modifier.height(12.dp))
+                    INTEREST_GROUPS.forEach { (group, items) ->
+                        val picked = items.count { interests.contains(it) }
+                        Text(group, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Spacer(Modifier.height(6.dp))
+                        items.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { label ->
+                                    val sel = interests.contains(label)
+                                    Column(
+                                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                            .background(if (sel) MerhabaPrimary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                            .border(1.dp, if (sel) MerhabaPrimary else Color.Transparent, RoundedCornerShape(16.dp))
+                                            .clickable {
+                                                interests = when {
+                                                    sel -> interests - label
+                                                    picked >= MAX_PER_GROUP -> interests
+                                                    else -> interests + label
+                                                }
+                                            }
+                                            .padding(vertical = 14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Icon(if (sel) Icons.Filled.Check else Icons.Filled.Star, null, tint = if (sel) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(label, fontSize = 13.sp, color = if (sel) MerhabaPrimary else MaterialTheme.colorScheme.onSurface)
+                                    }
                                 }
+                                repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            Spacer(Modifier.height(8.dp))
                         }
-                        Spacer(Modifier.height(8.dp))
+                        if (picked >= MAX_PER_GROUP) Text("تقدر تختار اثنين من كل مجموعة.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(6.dp))
                     }
+                    Text(
+                        if (interests.size < MIN_INTERESTS) "باقي ${MIN_INTERESTS - interests.size} على الأقل." else "اخترت ${interests.size}.",
+                        fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    )
                 }
                 4 -> {
-                    MerhabaScreenHeader("الأذونات", subtitle = "كل إذن وليش منحتاجه. الكاميرا والمايك بتنطلب أول مرة تبدأ مكالمة كمان.")
+                    MerhabaScreenHeader("الأذونات", subtitle = "كل الأذونات بمكان واحد، وكل واحد ليش.")
                     Spacer(Modifier.height(16.dp))
                     PermissionRow(Icons.Filled.PlayArrow, "الكاميرا", "مكالمات الفيديو بتشتغل بس مع الكاميرا.")
                     PermissionRow(Icons.Filled.Settings, "الميكروفون", "صوتك بالمكالمة. تقدر تكتمه بأي وقت.")
-                    PermissionRow(Icons.Filled.Notifications, "الإشعارات", "طلبات الصداقة وقرارات الإشراف توصلك أول بأول.")
+                    PermissionRow(Icons.Filled.Notifications, "الإشعارات", "رسائل الأصدقاء وطلبات الصداقة والإشعارات المهمة.")
+                    PermissionRow(Icons.Filled.Email, "الصور", "بتختارها بنفسك من المعرض وقت ما تبعت. ما بينطلب إذن للمعرض.")
                     Spacer(Modifier.height(14.dp))
                     Text("رح نطلبهم أول ما تبدأ تستعمل التطبيق، وكل إذن بيطلع بوقته.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
@@ -170,19 +200,7 @@ fun MerhabaOnboardingFlow(
                 if (step > 0) OutlinedButton(onClick = { step -= 1 }, modifier = Modifier.weight(1f)) { Text("رجوع") } else OutlinedButton(onClick = onSignOut, modifier = Modifier.weight(1f)) { Text("خروج") }
                 Button(
                     onClick = {
-                        if (step < 4) {
-                            // Save this step now, so closing the app never costs the user their answers.
-                            val fields = JSONObject()
-                            var prefs: JSONObject? = null
-                            when (step) {
-                                0 -> fields.put("displayName", name.trim())
-                                1 -> { fields.put("birthDate", com.liqa.app.AgeRules.format(year!!, month!!, day!!)); fields.put("birthYear", year) }
-                                2 -> { gender?.let { fields.put("gender", it) }; fields.put("genderVisible", genderVisible) }
-                                3 -> prefs = JSONObject().put("interests", org.json.JSONArray(interests.toList()))
-                            }
-                            onProgress(fields, prefs, step + 1)
-                            step += 1
-                        } else {
+                        if (step < 4) step += 1 else {
                             // New accounts arrive with country/language unset; the server
                             // counts the profile complete only when both are set, so infer
                             // them from the phone's regional settings (never overwriting a

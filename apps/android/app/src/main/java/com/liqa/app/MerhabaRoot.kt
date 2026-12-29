@@ -91,8 +91,6 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
         }
         CrashGuard.crumb(ctx, "push_register_done")
     }
-    // Onboarding is finished: the next new account starts at step zero.
-    LaunchedEffect(model.state) { if (model.state is MState.Ready) prefs.edit().putInt("onboarding_step", 0).apply() }
     var splashMin by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
     LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }
@@ -115,19 +113,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
                 }
             }
         }
-        is MState.NeedsProfile -> MerhabaOnboardingFlow(
-            s.profile, model.error,
-            startStep = prefs.getInt("onboarding_step", 0),
-            onProgress = { fields, prefsJson, next ->
-                // Each step is saved as soon as it is valid; the step number is kept on the phone so a
-                // restart lands on the same step instead of starting over.
-                model.savePartial(fields)
-                if (prefsJson != null) model.savePartialPrefs(prefsJson)
-                prefs.edit().putInt("onboarding_step", next).apply()
-            },
-            onDone = { fields, p -> model.saveProfile(fields, p) },
-            onSignOut = { prefs.edit().putInt("onboarding_step", 0).apply(); model.signOut() },
-        )
+        is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
         is MState.Ready -> home(s.profile, model)
     }

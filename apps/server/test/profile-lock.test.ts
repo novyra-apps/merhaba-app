@@ -39,16 +39,27 @@ describe('profile fields', () => {
     expect((await patch(t, { birthYear: 1990 })).json().error.code).toBe('birth_date_locked');
   });
 
-  it('keeps country and language editable, and refuses fields the app should not send', async () => {
+  it('freezes gender, country and language after the first save and still accepts the same values', async () => {
     const t = await account('pl_b');
-    expect((await patch(t, { displayName: 'ليلى', birthDate: '1998-02-02', birthYear: 1998 })).statusCode).toBe(200);
-    const moved = await patch(t, { country: 'de', language: 'de' });
-    expect(moved.statusCode).toBe(200);
-    expect(moved.json().data.country).toBe('DE');
-    expect((await patch(t, { country: 'TR' })).json().data.country).toBe('TR');
+    expect((await patch(t, { displayName: 'ليلى', birthDate: '1998-02-02', birthYear: 1998, gender: 'female', country: 'DE', language: 'de' })).statusCode).toBe(200);
+    // The whole profile is saved again at the end of onboarding: the same values must pass.
+    expect((await patch(t, { gender: 'female', country: 'DE', language: 'de' })).statusCode).toBe(200);
+    expect((await patch(t, { gender: 'male' })).json().error.code).toBe('gender_locked');
+    expect((await patch(t, { country: 'TR' })).json().error.code).toBe('country_locked');
+    expect((await patch(t, { language: 'ar' })).json().error.code).toBe('language_locked');
     // The legacy profile form used to send these; the strict schema refused the whole save.
     const legacy = await patch(t, { countrySource: 'manual', languageSource: 'manual' });
     expect(legacy.statusCode).toBe(400);
     expect(legacy.json().error.code).toBe('invalid_request');
+  });
+
+  it('freezes the interests once they are saved', async () => {
+    const t = await account('pl_c');
+    const put = (interests: string[]) => app.inject({ method: 'PUT', url: '/v1/me/preferences', headers: H(t), payload: { interests } });
+    expect((await put(['موسيقى', 'سفر', 'طبخ', 'قراءة', 'لغات'])).statusCode).toBe(200);
+    expect((await put(['موسيقى', 'سفر', 'طبخ', 'قراءة', 'لغات'])).statusCode).toBe(200);
+    const changed = await put(['موسيقى', 'أفلام', 'فن', 'تصوير', 'قهوة']);
+    expect(changed.statusCode).toBe(400);
+    expect(changed.json().error.code).toBe('interests_locked');
   });
 });
