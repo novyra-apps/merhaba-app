@@ -426,10 +426,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             profileError = if (AgeRules.ageOn(birthDate, AgeRules.today()) < 0) "تاريخ الميلاد غير صحيح." else "يجب أن يكون عمرك 18 سنة أو أكثر لاستخدام التطبيق."
             return
         }
+        // Only fields the server accepts: its profile schema is strict, and the three extras this
+        // form used to send (interests, countrySource, languageSource) made every save fail with
+        // invalid_request. Interests are preferences, not profile fields.
         val f = JSONObject().put("displayName", name).put("birthDate", birthDate).put("gender", gender)
-            .put("interests", org.json.JSONArray(interests))
-            .put("country", country ?: JSONObject.NULL).put("countrySource", countrySource)
-            .put("language", language ?: JSONObject.NULL).put("languageSource", languageSource)
+            .put("country", country ?: JSONObject.NULL)
+            .put("language", language ?: JSONObject.NULL)
         profileSaving = true
         social.saveMe(f) { err ->
             profileSaving = false

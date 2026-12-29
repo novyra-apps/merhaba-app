@@ -76,7 +76,6 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     var consented by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
     var booted by remember { mutableStateOf(false) }
     var age by remember { mutableStateOf(false) }
-    val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val scope = rememberCoroutineScope()
     // Push registration used to run at boot. It now waits for a signed-in session, so nothing
     // Firebase-related runs on the way to the first screen.
@@ -92,6 +91,8 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
         }
         CrashGuard.crumb(ctx, "push_register_done")
     }
+    // Onboarding is finished: the next new account starts at step zero.
+    LaunchedEffect(model.state) { if (model.state is MState.Ready) prefs.edit().putInt("onboarding_step", 0).apply() }
     var splashMin by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4500); splashMin = true }   // brand animation plays while the session check runs
     LaunchedEffect(model.state, splashMin) { if (model.state != MState.Busy && splashMin) booted = true }
@@ -99,8 +100,10 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     if (!booted || st == MState.Offline) { MerhabaSplashScreen(st == MState.Offline) { booted = false; model.start() }; return }
     when (val s = st) {
         MState.SignedOut, MState.Busy, MState.Offline -> if (!consented) MerhabaConsentScreen {
+            // Consent only. The notification permission is asked once, after sign-in and onboarding,
+            // by the signed-in screen: asking before the user knows what the app does is what made
+            // people refuse it for good.
             prefs.edit().putBoolean("consent_v1", true).apply(); consented = true
-            if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
             if (!google.isConfigured) model.googleFailed() else {
                 age = a
@@ -112,7 +115,19 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
                 }
             }
         }
-        is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
+        is MState.NeedsProfile -> MerhabaOnboardingFlow(
+            s.profile, model.error,
+            startStep = prefs.getInt("onboarding_step", 0),
+            onProgress = { fields, prefsJson, next ->
+                // Each step is saved as soon as it is valid; the step number is kept on the phone so a
+                // restart lands on the same step instead of starting over.
+                model.savePartial(fields)
+                if (prefsJson != null) model.savePartialPrefs(prefsJson)
+                prefs.edit().putInt("onboarding_step", next).apply()
+            },
+            onDone = { fields, p -> model.saveProfile(fields, p) },
+            onSignOut = { prefs.edit().putInt("onboarding_step", 0).apply(); model.signOut() },
+        )
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
         is MState.Ready -> home(s.profile, model)
     }

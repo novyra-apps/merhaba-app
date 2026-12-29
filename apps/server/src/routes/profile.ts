@@ -52,6 +52,14 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
     if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
+    // The birth date is part of who somebody is: set once, then frozen. Sending the same date again
+    // is allowed, because the progressive onboarding saves each step as it goes.
+    if (d.birthDate !== undefined || d.birthYear !== undefined) {
+      const cur = (await db.query('SELECT birth_date, birth_year FROM users WHERE id=$1', [uid])).rows[0];
+      const storedDate = cur?.birth_date ? new Date(cur.birth_date).toISOString().slice(0, 10) : null;
+      if (storedDate && d.birthDate !== undefined && d.birthDate !== storedDate) return fail(reply, 400, 'birth_date_locked', 'Birth date cannot be changed');
+      if (storedDate && d.birthYear !== undefined && cur.birth_year != null && Number(cur.birth_year) !== d.birthYear) return fail(reply, 400, 'birth_date_locked', 'Birth year cannot be changed');
+    }
     if (d.birthDate !== undefined) {
       const bd = new Date(d.birthDate + 'T00:00:00Z');
       const age = (Date.now() - bd.getTime()) / (365.25 * 24 * 3600 * 1000);

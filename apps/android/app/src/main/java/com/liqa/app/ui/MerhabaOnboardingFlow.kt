@@ -40,8 +40,13 @@ private val INTEREST_CATALOG = listOf(
 
 /** First-run onboarding: info (name/photo from Google, editable), birth date, gender, interest cards, permissions. */
 @Composable
-fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject, JSONObject) -> Unit, onSignOut: () -> Unit) {
-    var step by remember { mutableStateOf(0) }
+fun MerhabaOnboardingFlow(
+    profile: MProfile, error: String?, startStep: Int = 0,
+    onProgress: (JSONObject, JSONObject?, Int) -> Unit = { _, _, _ -> },
+    onDone: (JSONObject, JSONObject) -> Unit, onSignOut: () -> Unit,
+) {
+    // Resume where the last session stopped: the earlier steps are already saved on the server.
+    var step by remember { mutableStateOf(startStep.coerceIn(0, 4)) }
     var name by remember { mutableStateOf(profile.displayName) }
     var useGooglePhoto by remember { mutableStateOf(profile.profileImage != null) }
     var day by remember { mutableStateOf<Int?>(null) }
@@ -110,6 +115,16 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                         GenderCard("أنثى", "female", Icons.Filled.Face, gender, Modifier.weight(1f)) { gender = it }
                         GenderCard("آخر", "other", Icons.Filled.Star, gender, Modifier.weight(1f)) { gender = it }
                     }
+                    // Said before the choice, not after: most people filter for male or female, so this
+                    // choice narrows who can match with you.
+                    if (gender == "other") {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "اختيار «آخر» بيقلل فرص المطابقة، لأن كتير ناس بيفلتروا ذكر أو أنثى.",
+                            fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f), textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -120,7 +135,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     }
                 }
                 3 -> {
-                    MerhabaScreenHeader("اهتماماتك", subtitle = "اختار اللي بيمثلك، بتساعدنا نقترح لك ناس مناسبة.")
+                    MerhabaScreenHeader("اهتماماتك", subtitle = "اختار اللي بيمثلك. بتنحفظ بملفك.")
                     Spacer(Modifier.height(16.dp))
                     INTEREST_CATALOG.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,11 +159,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     PermissionRow(Icons.Filled.Settings, "الميكروفون", "صوتك بالمكالمة. تقدر تكتمه بأي وقت.")
                     PermissionRow(Icons.Filled.Notifications, "الإشعارات", "طلبات الصداقة وقرارات الإشراف توصلك أول بأول.")
                     Spacer(Modifier.height(14.dp))
-                    MerhabaGhostButton("طلب الأذونات الآن", {
-                        val list = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-                        if (android.os.Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
-                        permLauncher.launch(list.toTypedArray())
-                    }, icon = Icons.Filled.Check)
+                    Text("رح نطلبهم أول ما تبدأ تستعمل التطبيق، وكل إذن بيطلع بوقته.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text("موقعك ولغتك بينحددوا تلقائياً من إعدادات هاتفك، بدون أي إذن موقع.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
@@ -159,7 +170,19 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                 if (step > 0) OutlinedButton(onClick = { step -= 1 }, modifier = Modifier.weight(1f)) { Text("رجوع") } else OutlinedButton(onClick = onSignOut, modifier = Modifier.weight(1f)) { Text("خروج") }
                 Button(
                     onClick = {
-                        if (step < 4) step += 1 else {
+                        if (step < 4) {
+                            // Save this step now, so closing the app never costs the user their answers.
+                            val fields = JSONObject()
+                            var prefs: JSONObject? = null
+                            when (step) {
+                                0 -> fields.put("displayName", name.trim())
+                                1 -> { fields.put("birthDate", com.liqa.app.AgeRules.format(year!!, month!!, day!!)); fields.put("birthYear", year) }
+                                2 -> { gender?.let { fields.put("gender", it) }; fields.put("genderVisible", genderVisible) }
+                                3 -> prefs = JSONObject().put("interests", org.json.JSONArray(interests.toList()))
+                            }
+                            onProgress(fields, prefs, step + 1)
+                            step += 1
+                        } else {
                             // New accounts arrive with country/language unset; the server
                             // counts the profile complete only when both are set, so infer
                             // them from the phone's regional settings (never overwriting a

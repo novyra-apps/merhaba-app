@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
@@ -231,6 +232,22 @@ class MerhabaSocial(
             handle(r, { Diag.event("gift_ok"); refreshThread(); refreshChats() }, {
                 toast = if (it == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات." else it
             })
+        }
+    }
+
+    /** The signed-in profile, for the screens that edit it. */
+    var me by mutableStateOf<MProfile?>(null); private set
+
+    fun refreshMe() = bg({ it.me() }) { r -> handle(r, { me = it }, { }) }
+
+    /**
+     * Country and language decide the matching filters, and the phone's own settings are only a guess,
+     * so the user must be able to correct them here.
+     */
+    fun saveGeo(country: String, language: String) {
+        if (country.length != 2 || language.isBlank()) return
+        bg({ it.saveMe(JSONObject().put("country", country.uppercase()).put("language", language.lowercase())) }) { r ->
+            handle(r, { me = it; toast = "انحفظ البلد واللغة." }, { toast = it })
         }
     }
 

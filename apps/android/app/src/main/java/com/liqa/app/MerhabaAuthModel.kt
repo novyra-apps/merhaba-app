@@ -156,6 +156,17 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         }
     }
 
+    /** Best effort save of one onboarding step: a failure keeps the answers on the phone and never blocks the flow. */
+    fun savePartial(fields: JSONObject) {
+        if (fields.length() == 0) return
+        safe("save_partial") { api.saveMe(fields) }
+    }
+
+    /** Same for the interests of a step: saved as preferences, not as profile fields. */
+    fun savePartialPrefs(prefs: JSONObject) {
+        safe("save_partial_prefs") { api.savePrefs(prefs) }
+    }
+
     fun saveProfile(fields: JSONObject, prefs: JSONObject? = null) {
         onMain { error = null }
         safe("save") {
