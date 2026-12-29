@@ -97,6 +97,6 @@ describe('friends', () => {
     await req(a.token, b.id);
     const lb = await list(b.token);
     const p = lb.incoming[0];
-    expect(Object.keys(p).sort()).toEqual(['bio', 'country', 'displayName', 'gender', 'id', 'language', 'profileImage']);
+    expect(Object.keys(p).sort()).toEqual(['age', 'bio', 'country', 'displayName', 'gender', 'id', 'language', 'profileImage']);
   });
 });

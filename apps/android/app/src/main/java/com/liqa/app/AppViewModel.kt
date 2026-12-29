@@ -243,6 +243,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             flow.onQueued()
         }
 
+        override fun onNoMatch() {
+            // The server waited the whole match timeout and found nobody: say so and stop, instead of
+            // leaving the radar spinning forever. Searching again is one tap.
+            flow.cancel()
+            signaling.leave()
+            signaling.disconnect()
+            callPhase = CallPhase.Idle
+            peerName = ""
+            statusMessage = "ما في حد مطابق للفلاتر هلق. وسّع الفلاتر أو جرّب بعد قليل."
+            if (screen == Screen.Searching) screen = Screen.Home
+        }
+
         override fun onPeerInfo(info: PeerInfo) {
             peerInfo = info
             // One lookup per match: mark the call screen when this peer is already a friend.

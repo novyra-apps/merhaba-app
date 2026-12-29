@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  *  -> report  {type:"report", room, reason}
  *  <- ready   {type:"ready"}  (hello accepted; send find only after this)
  *  <- queued  {type:"queued"}
+ *  <- no_match {type:"no_match"}  (the server's match timeout passed: nobody compatible is waiting)
  *  <- matched {type:"matched", room, initiator, peer:{name, gender, region}}
  *  <- signal  {type:"signal", data:{...}}
  *  <- peer_left {type:"peer_left"}
@@ -31,6 +32,8 @@ class SignalingClient(private val listener: Listener) {
         /** Optional extra STUN/TURN servers the server hands out with ready. */
         fun onIceServers(servers: List<IceEntry>) {}
         fun onQueued()
+        /** Nobody compatible showed up before the server's match timeout. The search is over. */
+        fun onNoMatch() {}
         fun onMatched(room: String, initiator: Boolean, peerName: String, peerSub: String)
         /** Called just before onMatched with the peer's saved-profile facts. */
         fun onPeerInfo(info: PeerInfo) {}
@@ -89,6 +92,7 @@ class SignalingClient(private val listener: Listener) {
                             listener.onReady()
                         }
                         "queued" -> listener.onQueued()
+                        "no_match" -> listener.onNoMatch()
                         "matched" -> {
                             val m = Matched.parse(msg)
                             listener.onPeerInfo(PeerInfo.fromJson(m.peerJson))

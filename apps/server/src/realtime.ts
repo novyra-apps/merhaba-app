@@ -7,42 +7,83 @@ import { closeSession, createSession, SessionError } from './routes/sessions.js'
 import { publicProfile } from './routes/profile.js';
 import type { IceServer } from './ice.js';
 import { moderationEvents, refreshSuspension } from './moderation.js';
+import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
-  sessionId: string | null; peer: Client | null; lastPartner: string | null; sigCount: number; sigWindow: number;
+  sessionId: string | null; peer: Client | null; lastPartner: string | null; lastPartnerAt: number;
+  sigCount: number; sigWindow: number; lastFindAt: number; lastNextAt: number; queueTimer: NodeJS.Timeout | null;
 }
 const MAX_SIGNAL_BYTES = 16 * 1024;
 const MAX_SIGNALS_PER_SEC = 60;
 const HELLO_TIMEOUT_MS = 10_000;
 const MAX_MSGS_PER_SEC = 40;          // any message type, per socket: a client that floods is disconnected
-const MAX_SOCKETS_PER_IP = 8;
+/**
+ * Sockets per address. Only meaningful when the host's proxy is trusted (TRUST_PROXY=true):
+ * behind an untrusted proxy every client shares the proxy's address, so a small cap would lock
+ * out real users instead of abusing ones. With an untrusted proxy the cap is a loose circuit
+ * breaker only; the real per-user guard is the single socket a user may hold.
+ */
+const MAX_SOCKETS_PER_IP = 50;
+const MAX_SOCKETS_PER_IP_UNTRUSTED = 500;
+const FIND_COOLDOWN_MS = 3_000;       // a client cannot start a new search faster than this
+const NEXT_COOLDOWN_MS = 1_000;       // the app auto-skips 1.5 s after a peer leaves, so keep this short
+const REMATCH_BLOCK_MS = 30_000;      // the same two people are not paired again straight away
+const SWEEP_INTERVAL_MS = 5 * 60_000;
 
 /**
  * WebSocket matching and signaling at /ws. Protocol (JSON):
  *  -> hello {token}            access token from /v1/auth/google. Replies ready {iceServers?}.
  *  -> find {gender?, localOnly?, countriesInclude?, countriesExclude?, languages?}   joins the queue (omitted filters use saved preferences)
  *  <- queued | matched {session, initiator, peer}   peer is the public profile only
+ *  <- no_match                 nobody compatible showed up within the match timeout; the search stays open
+ *                              for clients that ignore it, so an app that does not know the message keeps waiting
  *  -> signal {session, data}   relayed to the peer (SDP / ICE)
  *  -> connected {session}      media is up: the session becomes active
- *  -> next | leave             ends the session (next also requeues). The peer gets peer_left.
+ *  -> next | leave             ends the session. The peer gets peer_left and decides for itself; only the
+ *                              sender is requeued (next).
  *  <- error {message}
  * The queue lives in memory (single instance). Sessions are stored in Postgres.
  */
-export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false) {
+export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false, opts: { matchTimeoutMs?: number } = {}) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const byUser = new Map<string, Client>();
   const queue: Client[] = [];
+  const matchTimeoutMs = opts.matchTimeoutMs ?? 90_000;
+  const socketCap = trustProxy ? MAX_SOCKETS_PER_IP : MAX_SOCKETS_PER_IP_UNTRUSTED;
   const send = (ws: WebSocket, o: unknown) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
-  const unqueue = (c: Client) => { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); };
+  /** Session ids this process is actually holding a pair for. Everything else open in the database is stale. */
+  const liveSessions = () => new Set([...byUser.values()].map((c) => c.sessionId).filter((s): s is string => !!s));
+  const clearQueueTimer = (c: Client) => { if (c.queueTimer) { clearTimeout(c.queueTimer); c.queueTimer = null; } };
+  const unqueue = (c: Client) => { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); clearQueueTimer(c); };
 
-  async function endSession(c: Client, reason: string, requeue: boolean) {
+  /**
+   * Answers a search that found nobody instead of leaving it silent. The client is NOT removed from
+   * the queue: a build that does not know no_match keeps waiting exactly as before (it can still be
+   * matched), and a build that does closes its socket, which takes it out of the queue by itself.
+   */
+  function armQueueTimeout(c: Client) {
+    clearQueueTimer(c);
+    if (matchTimeoutMs <= 0) return;
+    c.queueTimer = setTimeout(() => {
+      c.queueTimer = null;
+      if (c.sessionId || queue.indexOf(c) < 0) return;
+      c.lastFindAt = 0;                 // the answer is in: searching again right away is a real user action
+      send(c.ws, { type: 'no_match' });
+    }, matchTimeoutMs);
+    c.queueTimer.unref?.();
+  }
+
+  /**
+   * Ends the session for both sides. The other side is told and left to decide for itself:
+   * it is not silently pushed back into the queue, which used to race with its own next.
+   */
+  async function endSession(c: Client, reason: string) {
     const sid = c.sessionId, peer = c.peer;
     if (!sid) return;
     c.sessionId = null; c.peer = null;
     if (peer && peer.sessionId === sid) { peer.sessionId = null; peer.peer = null; send(peer.ws, { type: 'peer_left' }); }
     try { await closeSession(db, sid, c.userId, 'ended', reason); } catch { /* already closed */ }
-    if (peer && peer.ws.readyState === 1 && byUser.get(peer.userId) === peer && requeue) void enqueue(peer);
   }
 
   async function profileOf(userId: string) {
@@ -51,33 +92,66 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     return { u, p };
   }
 
+  type PairResult = { ok: true; sid: string } | { ok: false; skip: 'blocked' | 'inactive' | 'busy' };
+
+  /**
+   * Creates the session, healing a dead one first. Without the heal a single stale row makes the
+   * pair impossible and the waiting person is dropped, so one broken account starves everyone it meets.
+   */
+  async function pair(c: Client, o: Client): Promise<PairResult> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { return { ok: true, sid: await createSession(db, c.userId, o.userId) }; }
+      catch (e) {
+        if (!(e instanceof SessionError)) throw e;
+        if (e.code === 'blocked') return { ok: false, skip: 'blocked' };
+        if (e.code === 'user_inactive') return { ok: false, skip: 'inactive' };
+        if (e.code !== 'already_in_session') return { ok: false, skip: 'busy' };
+        const live = liveSessions();
+        const healed = (await healStaleSession(db, c.userId, live)) || (await healStaleSession(db, o.userId, live));
+        if (!healed) return { ok: false, skip: 'busy' };
+      }
+    }
+    return { ok: false, skip: 'busy' };
+  }
+
   async function enqueue(c: Client) {
     unqueue(c);
     for (let i = 0; i < queue.length; i++) {
       const o = queue[i];
+      if (o === c) continue;
       if (o.ws.readyState !== 1 || byUser.get(o.userId) !== o) { queue.splice(i--, 1); continue; }
-      if (o.lastPartner === c.userId || c.lastPartner === o.userId) { if (queue.length > 1) continue; }
+      const same = o.lastPartner === c.userId || c.lastPartner === o.userId;
+      if (same && Date.now() - Math.max(o.lastPartnerAt, c.lastPartnerAt) < REMATCH_BLOCK_MS) continue;
       if (!compatible(c, o)) continue;
       if (c.sessionId) return;                    // matched by another find while we were waiting
-      let sid: string;
-      try { sid = await createSession(db, c.userId, o.userId); }
-      catch (e) {
-        if (e instanceof SessionError && (e.code === 'blocked')) continue;
-        if (e instanceof SessionError && (e.code === 'user_inactive')) { queue.splice(i--, 1); send(o.ws, { type: 'error', message: 'account_inactive' }); continue; }
-        if (e instanceof SessionError && e.code === 'already_in_session') { queue.splice(i--, 1); continue; }
-        throw e;
+      const r = await pair(c, o);
+      if (!r.ok) {
+        if (r.skip !== 'blocked') { const idx = queue.indexOf(o); if (idx >= 0) queue.splice(idx, 1); i--; }
+        continue;
       }
       // The other client may have left while the session was being created.
-      if (queue.indexOf(o) < 0 || o.ws.readyState !== 1) { await closeSession(db, sid, c.userId, 'failed', 'peer_gone'); queue.splice(queue.indexOf(o), 1); i--; continue; }
-      queue.splice(queue.indexOf(o), 1);
-      c.sessionId = o.sessionId = sid; c.peer = o; o.peer = c; c.lastPartner = o.userId; o.lastPartner = c.userId;
+      const oi = queue.indexOf(o);
+      if (oi < 0 || o.ws.readyState !== 1) {
+        await closeSession(db, r.sid, c.userId, 'failed', 'peer_gone').catch(() => undefined);
+        if (oi >= 0) queue.splice(oi, 1);
+        i--;
+        continue;
+      }
+      queue.splice(oi, 1);
+      clearQueueTimer(o);
+      const now = Date.now();
+      c.sessionId = o.sessionId = r.sid; c.peer = o; o.peer = c;
+      c.lastPartner = o.userId; o.lastPartner = c.userId; c.lastPartnerAt = o.lastPartnerAt = now;
+      c.lastFindAt = o.lastFindAt = 0;
       const [pc, po] = await Promise.all([peerView(c.userId), peerView(o.userId)]);
-      send(c.ws, { type: 'matched', session: sid, room: sid, initiator: true, peer: po });
-      send(o.ws, { type: 'matched', session: sid, room: sid, initiator: false, peer: pc });
+      send(c.ws, { type: 'matched', session: r.sid, room: r.sid, initiator: true, peer: po });
+      send(o.ws, { type: 'matched', session: r.sid, room: r.sid, initiator: false, peer: pc });
       return;
     }
+    if (c.sessionId || c.ws.readyState !== 1) return;
     queue.push(c);
     send(c.ws, { type: 'queued' });
+    armQueueTimeout(c);
   }
   async function peerView(id: string) {
     const r = (await db.query('SELECT id, display_name, bio, country, language, gender, gender_visible, profile_image FROM users WHERE id=$1', [id])).rows[0];
@@ -88,10 +162,17 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const onSuspended = (userId: string) => { const c = byUser.get(userId); if (c) { send(c.ws, { type: 'error', message: 'account_suspended' }); c.ws.close(4003, 'suspended'); } };
   moderationEvents.on('suspended', onSuspended);
 
+  // A session row left open by a dead process would lock its users out of matching for good:
+  // close every open session this process holds no socket for, now and every five minutes.
+  const sweep = () => closeStaleSessions(db, liveSessions()).catch(() => 0);
+  void sweep();
+  const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS);
+  sweepTimer.unref?.();
+
   const perIp = new Map<string, number>();
   wss.on('connection', (ws, req) => {
     const ip = (trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '') || req.socket.remoteAddress || 'unknown';
-    if ((perIp.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP) { send(ws, { type: 'error', message: 'too_many_connections' }); ws.close(4008, 'too_many'); return; }
+    if ((perIp.get(ip) ?? 0) >= socketCap) { send(ws, { type: 'error', message: 'too_many_connections' }); ws.close(4008, 'too_many'); return; }
     perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
     ws.on('close', () => { const n = (perIp.get(ip) ?? 1) - 1; if (n <= 0) perIp.delete(ip); else perIp.set(ip, n); });
     let msgSec = 0, msgCount = 0;
@@ -118,14 +199,17 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
         const old = byUser.get(uid);
         if (old) { send(old.ws, { type: 'error', message: 'replaced' }); old.ws.close(4009, 'replaced'); await dropClient(old); }
         clearTimeout(timer);
-        me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, sigCount: 0, sigWindow: 0 };
+        me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, lastPartnerAt: 0, sigCount: 0, sigWindow: 0, lastFindAt: 0, lastNextAt: 0, queueTimer: null };
         byUser.set(uid, me);
         return send(ws, ice.length ? { type: 'ready', iceServers: ice } : { type: 'ready' });
       }
       if (!me) return send(ws, { type: 'error', message: 'hello_first' });
       switch (msg.type) {
         case 'find': {
-          await endSession(me, 'next', false);
+          const now = Date.now();
+          if (now - me.lastFindAt < FIND_COOLDOWN_MS) return;      // one search per cooldown, not ten
+          me.lastFindAt = now;
+          await endSession(me, 'next');
           const { u, p } = await profileOf(me.userId);
           if (!u) return;
           me.country = u.country; me.language = u.language; me.gender = u.gender;
@@ -161,15 +245,22 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           await db.query('INSERT INTO blocks (blocker_id, blocked_user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [me.userId, target]);
           return send(ws, { type: 'block_ack' });
         }
-        case 'next': { await endSession(me, 'next', true); unqueue(me); return enqueue(me); }
-        case 'leave': { await endSession(me, 'user_left', true); unqueue(me); return; }
+        case 'next': {
+          const now = Date.now();
+          if (now - me.lastNextAt < NEXT_COOLDOWN_MS) return;      // a tight loop of skips is ignored
+          me.lastNextAt = now;
+          await endSession(me, 'next');
+          unqueue(me);
+          return enqueue(me);
+        }
+        case 'leave': { await endSession(me, 'user_left'); unqueue(me); return; }
       }
     }
 
     async function dropClient(c: Client) {
       unqueue(c);
       if (byUser.get(c.userId) === c) byUser.delete(c.userId);
-      await endSession(c, 'disconnect', true);
+      await endSession(c, 'disconnect');
     }
     ws.on('close', () => { clearTimeout(timer); if (me) void dropClient(me); });
   });
@@ -178,6 +269,6 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => { alive.add(ws); ws.on('pong', () => alive.add(ws)); });
   const ka = setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.terminate(); continue; } alive.delete(ws); try { ws.ping(); } catch { /* closing */ } } }, 25_000);
-  wss.on('close', () => { clearInterval(ka); moderationEvents.off('suspended', onSuspended); });
-  return { wss, queueSize: () => queue.length, online: () => byUser.size, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
+  wss.on('close', () => { clearInterval(ka); clearInterval(sweepTimer); moderationEvents.off('suspended', onSuspended); });
+  return { wss, queueSize: () => queue.length, online: () => byUser.size, liveSessions, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
 }

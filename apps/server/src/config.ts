@@ -14,6 +14,8 @@ const schema = z.object({
   ADMIN_EMAILS: z.string().optional(),
   /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */
   TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  /** How long a queued search waits for a compatible person before the server answers no_match. 0 turns it off. */
+  MATCH_TIMEOUT_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
@@ -23,6 +25,7 @@ export type Config = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = schema.parse(env);
   if (cfg.RATE_LIMIT_PER_MIN === undefined) cfg.RATE_LIMIT_PER_MIN = cfg.NODE_ENV === 'test' ? 0 : 300;
+  if (cfg.MATCH_TIMEOUT_SECONDS === undefined) cfg.MATCH_TIMEOUT_SECONDS = 90;
   if (cfg.NODE_ENV === 'production') {
     for (const k of ['DATABASE_URL', 'GOOGLE_WEB_CLIENT_ID', 'JWT_SECRET'] as const) {
       if (!cfg[k]) throw new Error(`${k} is required in production`);

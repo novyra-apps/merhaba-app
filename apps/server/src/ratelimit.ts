@@ -14,3 +14,14 @@ export class RateLimiter {
   }
   stop() { clearInterval(this.timer); }
 }
+
+/**
+ * Per-identity limit for authenticated requests. Per-address limits are useless behind a proxy
+ * that is not trusted (everyone shares the proxy's address) and unfair on mobile networks where
+ * many people share one address, so the account itself carries the limit.
+ */
+let userLimitPerMin = 0;
+export function configureUserLimit(perMin: number | undefined) { userLimitPerMin = perMin ?? 0; }
+const userLimiter = new RateLimiter();
+/** True when the user is within the limit. 0 (tests, or RATE_LIMIT_PER_MIN=0) turns the check off. */
+export function allowUser(userId: string): boolean { return !userLimitPerMin || userLimiter.allow('u:' + userId, userLimitPerMin); }

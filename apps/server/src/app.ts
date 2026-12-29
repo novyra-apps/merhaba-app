@@ -22,10 +22,13 @@ import { inviteRoutes } from './routes/invites.js';
 import { legalRoutes } from './routes/legal.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
-import { RateLimiter } from './ratelimit.js';
+import { RateLimiter, configureUserLimit } from './ratelimit.js';
 import { recordLog } from './logbuf.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
+
+/** With an untrusted proxy the address limit is a shared bucket: scale it so it never chokes real users. */
+const SHARED_IP_FACTOR = 20;
 
 export function buildApp(cfg: Config, deps?: Deps) {
   const app = Fastify({
@@ -42,12 +45,17 @@ export function buildApp(cfg: Config, deps?: Deps) {
   });
   // Post photos upload as a raw byte stream (see routes/posts.ts); JSON stays the default everywhere else.
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
-  // Per-IP rate limits: general, stricter for sign-in and admin login (brute force and token farming).
+  // Per-account limit for authenticated requests (see requireUser). Always on, whatever the proxy.
+  configureUserLimit(cfg.RATE_LIMIT_PER_MIN);
+  // Per-address rate limits: general, stricter for sign-in and admin login (brute force and token farming).
+  // Behind an untrusted proxy every client shares the proxy's address, so that bucket is one shared
+  // circuit breaker rather than a per-person limit: keep it loose enough not to lock real users out.
   if (cfg.RATE_LIMIT_PER_MIN) {
     const rl = new RateLimiter();
-    const general = cfg.RATE_LIMIT_PER_MIN;
+    const shared = cfg.TRUST_PROXY === 'true' ? 1 : SHARED_IP_FACTOR;
+    const general = cfg.RATE_LIMIT_PER_MIN * shared;
     app.addHook('onRequest', async (req, reply) => {
-      const strict = req.url.startsWith('/v1/admin/login') ? 10 : req.url.startsWith('/v1/auth/') ? 30 : 0;
+      const strict = req.url.startsWith('/v1/admin/login') ? 10 * shared : req.url.startsWith('/v1/auth/') ? 30 * shared : 0;
       const ok = rl.allow('g:' + req.ip, general) && (!strict || rl.allow('s:' + req.url.split('?')[0] + ':' + req.ip, strict));
       if (!ok) return reply.status(429).header('Retry-After', '60').send({ ok: false, error: { code: 'rate_limited', message: 'Too many requests. Try again in a minute.' } });
     });
@@ -91,7 +99,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
     legalRoutes(app);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
-    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true');
+    const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true',
+      { matchTimeoutMs: (cfg.MATCH_TIMEOUT_SECONDS ?? 90) * 1000 });
     liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
     app.addHook('onClose', async () => { await rt.close(); });
   }

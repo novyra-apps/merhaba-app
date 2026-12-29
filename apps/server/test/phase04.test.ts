@@ -149,17 +149,17 @@ describe('websocket', () => {
     const { c: ch } = await connect(h.token); ch.send({ type: 'find' });
     expect((await ch.next('matched')).peer.id).toBe(a.id);
   });
-  it('next ends the session, tells the peer, and requeues both', async () => {
+  it('next ends the session, tells the peer, and requeues only the person who pressed it', async () => {
     const a = await account('n1'), b = await account('n2');
     const { c: ca } = await connect(a.token), { c: cb } = await connect(b.token);
     ca.send({ type: 'find' }); await ca.next('queued'); cb.send({ type: 'find' });
     const m = await ca.next('matched'); await cb.next('matched');
     ca.send({ type: 'next' });
     await cb.next('peer_left');
-    // The peer requeues first and waits; the skipper then finds them as the only candidate (same rule as the old server).
-    await cb.next('queued');
-    const again = await ca.next('matched'); await cb.next('matched');
-    expect(again.session).not.toBe(m.session);
+    await ca.next('queued');
+    // The peer decides for itself: it is told and left alone, not pushed back into the queue behind its back.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(cb.msgs.filter((x: any) => x.type === 'queued' || x.type === 'matched')).toEqual([]);
     expect(((await db.query('SELECT termination_reason r FROM sessions WHERE id=$1', [m.session])).rows[0] as any).r).toBe('next');
   });
   it('a disconnect ends the session and notifies the peer', async () => {
