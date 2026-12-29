@@ -100,7 +100,11 @@ export function buildApp(cfg: Config, deps?: Deps) {
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true',
-      { matchTimeoutMs: (cfg.MATCH_TIMEOUT_SECONDS ?? 90) * 1000 });
+      {
+        matchTimeoutMs: (cfg.MATCH_TIMEOUT_SECONDS ?? 90) * 1000,
+        rematchBlockMs: (cfg.REMATCH_BLOCK_SECONDS ?? 30) * 1000,
+        retryIntervalMs: (cfg.QUEUE_RETRY_SECONDS ?? 5) * 1000,
+      });
     liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
     app.addHook('onClose', async () => { await rt.close(); });
   }

@@ -28,8 +28,11 @@ const MAX_SOCKETS_PER_IP = 50;
 const MAX_SOCKETS_PER_IP_UNTRUSTED = 500;
 const FIND_COOLDOWN_MS = 3_000;       // a client cannot start a new search faster than this
 const NEXT_COOLDOWN_MS = 1_000;       // the app auto-skips 1.5 s after a peer leaves, so keep this short
-const REMATCH_BLOCK_MS = 30_000;      // the same two people are not paired again straight away
+const REMATCH_BLOCK_MS = 30_000;      // default: the same two people are not paired again straight away
+const RETRY_INTERVAL_MS = 5_000;      // default: how often blocked pairs are looked at again
 const SWEEP_INTERVAL_MS = 5 * 60_000;
+/** Blocked pairs remembered for a re-check. Bounded: at most two are recorded per search. */
+const MAX_DEFERRED = 5_000;
 
 /**
  * WebSocket matching and signaling at /ws. Protocol (JSON):
@@ -45,11 +48,21 @@ const SWEEP_INTERVAL_MS = 5 * 60_000;
  *  <- error {message}
  * The queue lives in memory (single instance). Sessions are stored in Postgres.
  */
-export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false, opts: { matchTimeoutMs?: number } = {}) {
+export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false,
+  opts: { matchTimeoutMs?: number; rematchBlockMs?: number; retryIntervalMs?: number } = {}) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const byUser = new Map<string, Client>();
   const queue: Client[] = [];
+  /**
+   * Pairs that a search skipped only because of the rematch block. Nothing else re-examines the
+   * queue, so without this a blocked pair that are the only compatible people online would wait
+   * for the match timeout instead of pairing the moment the block expires.
+   */
+  const deferred = new Map<string, { a: Client; b: Client; at: number }>();
+  const deferredKey = (x: Client, y: Client) => (x.userId < y.userId ? x.userId + '|' + y.userId : y.userId + '|' + x.userId);
   const matchTimeoutMs = opts.matchTimeoutMs ?? 90_000;
+  const rematchBlockMs = opts.rematchBlockMs ?? REMATCH_BLOCK_MS;
+  const retryIntervalMs = opts.retryIntervalMs ?? RETRY_INTERVAL_MS;
   const socketCap = trustProxy ? MAX_SOCKETS_PER_IP : MAX_SOCKETS_PER_IP_UNTRUSTED;
   const send = (ws: WebSocket, o: unknown) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   /** Session ids this process is actually holding a pair for. Everything else open in the database is stale. */
@@ -114,6 +127,24 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     return { ok: false, skip: 'busy' };
   }
 
+  /** The tail every pairing shares: both sides marked, both told. Callers own the queue bookkeeping. */
+  async function completeMatch(c: Client, o: Client, sid: string) {
+    const now = Date.now();
+    c.sessionId = o.sessionId = sid; c.peer = o; o.peer = c;
+    c.lastPartner = o.userId; o.lastPartner = c.userId; c.lastPartnerAt = o.lastPartnerAt = now;
+    c.lastFindAt = o.lastFindAt = 0;
+    const [pc, po] = await Promise.all([peerView(c.userId), peerView(o.userId)]);
+    send(c.ws, { type: 'matched', session: sid, room: sid, initiator: true, peer: po });
+    send(o.ws, { type: 'matched', session: sid, room: sid, initiator: false, peer: pc });
+  }
+
+  /** Remembers a pair the search skipped for the rematch block, so the tick can look again. */
+  function rememberDeferred(a: Client, b: Client) {
+    if (deferred.size >= MAX_DEFERRED) return;
+    const key = deferredKey(a, b);
+    if (!deferred.has(key)) deferred.set(key, { a, b, at: Math.max(a.lastPartnerAt, b.lastPartnerAt) });
+  }
+
   async function enqueue(c: Client) {
     unqueue(c);
     for (let i = 0; i < queue.length; i++) {
@@ -121,7 +152,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
       if (o === c) continue;
       if (o.ws.readyState !== 1 || byUser.get(o.userId) !== o) { queue.splice(i--, 1); continue; }
       const same = o.lastPartner === c.userId || c.lastPartner === o.userId;
-      if (same && Date.now() - Math.max(o.lastPartnerAt, c.lastPartnerAt) < REMATCH_BLOCK_MS) continue;
+      if (same && Date.now() - Math.max(o.lastPartnerAt, c.lastPartnerAt) < rematchBlockMs) { rememberDeferred(c, o); continue; }
       if (!compatible(c, o)) continue;
       if (c.sessionId) return;                    // matched by another find while we were waiting
       const r = await pair(c, o);
@@ -139,13 +170,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
       }
       queue.splice(oi, 1);
       clearQueueTimer(o);
-      const now = Date.now();
-      c.sessionId = o.sessionId = r.sid; c.peer = o; o.peer = c;
-      c.lastPartner = o.userId; o.lastPartner = c.userId; c.lastPartnerAt = o.lastPartnerAt = now;
-      c.lastFindAt = o.lastFindAt = 0;
-      const [pc, po] = await Promise.all([peerView(c.userId), peerView(o.userId)]);
-      send(c.ws, { type: 'matched', session: r.sid, room: r.sid, initiator: true, peer: po });
-      send(o.ws, { type: 'matched', session: r.sid, room: r.sid, initiator: false, peer: pc });
+      await completeMatch(c, o, r.sid);
       return;
     }
     if (c.sessionId || c.ws.readyState !== 1) return;
@@ -153,6 +178,35 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     send(c.ws, { type: 'queued' });
     armQueueTimeout(c);
   }
+  /**
+   * Looks again at the pairs a search had to skip for the rematch block. No database work at all
+   * unless a pair is actually due: the checks are the in-memory queue, the live sockets and the
+   * same compatible() the search itself uses. Only one side starts the pairing; createSession and
+   * the open-session index still make a second pairing of the same person impossible.
+   */
+  async function retryDeferred() {
+    if (!deferred.size) return;
+    const now = Date.now();
+    const stillQueued = (x: Client) => !x.sessionId && x.ws.readyState === 1 && byUser.get(x.userId) === x && queue.indexOf(x) >= 0;
+    for (const [key, d] of [...deferred]) {
+      const { a, b, at } = d;
+      if (!stillQueued(a) || !stillQueued(b)) { deferred.delete(key); continue; }   // left, matched or disconnected
+      if (now - at < rematchBlockMs) continue;                                      // still blocked: next tick
+      if (!compatible(a, b)) { deferred.delete(key); continue; }
+      deferred.delete(key);
+      const r = await pair(a, b);
+      if (!r.ok) continue;
+      if (!stillQueued(a) || !stillQueued(b)) {
+        await closeSession(db, r.sid, a.userId, 'failed', 'peer_gone').catch(() => undefined);
+        continue;
+      }
+      unqueue(a); unqueue(b);
+      await completeMatch(a, b, r.sid);
+    }
+  }
+  const retryTimer = setInterval(() => { void retryDeferred().catch(() => undefined); }, retryIntervalMs);
+  retryTimer.unref?.();
+
   async function peerView(id: string) {
     const r = (await db.query('SELECT id, display_name, bio, country, language, gender, gender_visible, profile_image FROM users WHERE id=$1', [id])).rows[0];
     return publicProfile(r);
@@ -269,6 +323,6 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => { alive.add(ws); ws.on('pong', () => alive.add(ws)); });
   const ka = setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.terminate(); continue; } alive.delete(ws); try { ws.ping(); } catch { /* closing */ } } }, 25_000);
-  wss.on('close', () => { clearInterval(ka); clearInterval(sweepTimer); moderationEvents.off('suspended', onSuspended); });
+  wss.on('close', () => { clearInterval(ka); clearInterval(sweepTimer); clearInterval(retryTimer); deferred.clear(); moderationEvents.off('suspended', onSuspended); });
   return { wss, queueSize: () => queue.length, online: () => byUser.size, liveSessions, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
 }

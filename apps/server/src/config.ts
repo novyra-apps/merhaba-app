@@ -16,6 +16,10 @@ const schema = z.object({
   TRUST_PROXY: z.enum(['true', 'false']).default('false'),
   /** How long a queued search waits for a compatible person before the server answers no_match. 0 turns it off. */
   MATCH_TIMEOUT_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
+  /** The same two people are not paired again within this many seconds of their last match. */
+  REMATCH_BLOCK_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
+  /** How often the queue is looked at again for pairs whose rematch block has run out. */
+  QUEUE_RETRY_SECONDS: z.coerce.number().int().min(1).max(300).optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
@@ -26,6 +30,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = schema.parse(env);
   if (cfg.RATE_LIMIT_PER_MIN === undefined) cfg.RATE_LIMIT_PER_MIN = cfg.NODE_ENV === 'test' ? 0 : 300;
   if (cfg.MATCH_TIMEOUT_SECONDS === undefined) cfg.MATCH_TIMEOUT_SECONDS = 90;
+  if (cfg.REMATCH_BLOCK_SECONDS === undefined) cfg.REMATCH_BLOCK_SECONDS = 30;
+  if (cfg.QUEUE_RETRY_SECONDS === undefined) cfg.QUEUE_RETRY_SECONDS = 5;
   if (cfg.NODE_ENV === 'production') {
     for (const k of ['DATABASE_URL', 'GOOGLE_WEB_CLIENT_ID', 'JWT_SECRET'] as const) {
       if (!cfg[k]) throw new Error(`${k} is required in production`);
