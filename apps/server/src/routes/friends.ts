@@ -31,7 +31,7 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
         // They asked first; our request is our acceptance.
         await db.query("UPDATE friendships SET status='accepted', responded_at=now() WHERE id=$1", [existing.id]);
         const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-        await notify(db, existing.requester_id, 'friend_accepted', 'Friend request accepted', `${me.display_name} accepted your friend request.`);
+        await notify(db, existing.requester_id, 'friend_accepted', 'قبلوا صداقتك', `${me.display_name} قبل طلب الصداقة.`);
         return { ok: true, data: { status: 'accepted' } };
       }
       return { ok: true, data: { status: 'requested' } };    // our own pending request, idempotent
@@ -43,7 +43,7 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
       throw e;
     }
     const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-    await notify(db, other, 'friend_request', 'Friend request', `${me.display_name} sent you a friend request.`);
+    await notify(db, other, 'friend_request', 'طلب صداقة', `${me.display_name} أرسل لك طلب صداقة.`);
     return { ok: true, data: { status: 'requested' } };
   });
 
@@ -56,7 +56,7 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!row) return fail(reply, 404, 'not_found', 'No pending request from this user');
     await db.query("UPDATE friendships SET status='accepted', responded_at=now() WHERE id=$1", [row.id]);
     const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-    await notify(db, other, 'friend_accepted', 'Friend request accepted', `${me.display_name} accepted your friend request.`);
+    await notify(db, other, 'friend_accepted', 'قبلوا صداقتك', `${me.display_name} قبل طلب الصداقة.`);
     return { ok: true, data: { status: 'accepted' } };
   });
 

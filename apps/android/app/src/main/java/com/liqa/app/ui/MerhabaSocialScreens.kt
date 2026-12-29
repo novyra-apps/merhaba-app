@@ -406,7 +406,7 @@ fun MerhabaMessagesScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MerhabaInk)
                                     PresenceLine(c.online, c.lastSeenAt)
-                                    Text(c.last.ifBlank { "مرفق" }, fontSize = 13.sp, maxLines = 1,
+                                    Text(chatPreview(c.last, c.lastKind), fontSize = 13.sp, maxLines = 1,
                                         fontWeight = if (c.unread > 0) FontWeight.Bold else FontWeight.Normal,
                                         color = if (c.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }

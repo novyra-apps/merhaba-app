@@ -13,6 +13,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const MAX_IMAGE = 3_000_000;
 const MAX_VIDEO = 8_000_000;
 const MEDIA_TTL_SECONDS = 24 * 3600;
+/** One message notice per recipient inside this window, so a burst of messages is one alert. */
+const MESSAGE_NOTICE_MINUTES = 2;
 
 /** Sniff the real format from magic bytes; the declared content type is never trusted. */
 function sniff(b: Buffer): { kind: 'image' | 'video'; mime: string } | null {
@@ -59,7 +61,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
       [uid])).rows;
     const chats = (await Promise.all(friends.map(async (f) => {
       const m = (await db.query(
-        `SELECT text, created_at FROM chat_messages
+        `SELECT text, created_at, kind FROM chat_messages
          WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)
          ORDER BY id DESC LIMIT 1`,
         [uid, f.id])).rows[0];
@@ -70,7 +72,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
         'SELECT count(*)::int AS n FROM chat_messages WHERE sender_id=$1 AND recipient_id=$2 AND id > $3',
         [f.id, uid, Number(read?.last_read_id ?? 0)])).rows[0].n);
       return {
-        with: publicProfile(f), last: m.text, at: new Date(m.created_at).toISOString(), unread,
+        with: publicProfile(f), last: m.text, lastKind: m.kind ?? 'text', at: new Date(m.created_at).toISOString(), unread,
         online: isOnline(f.id),                       // using the app within the last 90 seconds
         lastSeenAt: f.last_seen_at ? new Date(f.last_seen_at).toISOString() : null,
       };
@@ -153,9 +155,8 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
 
   /** One generic notice per quiet window: the lock screen never carries the message itself. */
   async function noticeMessage(other: string) {
-    const recent = (await db.query(
-      "SELECT 1 FROM notifications WHERE user_id=$1 AND notification_type='message' AND created_at > now() - interval '10 minutes'", [other])).rows[0];
-    if (!recent) await notify(db, other, 'message', 'رسالة جديدة', 'وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها.');
+    await notify(db, other, 'message', 'رسالة جديدة', 'وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها.',
+      { dedupeKey: 'chat', windowMinutes: MESSAGE_NOTICE_MINUTES });
   }
 
   /**

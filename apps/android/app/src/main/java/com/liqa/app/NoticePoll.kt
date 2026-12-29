@@ -63,7 +63,7 @@ class NoticeWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = if (count == 1) "عندك إشعار جديد" else "عندك $count إشعارات جديدة"
-        val n = NotificationCompat.Builder(ctx, Push.CHANNEL_ID).setSmallIcon(R.drawable.ic_launcher)
+        val n = NotificationCompat.Builder(ctx, Push.CHANNEL_ID).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Push.GENERIC_TITLE).setContentText(text)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(open).build()
         NotificationManagerCompat.from(ctx).notify(NOTICE_ID, n)

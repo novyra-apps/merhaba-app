@@ -36,7 +36,10 @@ data class MHistory(val id: String, val peerId: String?, val peerName: String?, 
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
 data class MComment(val author: MPeer?, val text: String, val at: String)
-data class MChat(val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false, val lastSeenAt: String? = null)
+data class MChat(
+    val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false,
+    val lastSeenAt: String? = null, val lastKind: String = "text",
+)
 /** One message. [kind] is "text", "image", "video" or "gift"; [mediaUrl] is a signed link that needs no token. */
 data class MMessage(
     val id: Long, val mine: Boolean, val text: String, val at: String,
@@ -289,7 +292,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         val a = o.getJSONObject("data").getJSONArray("chats")
         (0 until a.length()).map { i -> val x = a.getJSONObject(i)
             MChat(x.optJSONObject("with")?.let { peer(it) }, x.getString("last"), x.getString("at"), x.optInt("unread", 0),
-                x.optBoolean("online", false), s(x, "lastSeenAt")) }
+                x.optBoolean("online", false), s(x, "lastSeenAt"), x.optString("lastKind").ifBlank { "text" }) }
     }
     /** Tell the server I have read this conversation up to [lastId]. */
     fun markChatRead(withId: String, lastId: Long): Api<Boolean> =

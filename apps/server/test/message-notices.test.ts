@@ -42,11 +42,11 @@ describe('message notices', () => {
     expect((await notes(a.token)).filter((n) => n.type === 'message').length).toBe(0);
   });
 
-  it('notifies again after the quiet window has passed', async () => {
+  it('notifies again after the two-minute quiet window has passed', async () => {
     const a = await acct('mn_c'); const b = await acct('mn_d');
     await befriend(a, b);
     await app.inject({ method: 'POST', url: `/v1/chats/${b.id}/messages`, headers: H(a.token), payload: { text: 'واحدة' } });
-    await db.query("UPDATE notifications SET created_at = now() - interval '11 minutes' WHERE notification_type='message'");
+    await db.query("UPDATE notifications SET created_at = now() - interval '3 minutes' WHERE notification_type='message'");
     await app.inject({ method: 'POST', url: `/v1/chats/${b.id}/messages`, headers: H(a.token), payload: { text: 'تانية' } });
     const got = (await notes(b.token)).filter((n) => n.type === 'message');
     expect(got.length).toBe(2);

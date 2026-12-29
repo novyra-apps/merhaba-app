@@ -115,7 +115,7 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
       await db.query('UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [req.params.id]);
       moderationEvents.emit('suspended', req.params.id);
     }
-    await notify(db, req.params.id, 'sanction', 'Account notice', d.type === 'warning' ? 'You received a warning about your behaviour.' : 'A restriction was placed on your account. You can appeal from the app.');
+    await notify(db, req.params.id, 'sanction', 'إشعار عن حسابك', d.type === 'warning' ? 'وصلك تنبيه عن سلوكك.' : 'انحطّ قيد على حسابك. تقدر تستأنف من التطبيق.');
     await audit(a, 'sanction_issued', 'user', req.params.id, { type: d.type, sanctionId: s.id, hours: d.hours ?? null }, req);
     return { ok: true, data: { sanctionId: s.id } };
   });
@@ -162,7 +162,7 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
     const p = (await db.query("UPDATE appeals SET status=$2, reviewer_id=$3, decision_note=$4, reviewed_at=now() WHERE id=$1 AND status='pending' RETURNING user_id, sanction_id", [req.params.id, b.data.accept ? 'accepted' : 'rejected', a.id, b.data.note ?? null])).rows[0];
     if (!p) return fail(reply, 404, 'not_found', 'Pending appeal not found');
     if (b.data.accept) await reverse(p.sanction_id);
-    await notify(db, p.user_id, 'appeal', 'Appeal decision', b.data.accept ? 'Your appeal was accepted and the restriction was lifted.' : 'Your appeal was reviewed and the restriction stays.');
+    await notify(db, p.user_id, 'appeal', 'قرار الاستئناف', b.data.accept ? 'انقبل استئنافك وانرفع القيد.' : 'انراجع استئنافك والقيد باقي.');
     await audit(a, b.data.accept ? 'appeal_accepted' : 'appeal_rejected', 'appeal', req.params.id, {}, req);
     return { ok: true, data: {} };
   });

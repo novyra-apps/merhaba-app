@@ -9,6 +9,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.util.concurrent.Executors
 
+/** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
+internal fun chatPreview(last: String, kind: String): String = when {
+    last.isNotBlank() -> last
+    kind == "image" -> "صورة"
+    kind == "video" -> "فيديو"
+    kind == "gift" -> "هدية"
+    else -> "مرفق"
+}
+
 /**
  * State and background work for the Merhaba posts feed and friend messaging.
  * All server calls run on a small executor; state is Compose-observable and

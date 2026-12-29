@@ -220,9 +220,10 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     // Ask for the notification permission once (Android 13+), then register this device for push if Firebase is configured.
     val askPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     // Notification permission only. Firebase registration happens after sign-in (see MerhabaRoot).
+    // The permission is the phone's, not the build's: ask whenever it is missing, so a build without
+    // Firebase can still post its own notices. The app's own switch is separate and never blocks this.
     LaunchedEffect(Unit) {
-        if (!Push.configured()) return@LaunchedEffect
-        if (!Push.canPost(ctx) && android.os.Build.VERSION.SDK_INT >= 33) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Push.hasPermission(ctx)) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {

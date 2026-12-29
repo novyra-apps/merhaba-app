@@ -1,24 +1,39 @@
 import { createSign } from 'node:crypto';
 import type { Db } from './db.js';
 
-export interface PushPayload { title: string; body: string; data: Record<string, string> }
+/** Data only: the phone decides whether to show anything (the user's own switch) and writes the Arabic text. */
+export interface PushPayload { data: Record<string, string> }
 /** 'invalid' means the token is dead and should be forgotten. */
 export interface PushSender { send(token: string, p: PushPayload): Promise<'ok' | 'invalid' | 'error'> }
 
 let sender: PushSender | null = null;
 export const setPushSender = (s: PushSender | null) => { sender = s; };
 
-/** What a locked screen may show: nothing about the reason. The details are in the app after the user opens it. */
-export const LOCK_SCREEN = { title: 'Merhaba', body: 'You have a new notice' };
+/** A repeated notice of the same kind about the same thing is folded into one for [windowMinutes]. */
+export interface NotifyOptions { dedupeKey?: string; windowMinutes?: number }
 
-/** Stores an in-app notice and, if push is configured, sends a generic push. Never throws: a push failure must not undo a sanction or a decision. */
-export async function notify(db: Db, userId: string, type: string, title: string, message: string): Promise<void> {
+/**
+ * Stores an in-app notice and, if push is configured, sends a data-only push that carries the type
+ * and nothing else. The phone draws the Arabic text itself, which is the only way the user's own
+ * notifications switch can stop a background notice: a notification payload would be shown by the
+ * system whatever the app thinks. Never throws: a push failure must not undo a sanction or a decision.
+ */
+export async function notify(db: Db, userId: string, type: string, title: string, message: string, opts: NotifyOptions = {}): Promise<void> {
   try {
-    await db.query('INSERT INTO notifications (user_id, notification_type, title, message) VALUES ($1,$2,$3,$4)', [userId, type, title, message]);
+    if (opts.dedupeKey) {
+      const recent = (await db.query(
+        `SELECT 1 FROM notifications
+         WHERE user_id=$1 AND notification_type=$2 AND dedupe_key=$3
+           AND created_at > now() - ($4 || ' minutes')::interval`,
+        [userId, type, opts.dedupeKey, String(opts.windowMinutes ?? 10)])).rows[0];
+      if (recent) return;
+    }
+    await db.query('INSERT INTO notifications (user_id, notification_type, title, message, dedupe_key) VALUES ($1,$2,$3,$4,$5)',
+      [userId, type, title, message, opts.dedupeKey ?? null]);
     if (!sender) return;
     const toks = (await db.query('SELECT token FROM device_tokens WHERE user_id=$1', [userId])).rows;
     for (const t of toks) {
-      const r = await sender.send(t.token, { ...LOCK_SCREEN, data: { type } });
+      const r = await sender.send(t.token, { data: { type } });
       if (r === 'invalid') await db.query('DELETE FROM device_tokens WHERE token=$1', [t.token]);
     }
   } catch { /* logged by the caller's own flow; notices are best effort */ }
@@ -49,7 +64,9 @@ export function fcmSender(serviceAccountJson: string, f: F = fetch): PushSender 
       try {
         const r = await f(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
           method: 'POST', headers: { authorization: 'Bearer ' + await access(), 'content-type': 'application/json' },
-          body: JSON.stringify({ message: { token, notification: { title: p.title, body: p.body }, data: p.data, android: { priority: 'HIGH', notification: { channel_id: 'merhaba_notices', visibility: 'PRIVATE' } } } }),
+          // No notification block on purpose: a data message always reaches onMessageReceived, so the
+          // app can honour its own switch and use Arabic text. HIGH priority keeps it prompt when idle.
+          body: JSON.stringify({ message: { token, data: p.data, android: { priority: 'HIGH' } } }),
         });
         if (r.ok) return 'ok';
         const e: any = await r.json().catch(() => null);

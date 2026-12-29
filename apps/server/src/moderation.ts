@@ -45,7 +45,7 @@ export async function evaluateAutoSuspend(db: Db, reportedId: string): Promise<b
      VALUES ($1,'suspension',$2,'auto_reports',$3::uuid[], now() + make_interval(hours => $4))`,
     [reportedId, `${row.n} different people reported this account within ${r.windowHours}h`, row.ids, r.suspensionHours]);
   await db.query("UPDATE users SET account_status='suspended', updated_at=now() WHERE id=$1", [reportedId]);
-  await notify(db, reportedId, 'sanction', 'Account suspended', 'Your account is suspended while we review reports. You can appeal from the app.');
+  await notify(db, reportedId, 'sanction', 'الحساب موقوف', 'حسابك موقوف ريثما نراجع البلاغات. تقدر تستأنف من التطبيق.');
   moderationEvents.emit('suspended', reportedId);
   return true;
 }
