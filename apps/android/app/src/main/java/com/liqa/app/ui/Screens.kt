@@ -200,7 +200,36 @@ fun OnboardingScreen(vm: AppViewModel) {
 
 @Composable
 fun SearchingScreen(vm: AppViewModel) {
-    SearchingContent(state = vm.conn, myName = vm.social.me?.displayName ?: "", avatar = vm.social.images["me"], onCancel = { vm.cancelSearch() })
+    LaunchedEffect(Unit) {
+        if (vm.social.me == null) vm.social.loadMe()
+        vm.social.loadAvatar(null)
+    }
+
+    SearchingContent(
+        state = vm.conn,
+        myName = vm.social.me?.displayName ?: "",
+        avatar = vm.social.images["me"],
+        selfView = {
+            AndroidView(
+                factory = { ctx ->
+                    SurfaceViewRenderer(ctx).apply {
+                        init(vm.webRtc.eglBase.eglBaseContext, null)
+                        setMirror(true)
+                        setZOrderMediaOverlay(true)
+                        vm.webRtc.init()
+                        vm.webRtc.startLocalMedia(this)
+                        vm.webRtc.attachLocalSink(this)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { renderer ->
+                    vm.webRtc.detachLocalSink(renderer)
+                    renderer.release()
+                }
+            )
+        },
+        onCancel = { vm.cancelSearch() }
+    )
 }
 
 /* --------------------------------- Call --------------------------------- */
@@ -212,6 +241,14 @@ fun CallScreen(vm: AppViewModel) {
 
     val localRenderer = remember { SurfaceViewRenderer(context) }
     val remoteRenderer = remember { SurfaceViewRenderer(context) }
+
+    val peerAvatar by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, vm.peerInfo.profileImage, vm.peerInfo.id) {
+        value = if (!vm.peerInfo.profileImage.isNullOrBlank()) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.liqa.app.loadGooglePhoto(vm.peerInfo.profileImage) }
+        } else {
+            vm.social.images["u:" + vm.peerInfo.id]
+        }
+    }
 
     var seconds by remember { mutableStateOf(0) }
     var micOn by remember { mutableStateOf(true) }
@@ -225,6 +262,7 @@ fun CallScreen(vm: AppViewModel) {
     DisposableEffect(Unit) {
         localRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
         localRenderer.setMirror(true)
+        localRenderer.setZOrderMediaOverlay(true)
         remoteRenderer.setZOrderMediaOverlay(false) // full-screen remote renders behind the Compose chrome
         remoteRenderer.setMirror(false)
         remoteRenderer.init(vm.webRtc.eglBase.eglBaseContext, null)
@@ -331,7 +369,7 @@ fun CallScreen(vm: AppViewModel) {
                 myAvatar = vm.social.images["me"],
                 remote = { AndroidView(factory = { remoteRenderer }, modifier = Modifier.fillMaxSize()) },
                 selfView = { AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize()) },
-                peerAvatar = vm.social.images["u:" + vm.peerInfo.id],
+                peerAvatar = peerAvatar,
                 onMic = { micOn = !micOn; vm.webRtc.setMicEnabled(micOn) },
                 onCam = { vm.toggleCam() },
                 onFlip = { vm.webRtc.switchCamera() },
@@ -354,9 +392,19 @@ fun CallScreen(vm: AppViewModel) {
 
     if (chatOpen && vm.chatUnread > 0) vm.markChatRead()
 
+    if (vm.incomingFriendRequest) {
+        AlertDialog(
+            onDismissRequest = { vm.rejectIncomingFriendRequest() },
+            title = { Text("طلب صداقة جديد") },
+            text = { Text("أرسل لك ${vm.peerName.ifBlank { "الطرف الآخر" }} طلب صداقة. هل توافق؟") },
+            confirmButton = { TextButton(onClick = { vm.acceptIncomingFriendRequest() }) { Text("قبول") } },
+            dismissButton = { TextButton(onClick = { vm.rejectIncomingFriendRequest() }) { Text("رفض") } }
+        )
+    }
+
     when (dialog) {
         "gift" -> GiftDialog(onPick = { vm.sendGift(it); dialog = "" }, onDismiss = { dialog = "" })
-        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, vm.social.images["u:${vm.peerInfo.id}"], friendStatus = vm.peerFriendStatus, onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
+        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, peerAvatar, friendStatus = vm.peerFriendStatus, onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
         "report" -> ReportDialog(vm.peerName, onPick = { reason -> vm.reportCurrentPeer(reason); next() }, onDismiss = { dialog = "" })
         "block" -> BlockDialog(vm.peerName, onConfirm = { vm.blockCurrentPeer(); next() }, onDismiss = { dialog = "" })
     }

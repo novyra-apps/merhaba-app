@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +26,7 @@ import com.liqa.app.MPeer
 fun MerhabaFriendsScreen(
     data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit, onStartCall: () -> Unit = {},
     onInvite: () -> Unit = {}, inviteBusy: Boolean = false, onClaim: (String) -> Unit = {},
+    onMessage: (MPeer) -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الأصدقاء", onBack = onBack, subtitle = "أضف أصدقاء من شاشة المكالمة") {
@@ -48,6 +50,7 @@ fun MerhabaFriendsScreen(
                         }
                         items(data.friends) { p ->
                             FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }) {
+                                IconButton(onClick = { onMessage(p) }) { Icon(Icons.Filled.MailOutline, contentDescription = "مراسلة", tint = MerhabaPrimary) }
                                 IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }

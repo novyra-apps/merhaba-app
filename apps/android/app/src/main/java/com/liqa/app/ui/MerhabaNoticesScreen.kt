@@ -22,10 +22,17 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 
 /** Account notices, split into app activity and system tabs. Shown only inside the app, so nothing sensitive reaches the lock screen. */
 @Composable
-fun MerhabaNoticesScreen(items: List<MNotice>?, onBack: () -> Unit) {
+fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الإشعارات", onBack = onBack) {
-        MerhabaSubTabs(listOf("التطبيق", "النظام"), tab) { tab = it }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                MerhabaSubTabs(listOf("التطبيق", "النظام"), tab) { tab = it }
+            }
+            TextButton(onClick = onMarkAllRead) {
+                Text("تحديد الكل كمقروء", color = MerhabaPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         when {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }

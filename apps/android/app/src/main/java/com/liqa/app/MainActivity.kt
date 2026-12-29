@@ -284,7 +284,16 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }) }
                 "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
-                    com.liqa.app.ui.MerhabaNoticesScreen(notices) { page = "home" } }
+                    com.liqa.app.ui.MerhabaNoticesScreen(notices, onMarkAllRead = {
+                        Thread {
+                            try {
+                                val api = MerhabaSession.api(ctx)
+                                api?.markNoticesRead()
+                                val r = api?.notices(null)
+                                if (r is Api.Ok) { notices = r.value.second; unread = r.value.first }
+                            } catch (_: Throwable) {}
+                        }.start()
+                    }) { page = "home" } }
                 "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
@@ -305,7 +314,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         }
                     }
                     com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" },
-                        onInvite = { vm.requestInvite() }, inviteBusy = vm.inviteBusy, onClaim = { c -> vm.claimInvite(c) { friendsTick += 1 } }) }
+                        onInvite = { vm.requestInvite() }, inviteBusy = vm.inviteBusy, onClaim = { c -> vm.claimInvite(c) { friendsTick += 1 } },
+                        onMessage = { p -> social.openThread(p); page = "thread" }) }
                 "messages" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->

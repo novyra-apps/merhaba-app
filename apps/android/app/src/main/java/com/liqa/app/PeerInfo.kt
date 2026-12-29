@@ -10,6 +10,7 @@ data class PeerInfo(
     val age: Int = 0,
     val country: String? = null,
     val interests: List<String> = emptyList(),
+    val profileImage: String? = null,
 ) {
     val hasProfile: Boolean get() = id.isNotBlank()
 
@@ -23,6 +24,7 @@ data class PeerInfo(
                 age = o.optInt("age", 0),   // 0 means the server did not say
                 country = o.optString("country", "").takeIf { it.length == 2 },
                 interests = if (ints == null) emptyList() else (0 until ints.length()).map { ints.optString(it) }.filter { it.isNotBlank() },
+                profileImage = o.optString("profileImage", "").takeIf { it.isNotBlank() },
             )
         }
     }
@@ -35,4 +37,4 @@ fun flagEmoji(cc: String?): String {
     return c.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
 }
 
-fun genderMark(g: String): String = when (g) { "male" -> "♂"; "female" -> "♀"; else -> "" }
+fun genderMark(g: String): String = when (g.lowercase()) { "male" -> "♂"; "female" -> "♀"; else -> "" }

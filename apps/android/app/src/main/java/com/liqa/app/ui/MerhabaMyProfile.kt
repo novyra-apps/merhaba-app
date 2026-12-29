@@ -2,6 +2,7 @@ package com.liqa.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -10,14 +11,17 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -27,10 +31,10 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.MPost
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
+import com.liqa.app.genderMark
 
 /**
- * The signed-in user's own profile: one hero block, two numbers, two actions, then his photos
- * as a grid. The edit form lives behind «تعديل الملف» so this screen stays a profile, not a form.
+ * The signed-in user's own profile: gorgeous hero block, stats, actions, and posts grid.
  */
 @Composable
 fun MerhabaMyProfileScreen(
@@ -44,74 +48,95 @@ fun MerhabaMyProfileScreen(
     onPost: (MPost) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    MerhabaScreen("ملفي") {
-        MerhabaCard {
+    MerhabaScreen("ملفي الشخصي") {
+        // Hero profile card
+        MerhabaCard(container = MerhabaCard) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                MerhabaRingAvatar(profile.displayName.ifBlank { "?" }, avatar, 104)
-                Spacer(Modifier.height(10.dp))
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    MerhabaRingAvatar(profile.displayName.ifBlank { "?" }, avatar, 110)
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     profile.displayName.ifBlank { "بدون اسم" },
                     fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk,
                 )
-                val where = listOfNotNull(
-                    profile.country?.let { flagEmoji(it) + " " + countryName(it) },
-                    profile.gender?.let { genderName(it) },
-                ).joinToString(" · ")
-                if (where.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(where, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
+                    profile.gender?.let { if (genderMark(it).isNotBlank()) MerhabaBadge(genderMark(it), MerhabaPrimary) }
+                    profile.birthYear?.let { MerhabaBadge("${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it} سنة", MerhabaCard) }
                 }
                 profile.bio?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.85f))
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.85f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard(arabicCount(posts.size, "منشور", "منشوران", "منشورات"), posts.size.toString(), Modifier.weight(1f))
             StatCard(arabicCount(friendsCount, "صديق", "صديقان", "أصدقاء"), friendsCount.toString(), Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MerhabaActionButton("تعديل الملف", Icons.Filled.Edit, Modifier.weight(1f), onEdit)
-            MerhabaActionButton("الإعدادات", Icons.Filled.Settings, Modifier.weight(1f), onSettings)
+            MerhabaActionButton("تعديل الملف", Icons.Filled.Edit, Modifier.weight(1f), primary = true, onClick = onEdit)
+            MerhabaActionButton("الإعدادات", Icons.Filled.Settings, Modifier.weight(1f), primary = false, onClick = onSettings)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // A plain Text with weight: MerhabaSectionTitle in a Row collapsed to one character per line.
-            Text("صوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                modifier = Modifier.weight(1f))
-            // A labelled pill, not an icon: at this size the refresh glyph read as a broken "C".
+            Text("منشوراتي وصوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
             Row(
-                Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
+                Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Refresh, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("تحديث", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                Text("تحديث", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk)
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         if (posts.isEmpty()) {
             MerhabaEmptyState(MerhabaIconPhoto, "ما في صور بعد", "أول صورة بتنشرها بتطلع هون.")
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier.fillMaxWidth().heightIn(max = 1200.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(posts, key = { it.id }) { p ->
                     val img = photos["p:${p.id}"]
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                            .background(MerhabaCard).clickable { onPost(p) },
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MerhabaCard,
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, MerhabaInk),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable { onPost(p) }
                     ) {
-                        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Icon(MerhabaIconPhoto, null, tint = MerhabaInk.copy(alpha = 0.25f), modifier = Modifier.size(26.dp))
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (img != null) {
+                                Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Box(
+                                    Modifier.fillMaxSize().background(
+                                        Brush.verticalGradient(
+                                            0f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0x99000000)
+                                        )
+                                    ),
+                                    contentAlignment = Alignment.BottomStart
+                                ) {
+                                    Row(
+                                        Modifier.padding(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Favorite, null, tint = MerhabaDanger, modifier = Modifier.size(12.dp))
+                                        Text(p.likes.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            } else {
+                                Icon(MerhabaIconPhoto, null, tint = MerhabaInk.copy(alpha = 0.3f), modifier = Modifier.size(28.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -123,21 +148,28 @@ fun MerhabaMyProfileScreen(
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
     MerhabaCard(modifier) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
-            Text(label, fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+            Text(value, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            Spacer(Modifier.height(2.dp))
+            Text(label, fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onClick() }.padding(vertical = 12.dp),
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(if (primary) MerhabaPrimary else MerhabaCard)
+            .border(2.dp, MerhabaInk, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = MerhabaInk, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (primary) Color(0xFF06251D) else MerhabaInk, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) Color(0xFF06251D) else MerhabaInk)
     }
 }
 

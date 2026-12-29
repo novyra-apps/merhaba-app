@@ -180,7 +180,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Friend state with the current peer: none, requested, friends. Drives the button/badge on the call screen. */
     var peerFriendStatus by mutableStateOf("none")
         private set
-    var statusMessage by mutableStateOf<String?>(null)
+    var incomingFriendRequest by mutableStateOf(false)
+        private set
+    private val clearStatusRunnable = Runnable { _statusMessage.value = null }
+    private val _statusMessage = mutableStateOf<String?>(null)
+    var statusMessage: String?
+        get() = _statusMessage.value
+        set(value) { setStatus(value, 3000L) }
+
+    /**
+     * Show a line and take it away after [holdMs]. Ordinary notices go in three seconds; the
+     * "nobody matched" line stays eight, because it explains why the search stopped and the
+     * player has to be able to read it.
+     */
+    private fun setStatus(value: String?, holdMs: Long) {
+        _statusMessage.value = value
+        mainHandler.removeCallbacks(clearStatusRunnable)
+        if (value != null && holdMs > 0L) {
+            mainHandler.postDelayed(clearStatusRunnable, holdMs)
+        }
+    }
 
     /** Connection state of the current search (connecting, waking server, queued, failed). */
     var conn by mutableStateOf(ConnState())
@@ -251,12 +270,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             signaling.disconnect()
             callPhase = CallPhase.Idle
             peerName = ""
-            statusMessage = "ما في حد مطابق للفلاتر هلق. وسّع الفلاتر أو جرّب بعد قليل."
+            incomingFriendRequest = false
+            setStatus("ما في حد مطابق للفلاتر هلق. وسّع الفلاتر أو جرّب بعد قليل.", 8000L)
             if (screen == Screen.Searching) screen = Screen.Home
         }
 
         override fun onPeerInfo(info: PeerInfo) {
             peerInfo = info
+            if (info.id.isNotBlank()) {
+                social.loadAvatar(info.id)
+            }
             // One lookup per match: mark the call screen when this peer is already a friend.
             if (merhaba != null && info.hasProfile) Thread {
                 val f = merhaba.friends()
@@ -281,7 +304,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onSignal(data: JSONObject) {
-            gate.offer(data)
+            val action = data.optString("action")
+            if (action == "friend_request") {
+                mainHandler.post { incomingFriendRequest = true }
+            } else if (action == "friend_accept") {
+                mainHandler.post {
+                    peerFriendStatus = "friends"
+                    social.toast = "أصبحتما صديقين."
+                }
+            } else {
+                gate.offer(data)
+            }
         }
 
         override fun onSafetySaved(kind: String, saved: Boolean) {
@@ -580,7 +613,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Thread {
                 val res = merhaba.requestFriend(id)
                 mainHandler.post {
-                    if (res is Api.Ok) peerFriendStatus = if (res.value == "requested") "requested" else "friends"
+                    if (res is Api.Ok) {
+                        peerFriendStatus = if (res.value == "requested") "requested" else "friends"
+                        room?.let { r ->
+                            signaling.sendSignal(r, JSONObject().put("action", "friend_request"))
+                        }
+                    }
                     statusMessage = when {
                         res is Api.Ok && res.value == "friends" -> "أنتما صديقان."
                         res is Api.Ok && res.value == "accepted" -> "أصبحتما صديقين."
@@ -594,10 +632,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else social.addFriend(peerInfo.id)
     }
 
+    fun acceptIncomingFriendRequest() {
+        incomingFriendRequest = false
+        if (!peerInfo.hasProfile) return
+        if (merhaba != null) {
+            val id = peerInfo.id
+            Thread {
+                val res = merhaba.acceptFriend(id)
+                mainHandler.post {
+                    if (res is Api.Ok) {
+                        peerFriendStatus = "friends"
+                        room?.let { r ->
+                            signaling.sendSignal(r, JSONObject().put("action", "friend_accept"))
+                        }
+                        social.toast = "أصبحتما صديقين."
+                    }
+                }
+            }.start()
+        }
+    }
+
+    fun rejectIncomingFriendRequest() {
+        incomingFriendRequest = false
+    }
+
     fun nextMatch() {
         callPhase = CallPhase.Idle
         peerInfo = PeerInfo()
         peerFriendStatus = "none"
+        incomingFriendRequest = false
+        setStatus(null, 0L)
         resetCallExtras()
         peerName = ""
         uiReady = false
@@ -616,6 +680,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         peerName = ""
         peerInfo = PeerInfo()
         peerFriendStatus = "none"
+        incomingFriendRequest = false
         resetCallExtras()
         camOn = true
         webRtc.setCameraEnabled(true)
