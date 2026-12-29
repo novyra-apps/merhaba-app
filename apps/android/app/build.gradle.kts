@@ -13,8 +13,8 @@ android {
         applicationId = "com.marhaba.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 38
-        versionName = "0.8.5"
+        versionCode = 39
+        versionName = "0.8.6"
 
         // Real value comes from a Google Cloud OAuth 2.0 web client ID.
         // Until then the sign-in button reports a config error instead of crashing.
@@ -78,6 +78,11 @@ android {
             manifestPlaceholders["cleartext"] = "false"
             isMinifyEnabled = false
             isShrinkResources = false
+            // A release APK is only signed when LIQA_KS and LIQA_KS_PASS_FILE are set; without
+            // them the build falls back to unsigned rather than to the debug key.
+            if (liqaKs != null && liqaKsPassFile != null) {
+                signingConfig = signingConfigs.getByName("liqa")
+            }
         }
     }
 
