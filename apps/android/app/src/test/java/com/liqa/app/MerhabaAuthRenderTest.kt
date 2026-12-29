@@ -98,14 +98,14 @@ class MerhabaAuthRenderTest {
     }
 
     @Test fun noticesScreenListsAndShowsEmptyState() {
-        rule.setContent { MerhabaNoticesScreen(listOf(MNotice("n1", "sanction", "Account notice", "A restriction was placed", false, "2026-12-05T10:00:00Z")), {}) }
+        rule.setContent { MerhabaNoticesScreen(listOf(MNotice("n1", "sanction", "Account notice", "A restriction was placed", false, "2026-12-05T10:00:00Z")), onMarkAllRead = {}, onBack = {}) }
         rule.onNodeWithText("النظام").performClick()
         // The app shows Arabic by notice type, whatever text the server stored.
         rule.onNodeWithText("تنبيه على حسابك").assertIsDisplayed()
         rule.onNodeWithText("في إجراء على حسابك. افتح النظام لمعرفة التفاصيل.").assertIsDisplayed()
     }
     @Test fun noticesEmptyState() {
-        rule.setContent { MerhabaNoticesScreen(emptyList(), {}) }
+        rule.setContent { MerhabaNoticesScreen(emptyList(), onMarkAllRead = {}, onBack = {}) }
         rule.onNodeWithText("لا يوجد نشاط بعد").assertIsDisplayed()
     }
 }

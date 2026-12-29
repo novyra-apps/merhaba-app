@@ -165,7 +165,7 @@ class MerhabaScreensShotTest {
             MMessage(2, true, "الحمدلله تمام، جرّبت النسخة الجديدة؟", "2026-12-06T12:01:00Z"),
             MMessage(3, false, "إي والله، المنشورات حلوة كتير", "2026-12-06T12:02:00Z"),
         ))
-        screen { com.liqa.app.ui.MerhabaThreadScreen(social, peer) {} }
+        screen { com.liqa.app.ui.MerhabaThreadScreen(social, peer, {}) }
         shot("m-thread")
     }
 

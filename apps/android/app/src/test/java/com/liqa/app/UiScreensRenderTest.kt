@@ -164,7 +164,7 @@ class UiScreensRenderTest {
     @Test fun waitingScreenForNextMatch() {
         var cancelled = 0
         rule.mainClock.autoAdvance = false
-        screen { WaitingScreen("ندور على شخص جديد...", "", "Ahmad", null, { cancelled++ }) }
+        screen { WaitingScreen("ندور على شخص جديد...", "", "Ahmad", null, onCancel = { cancelled++ }) }
         rule.mainClock.advanceTimeBy(1200)
         rule.onNodeWithText("ندور على شخص جديد...").assertIsDisplayed()
         shot("waiting-next")

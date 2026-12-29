@@ -123,6 +123,10 @@ dependencies {
 
     implementation("io.getstream:stream-webrtc-android:1.3.10")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Translation runs on the phone: no server, no cost, and the message text never leaves it.
+    implementation("com.google.mlkit:translate:17.0.3")
+    // Which language a Latin-script message is in (Turkish or English). Ships inside the app, no download.
+    implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
     // Google sign-in goes through Credential Manager: GoogleSignIn/AuthorizationClient is the legacy
     // path and is what the phone died on (SDK 37, GMS 26.49).

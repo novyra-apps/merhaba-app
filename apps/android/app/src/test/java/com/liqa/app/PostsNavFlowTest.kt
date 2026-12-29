@@ -128,7 +128,7 @@ class PostsNavFlowTest {
                 MMessage(2, false, "كيفك", "2026-12-12T06:02:00.000Z"),
             ))
         }
-        rule.setContent { MerhabaTheme { MerhabaThreadScreen(social, peer) {} } }
+        rule.setContent { MerhabaTheme { MerhabaThreadScreen(social, peer, {}) } }
         rule.waitForIdle()
         rule.onNodeWithText("أهلاً").assertExists()
     }

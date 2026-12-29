@@ -22,6 +22,13 @@ internal fun mergeThread(existing: List<MMessage>, incoming: List<MMessage>): Li
     return (existing + fresh).sortedBy { it.id }
 }
 
+/**
+ * Whether a message should be translated: not my own, has text, and neither already translated nor in
+ * flight. Pure, so it is unit-tested without a device.
+ */
+internal fun shouldTranslate(m: MMessage, translated: Set<Long>, inFlight: Set<Long>): Boolean =
+    !m.mine && m.kind == "text" && m.text.isNotBlank() && m.id !in translated && m.id !in inFlight
+
 /** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
 internal fun chatPreview(last: String, kind: String): String = when {
     last.isNotBlank() -> last
@@ -59,6 +66,49 @@ class MerhabaSocial(
     val chatsUnread: Int get() = chats.sumOf { it.unread }
     var chatsState by mutableStateOf<Load>(Load.Idle); private set
     var thread by mutableStateOf<List<MMessage>>(emptyList()); private set
+    /** Translated text per message id, in memory only: nothing is written to disk. */
+    val translations = mutableStateMapOf<Long, String>()
+    /** Messages being translated right now, so the button can say so instead of looking dead. */
+    val translating = mutableStateMapOf<Long, Boolean>()
+    /** Translate incoming messages of the open conversation as they arrive. */
+    var autoTranslate by mutableStateOf(false); private set
+
+    /** Turns auto-translation on or off for the open conversation, and catches up on what is already there. */
+    fun toggleAutoTranslate() {
+        autoTranslate = !autoTranslate
+        if (autoTranslate) thread.filter { !it.mine }.forEach { translateMessage(it) }
+    }
+
+    /** The language the app is set to: the target of every translation. */
+    val myLanguage: String
+        get() = appCtx?.let { LocalStore(it).language.ifBlank { java.util.Locale.getDefault().language } }
+            ?: java.util.Locale.getDefault().language
+
+    /** Whether this message can be translated at all, so the screen never shows a button that does nothing. */
+    fun canTranslate(m: MMessage): Boolean =
+        !m.mine && m.kind == "text" && Translate.needsTranslation(m.text, myLanguage)
+
+    /** Translates one incoming message. The original always stays on screen. */
+    fun translateMessage(m: MMessage) {
+        val ctx = appCtx ?: return
+        if (!canTranslate(m) || !shouldTranslate(m, translations.keys, translating.keys)) return
+        val to = myLanguage
+        translating[m.id] = true
+        Translate.translate(ctx, m.text, threadWith?.language, to) { out, fail ->
+            // Always clear the in-flight mark: a failed attempt must leave the button tappable again.
+            translating.remove(m.id)
+            when {
+                out != null -> translations[m.id] = out
+                fail == Translate.Fail.NO_WIFI ->
+                    toast = "الترجمة بتنزّل اللغة مرة وحدة على الواي فاي. وصّل الواي فاي وجرّب."
+                fail == Translate.Fail.DOWNLOAD_FAILED ->
+                    toast = "ما نزل نموذج اللغة. جرّب مرة تانية بعد شوي."
+                fail == Translate.Fail.TRANSLATE_FAILED ->
+                    toast = "ما قدرت أترجم هالرسالة."
+            }
+        }
+    }
+
     /** How far the other side has read this conversation (double tick), and whether they are in the app. */
     var peerLastReadId by mutableStateOf(0L); private set
     var peerOnline by mutableStateOf(false); private set
@@ -192,7 +242,11 @@ class MerhabaSocial(
         bg({ it.chats() }) { r -> handle(r, { chats = it; chatsState = Load.Ready; Diag.event("chats_ok:" + it.size) }, { chatsState = Load.Failed(it); Diag.event("chats_fail:" + it.take(60)) }) }
     }
 
-    fun openThread(u: MPeer) { Diag.event("thread_open"); threadWith = u; thread = emptyList(); refreshThread() }
+    fun openThread(u: MPeer) {
+        Diag.event("thread_open"); threadWith = u; thread = emptyList()
+        translations.clear(); translating.clear()
+        refreshThread()
+    }
     /** Opening a conversation marks it read; the badge in the list clears on the next refresh. */
     private fun markRead(u: MPeer) {
         val last = thread.lastOrNull()?.id ?: return
@@ -215,6 +269,8 @@ class MerhabaSocial(
                 peerOnline = got.peerOnline
                 peerLastSeenAt = got.peerLastSeenAt
                 thread = mergeThread(thread, got.messages)
+                // Auto-translation covers what just arrived, not only what was on screen when it was turned on.
+                if (autoTranslate) got.messages.filter { !it.mine }.forEach { translateMessage(it) }
                 markRead(u)
             }, { Diag.event("thread_poll_fail:" + it.take(60)) })
         }

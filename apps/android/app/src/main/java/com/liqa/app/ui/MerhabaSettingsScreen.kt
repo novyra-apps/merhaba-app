@@ -56,6 +56,20 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         Spacer(Modifier.height(10.dp))
 
         MerhabaCard {
+            Text("الترجمة", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "الترجمة بتصير على جهازك بالكامل، والنص ما بيطلع منه. أول مرة بتستخدم لغة، بينزل نموذجها على الواي فاي بس (عشرات الميغا)، وبعدها بيشتغل بلا إنترنت.",
+                fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(4.dp))
+            // Required attribution for the on-device translation library.
+            Text("الترجمة بواسطة Google ML Kit.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        MerhabaCard {
             Text("قائمة الحظر", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
             Text(
                 if (social.blocked.isEmpty()) "ما حظرت حدا." else "الأشخاص اللي حظرتهم ما بيشوفوا منشوراتك وما بيقدروا يراسلوك.",

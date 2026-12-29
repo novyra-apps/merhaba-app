@@ -563,6 +563,20 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
                 IconButton(onClick = onCall) { Icon(MIcons.Cam, contentDescription = "مكالمة", tint = MerhabaInk) }
+                IconButton(onClick = { social.toggleAutoTranslate() }) {
+                    Icon(
+                        if (social.autoTranslate) Icons.Filled.Check else MIcons.Chat,
+                        contentDescription = "ترجمة تلقائية",
+                        tint = if (social.autoTranslate) MerhabaPrimary else MerhabaInk.copy(alpha = 0.7f),
+                    )
+                }
+            }
+            if (social.autoTranslate) {
+                Text(
+                    "الترجمة بتنزّل اللغة مرة وحدة على الواي فاي، وبعدها بتشتغل بلا إنترنت.",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -605,6 +619,27 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                                     }
                                     else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 9.dp)) {
                                         Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = ink)
+                                    }
+                                }
+                                // The translation sits under the original, never instead of it: a machine
+                                // translation can be wrong, and the sender's words are the record.
+                                if (social.canTranslate(m)) {
+                                    val translated = social.translations[m.id]
+                                    when {
+                                        translated != null -> Text(
+                                            translated, fontSize = 13.sp, lineHeight = 19.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.widthIn(max = 280.dp).padding(top = 3.dp, start = 4.dp, end = 4.dp),
+                                        )
+                                        social.translating.containsKey(m.id) -> Text(
+                                            "جارٍ الترجمة…", fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(top = 2.dp, start = 4.dp),
+                                        )
+                                        else -> TextButton(
+                                            onClick = { social.translateMessage(m) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        ) { Text("ترجمة", fontSize = 11.sp, color = MerhabaPrimary, fontWeight = FontWeight.Bold) }
                                     }
                                 }
                                 // ✓ sent, ✓✓ the other side has read up to this message.
