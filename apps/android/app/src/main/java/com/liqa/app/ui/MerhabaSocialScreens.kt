@@ -46,6 +46,54 @@ private fun jpegBytes(b: Bitmap, maxSide: Int = 1600, quality: Int = 85): ByteAr
     return out.toByteArray()
 }
 
+/** Server caps for chat media (apps/server/src/routes/chats.ts: MAX_IMAGE and MAX_VIDEO). */
+private const val MAX_CHAT_IMAGE = 3_000_000
+private const val MAX_CHAT_VIDEO = 8_000_000
+
+/** A photo or a video the user picked but has not sent yet. */
+private class PendingMedia(val bytes: ByteArray, val isVideo: Boolean)
+
+/** Declared size of a picked file, when the provider reports one. */
+private fun uriSize(c: android.content.Context, uri: android.net.Uri): Long? = try {
+    c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cur ->
+        val i = cur.getColumnIndex(android.provider.OpenableColumns.SIZE)
+        if (cur.moveToFirst() && i >= 0 && !cur.isNull(i)) cur.getLong(i) else null
+    }
+} catch (t: Throwable) { null }
+
+/** Reads a picked file, giving up as soon as it passes [cap] so a long video cannot fill the heap. */
+private fun uriBytes(c: android.content.Context, uri: android.net.Uri, cap: Int): ByteArray? {
+    return try {
+        c.contentResolver.openInputStream(uri)?.use { ins ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0
+            while (true) {
+                val n = ins.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > cap) return null
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        }
+    } catch (t: Throwable) { null }
+}
+
+/** Video bubbles open in the phone's own player: the signed link is the permission, so no token is needed. */
+private fun openMedia(c: android.content.Context, url: String?) {
+    if (url == null) return
+    try {
+        c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    } catch (t: Throwable) {
+        android.widget.Toast.makeText(c, "ما في مشغّل فيديو على الجهاز.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun sizeLabel(bytes: Int): String = if (bytes >= 1_000_000) {
+    String.format(java.util.Locale.ROOT, "%.1f ميغا", bytes / 1_000_000.0)
+} else "${bytes / 1024} كيلو"
+
 private fun peerLine(p: MPeer): String =
     listOfNotNull(genderMark(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { "مستخدم" }
 
@@ -358,7 +406,7 @@ fun MerhabaMessagesScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MerhabaInk)
                                     PresenceLine(c.online, c.lastSeenAt)
-                                    Text(c.last, fontSize = 13.sp, maxLines = 1,
+                                    Text(c.last.ifBlank { "مرفق" }, fontSize = 13.sp, maxLines = 1,
                                         fontWeight = if (c.unread > 0) FontWeight.Bold else FontWeight.Normal,
                                         color = if (c.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -457,6 +505,31 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val view2 = LocalView.current
+    val context = LocalContext.current
+    var attachOpen by remember { mutableStateOf(false) }
+    var giftOpen by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<PendingMedia?>(null) }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val bmp = decodeUri(context, uri)
+            // Same downscale as a post photo, so a 48 MP shot still fits the server's 3 MB cap.
+            val jpg = if (bmp != null) jpegBytes(bmp, maxSide = 1280, quality = 82) else null
+            if (jpg == null) social.toast = "تعذّر قراءة الصورة."
+            else if (jpg.size > MAX_CHAT_IMAGE) social.toast = "الصورة كبيرة. جرّب صورة أصغر."
+            else pending = PendingMedia(jpg, false)
+        }
+    }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val declared = uriSize(context, uri)
+            if (declared != null && declared > MAX_CHAT_VIDEO) social.toast = "الفيديو كبير. الحد ٨ ميغا."
+            else {
+                val bytes = uriBytes(context, uri, MAX_CHAT_VIDEO)
+                if (bytes == null || bytes.isEmpty()) social.toast = "الفيديو كبير أو ما انقرأ. الحد ٨ ميغا."
+                else pending = PendingMedia(bytes, true)
+            }
+        }
+    }
     LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
@@ -483,6 +556,8 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                     items(social.thread.size) { i ->
                         val m = social.thread[i]
+                        // A photo is fetched as soon as its bubble is composed; the link is signed for 24 h.
+                        if (m.kind == "image" && m.mediaUrl != null) LaunchedEffect(m.id, m.mediaUrl) { social.loadChatMedia(m.id, m.mediaUrl) }
                         val prevDay = social.thread.getOrNull(i - 1)?.at?.take(10)
                         if (m.at.take(10) != prevDay) {
                             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -498,14 +573,25 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                         // RTL convention (WhatsApp): my messages on the left, theirs on the right.
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
                             Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-                                Box(
-                                    Modifier.widthIn(max = 280.dp)
-                                        .clip(RoundedCornerShape(
-                                            topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
-                                            bottomStart = 16.dp, bottomEnd = 16.dp))
-                                        .background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                ) { Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = if (m.mine) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurface) }
+                                val shape = RoundedCornerShape(
+                                    topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
+                                    bottomStart = 16.dp, bottomEnd = 16.dp)
+                                val ink = if (m.mine) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurface
+                                when {
+                                    // A gift is its own bubble: the emoji is the message.
+                                    m.kind == "gift" -> GiftBubble(m.gift ?: "🎁", m.mine)
+                                    m.kind == "image" || m.kind == "video" -> Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+                                        if (m.kind == "video") VideoBubble(m) { openMedia(context, social.absoluteMediaUrl(m.mediaUrl)) }
+                                        else PhotoBubble(social.images["m:${m.id}"], social.imageErrors.containsKey("m:${m.id}"))
+                                        if (m.text.isNotBlank()) Text(
+                                            m.text, fontSize = 14.sp, lineHeight = 20.sp, color = ink,
+                                            modifier = Modifier.widthIn(max = 220.dp).padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                                        )
+                                    }
+                                    else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                        Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = ink)
+                                    }
+                                }
                                 // ✓ sent, ✓✓ the other side has read up to this message.
                                 Text(
                                     if (m.mine) fmtClock(m.at) + (if (m.id <= social.peerLastReadId) "  ✓✓" else "  ✓") else fmtClock(m.at),
@@ -519,6 +605,21 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // One attach button for everything a message can carry besides text.
+                Box {
+                    Box(
+                        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaCard)
+                            .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape)
+                            .clickable { attachOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Add, contentDescription = "إرفاق", tint = MerhabaInk, modifier = Modifier.size(22.dp)) }
+                    DropdownMenu(expanded = attachOpen, onDismissRequest = { attachOpen = false }) {
+                        DropdownMenuItem(text = { Text("صورة") }, onClick = { attachOpen = false; pickImage.launch("image/*") })
+                        DropdownMenuItem(text = { Text("فيديو قصير") }, onClick = { attachOpen = false; pickVideo.launch("video/*") })
+                        DropdownMenuItem(text = { Text("هدية") }, onClick = { attachOpen = false; giftOpen = true })
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.take(500) },
                     placeholder = { Text("اكتب رسالة", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.5f)) },
@@ -531,7 +632,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                         cursorColor = MerhabaInk,
                     ),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier.size(50.dp).clip(androidx.compose.foundation.shape.CircleShape)
                         .background(if (text.isNotBlank()) MerhabaPrimary else MerhabaCard)
@@ -541,5 +642,94 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit) 
                 ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = MerhabaInk.copy(alpha = if (text.isNotBlank()) 1f else 0.4f), modifier = Modifier.size(20.dp)) }
             }
         }
+    }
+
+    if (giftOpen) GiftDialog(onPick = { e -> giftOpen = false; social.sendGiftInChat(e) }, onDismiss = { giftOpen = false })
+
+    // Caption step after picking a photo or a video, exactly like publishing a post.
+    pending?.let { pm ->
+        var caption by remember(pm) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { if (!social.sendingMedia) pending = null },
+            title = { Text(if (pm.isVideo) "إرسال فيديو" else "إرسال صورة") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = caption, onValueChange = { caption = it.take(500) },
+                        placeholder = { Text("تعليق (اختياري)", fontSize = 14.sp) },
+                        modifier = Modifier.fillMaxWidth(), maxLines = 3,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (pm.isVideo) "فيديو حتى ٨ ميغا." else "صورة حتى ٣ ميغا.",
+                        fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !social.sendingMedia,
+                    onClick = {
+                        val bytes = pm.bytes
+                        val cap = caption
+                        pending = null
+                        social.sendMedia(bytes, cap)
+                    },
+                ) { Text("إرسال") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("إلغاء") } },
+        )
+    }
+}
+
+/** A photo in the conversation. */
+@Composable
+private fun PhotoBubble(photo: ImageBitmap?, failed: Boolean) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.clip(shape).background(MerhabaInk.copy(alpha = 0.10f)).border(2.dp, MerhabaInk.copy(alpha = 0.35f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            photo != null -> {
+                // The bitmap's own shape drives the bubble, so nothing is stretched.
+                val ratio = if (photo.height > 0) photo.width.toFloat() / photo.height.toFloat() else 1f
+                Image(photo, null, Modifier.width(220.dp).aspectRatio(ratio.coerceIn(0.6f, 1.9f)), contentScale = ContentScale.Crop)
+            }
+            failed -> Text("تعذّر تحميل الصورة", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.65f), modifier = Modifier.padding(16.dp))
+            else -> CircularProgressIndicator(Modifier.padding(24.dp).size(26.dp), color = MerhabaPrimary)
+        }
+    }
+}
+
+/** A short video: tapping it opens the phone's player on the signed link. */
+@Composable
+private fun VideoBubble(m: MMessage, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.width(220.dp).height(150.dp).clip(shape).background(MerhabaInk.copy(alpha = 0.14f))
+            .border(2.dp, MerhabaInk.copy(alpha = 0.35f), shape).clickable { onOpen() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.PlayArrow, "تشغيل الفيديو", tint = MerhabaInk, modifier = Modifier.size(48.dp))
+        Text(
+            m.mediaSize?.let { sizeLabel(it) } ?: "فيديو",
+            fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.7f),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        )
+    }
+}
+
+/** A gift is a message of its own: the emoji carries it, and the price was taken off the sender's balance. */
+@Composable
+private fun GiftBubble(emoji: String, mine: Boolean) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clip(shape).background(if (mine) MerhabaPrimary else MerhabaCard)
+            .border(2.dp, MerhabaInk, shape).padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Text(emoji, fontSize = 44.sp)
+        Text(if (mine) "أرسلت هدية" else "وصلتك هدية", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.75f))
     }
 }

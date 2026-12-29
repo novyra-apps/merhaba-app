@@ -195,6 +195,39 @@ class MerhabaSocial(
         bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
     }
 
+    /** True while a photo or video is uploading, so the picker cannot send two of them. */
+    var sendingMedia by mutableStateOf(false); private set
+
+    /** Uploads a photo or a short video into the open conversation, with an optional caption. */
+    fun sendMedia(media: ByteArray, caption: String) {
+        val u = threadWith ?: return
+        if (sendingMedia || media.isEmpty()) return
+        sendingMedia = true
+        bg({ it.sendAttachment(u.id, media, caption.trim()) }) { r ->
+            sendingMedia = false
+            handle(r, { Diag.event("media_ok"); refreshThread(); refreshChats() }, {
+                toast = when (it) {
+                    "too_large" -> "المقطع كبير. الحد ٣ ميغا للصورة و٨ ميغا للفيديو."
+                    "unsupported_media" -> "هذا النوع غير مدعوم. صورة JPG أو PNG، أو فيديو MP4."
+                    else -> it
+                }
+            })
+        }
+    }
+
+    /** Sends a gift inside the conversation: the server takes its price off the balance. */
+    fun sendGiftInChat(emoji: String) {
+        val u = threadWith ?: return
+        bg({ it.sendChatGift(u.id, emoji) }) { r ->
+            handle(r, { Diag.event("gift_ok"); refreshThread(); refreshChats() }, {
+                toast = if (it == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات." else it
+            })
+        }
+    }
+
+    /** Absolute URL for a signed chat-media path, or null when there is no client yet. */
+    fun absoluteMediaUrl(path: String?): String? = path?.let { api()?.absoluteUrl(it) }
+
     // ---- images
     /** Images that failed to load, so the feed can show a retry instead of an endless spinner. */
     val imageErrors = mutableStateMapOf<String, String>()
@@ -218,6 +251,35 @@ class MerhabaSocial(
             } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }
             val img = bytes?.let { decodeSampled(it) }
             if (img == null) Diag.event("photo_" + code + ":" + postId.take(8))
+            runOnMain {
+                loading.remove(key)
+                if (img != null) {
+                    if (images.size >= MAX_IMAGES) images.keys.take(images.size - MAX_IMAGES + 1).forEach { images.remove(it) }
+                    images[key] = img
+                    imageErrors.remove(key)
+                } else {
+                    imageErrors[key] = "تعذّر تحميل الصورة"
+                }
+            }
+        }
+    }
+
+    /**
+     * Chat media (photos) arrive as short-lived signed URLs, exactly like post photos: no token,
+     * cacheable, and on the image pool so a slow chat poll never leaves a bubble spinning.
+     */
+    fun loadChatMedia(id: Long, signedUrl: String?) {
+        val key = "m:$id"
+        if (signedUrl == null || images.containsKey(key) || loading.contains(key)) return
+        loading.add(key)
+        val c = api()
+        imgExec.execute {
+            var code = 0
+            val bytes = try {
+                if (c != null) { val r = c.fetchSigned(signedUrl); code = r.first; r.second } else null
+            } catch (t: Throwable) { Diag.event("img_throw:" + t.javaClass.simpleName); null }
+            val img = bytes?.let { decodeSampled(it) }
+            if (img == null) Diag.event("chat_media_" + code + ":" + id)
             runOnMain {
                 loading.remove(key)
                 if (img != null) {

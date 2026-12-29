@@ -37,7 +37,12 @@ data class MSanction(val id: String, val type: String, val reason: String, val e
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
 data class MComment(val author: MPeer?, val text: String, val at: String)
 data class MChat(val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false, val lastSeenAt: String? = null)
-data class MMessage(val id: Long, val mine: Boolean, val text: String, val at: String)
+/** One message. [kind] is "text", "image", "video" or "gift"; [mediaUrl] is a signed link that needs no token. */
+data class MMessage(
+    val id: Long, val mine: Boolean, val text: String, val at: String,
+    val kind: String = "text", val gift: String? = null,
+    val mediaUrl: String? = null, val mediaMime: String? = null, val mediaSize: Int? = null,
+)
 /** One poll of a conversation: the messages, how far the other side has read, and their presence. */
 data class MThread(val messages: List<MMessage>, val peerLastReadId: Long = 0, val peerOnline: Boolean = false, val peerLastSeenAt: String? = null)
 
@@ -294,13 +299,37 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         val d = o.getJSONObject("data")
         val a = d.getJSONArray("messages")
         MThread(
-            (0 until a.length()).map { i -> val x = a.getJSONObject(i); MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at")) },
+            (0 until a.length()).map { i ->
+                val x = a.getJSONObject(i)
+                MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at"),
+                    x.optString("kind").ifBlank { "text" }, s(x, "gift"), s(x, "mediaUrl"), s(x, "mediaMime"),
+                    if (x.isNull("mediaSize")) null else x.optInt("mediaSize"))
+            },
             d.optLong("peerLastReadId", 0),
             d.optBoolean("peerOnline", false),
             s(d, "peerLastSeenAt"),
         )
     }
     fun sendMessage(withId: String, text: String): Api<Boolean> = authed("POST", "/v1/chats/$withId/messages", JSONObject().put("text", text)) { true }
+
+    /**
+     * A photo or a short video in the conversation: raw bytes, caption in a header, exactly like a post photo.
+     * The server reads the real format from the bytes, so the content type here is only a container.
+     * Returns the new message id.
+     */
+    fun sendAttachment(withId: String, media: ByteArray, caption: String): Api<Long> {
+        val h = mapOf("x-caption" to java.net.URLEncoder.encode(caption.take(500), "UTF-8"))
+        return authedBytes("POST", "/v1/chats/$withId/attachment", media, "application/octet-stream", h) { o ->
+            o.getJSONObject("data").getLong("id")
+        }
+    }
+
+    /** Sends a gift inside the conversation. The price comes off the balance server-side; returns the new balance. */
+    fun sendChatGift(withId: String, gift: String): Api<Int> =
+        authed("POST", "/v1/chats/$withId/gift", JSONObject().put("gift", gift)) { it.getJSONObject("data").getInt("coins") }
+
+    /** Absolute URL for a server path such as a signed media link, so the system player can open it. */
+    fun absoluteUrl(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
 
     /** On-device diagnostics (crash traces, lifecycle events). Best effort; the app never depends on it. */
     fun report(kind: String, appVersion: String, androidSdk: Int, trace: String): Api<Boolean> =
