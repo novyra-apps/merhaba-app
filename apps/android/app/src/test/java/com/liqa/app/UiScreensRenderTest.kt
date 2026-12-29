@@ -105,7 +105,7 @@ class UiScreensRenderTest {
         rule.setContent { LiqaTheme {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3B3560), Color(0xFF1C1A2E))))) {
                 CallChrome(
-                    phase, peer, name, seconds, micOn, camOn, remoteCamOn, slow, notice, chat, unread, chatOpen, gift, hearts, "Ahmad", null,
+                    phase, peer, name, seconds, micOn, camOn, remoteCamOn, slow, notice, chat, emptyMap(), unread, chatOpen, gift, hearts, "Ahmad", null,
                     remote = { Box(Modifier.fillMaxSize().background(Color(0xFF6B5FA8)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("فيديو الطرف الآخر", color = Color.White) } },
                     selfView = { Box(Modifier.fillMaxSize().background(Color(0xFF334155))) },
                     onMic = { clicks += "mic" }, onCam = { clicks += "cam" }, onFlip = { clicks += "flip" }, onNext = { clicks += "next" }, onEnd = { clicks += "end" },

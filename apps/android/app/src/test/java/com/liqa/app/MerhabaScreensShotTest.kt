@@ -110,7 +110,7 @@ class MerhabaScreensShotTest {
         screen {
             Box(Modifier.fillMaxSize()) {
                 CallChrome(
-                    CallPhase.Connected, sara, "Sara", 83, true, true, true, false, "أصبحتما صديقين.", emptyList(), 0, false, null, emptyList(), "أحمد", null,
+                    CallPhase.Connected, sara, "Sara", 83, true, true, true, false, "أصبحتما صديقين.", emptyList(), emptyMap(), 0, false, null, emptyList(), "أحمد", null,
                     remote = { Box(Modifier.fillMaxSize().background(Color(0xFF1E3A30)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("فيديو الطرف الآخر", color = Color.White) } },
                     onMic = {}, onCam = {}, onFlip = {}, onNext = {}, onEnd = {}, onChat = {}, onSendChat = {},
                     onFriend = {}, friendStatus = "friends", onGift = {}, onReport = {}, onProfile = {},

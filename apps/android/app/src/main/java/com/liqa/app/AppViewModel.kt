@@ -161,6 +161,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var chat by mutableStateOf<List<ChatLine>>(emptyList())
         private set
     var chatUnread by mutableStateOf(0)
+        private set
 
     /** Translated call chat, per line id, in memory only: a call leaves nothing behind. */
     val chatTranslations = androidx.compose.runtime.mutableStateMapOf<Long, String>()
@@ -182,7 +183,6 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             if (out != null) chatTranslations[line.id] = out
         }
     }
-        private set
     var camOn by mutableStateOf(true)
         private set
     var remoteCamOn by mutableStateOf(true)
