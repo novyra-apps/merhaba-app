@@ -9,6 +9,7 @@ import type { IceServer } from './ice.js';
 import { moderationEvents, refreshSuspension } from './moderation.js';
 import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
 import { touchPresence } from './presence.js';
+import { callEvents, JOIN_TIMEOUT_MS } from './calls.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
@@ -53,6 +54,16 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   opts: { matchTimeoutMs?: number; rematchBlockMs?: number; retryIntervalMs?: number } = {}) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const byUser = new Map<string, Client>();
+  /**
+   * Friend calls are decided over HTTP; the socket only carries the news. One listener per server, so
+   * a test that builds several apps does not deliver the same event several times.
+   */
+  const onCallEvent = ({ userId, payload }: { userId: string; payload: Record<string, unknown> }) => {
+    const c = byUser.get(userId);
+    if (c) send(c.ws, payload);
+  };
+  callEvents.on('call', onCallEvent);
+  wss.on('close', () => callEvents.off('call', onCallEvent));
   const queue: Client[] = [];
   /**
    * Pairs that a search skipped only because of the rematch block. Nothing else re-examines the
@@ -137,6 +148,40 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     const [pc, po] = await Promise.all([peerView(c.userId), peerView(o.userId)]);
     send(c.ws, { type: 'matched', session: sid, room: sid, initiator: true, peer: po });
     send(o.ws, { type: 'matched', session: sid, room: sid, initiator: false, peer: pc });
+  }
+
+  /** Two accepted sides that have not both arrived yet. Cleared as soon as the call is paired. */
+  type Waiting = { caller?: Client; callee?: Client; timer: NodeJS.Timeout };
+  const waitingCalls = new Map<string, Waiting>();
+
+  /**
+   * A side that accepted joins its socket here. The session is only created once both are present,
+   * which is what makes a call accepted from a notification work: the app has to open first.
+   */
+  async function joinCall(c: Client, callId: string, inv: any) {
+    let w = waitingCalls.get(callId);
+    if (!w) {
+      const entry: Waiting = { timer: setTimeout(() => {
+        waitingCalls.delete(callId);
+        for (const x of [entry.caller, entry.callee]) if (x) send(x.ws, { type: 'error', message: 'call_incomplete' });
+      }, JOIN_TIMEOUT_MS) };
+      entry.timer.unref?.();
+      w = entry;
+      waitingCalls.set(callId, w);
+    }
+    if (c.userId === inv.caller_id) w.caller = c; else w.callee = c;
+    if (!w.caller || !w.callee) return send(c.ws, { type: 'call_waiting' });
+    clearTimeout(w.timer);
+    waitingCalls.delete(callId);
+    const caller = w.caller, callee = w.callee;
+    const res = await pair(caller, callee);
+    if (!res.ok) {
+      const message = res.skip === 'busy' ? 'busy' : 'call_failed';
+      send(caller.ws, { type: 'error', message });
+      send(callee.ws, { type: 'error', message });
+      return;
+    }
+    await completeMatch(caller, callee, res.sid);
   }
 
   /** Remembers a pair the search skipped for the rematch block, so the tick can look again. */
@@ -311,6 +356,15 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           return enqueue(me);
         }
         case 'leave': { await endSession(me, 'user_left'); unqueue(me); return; }
+        case 'join': {
+          const callId = String(msg.callId ?? '');
+          if (!/^[0-9a-f-]{36}$/i.test(callId)) return send(ws, { type: 'error', message: 'invalid_call' });
+          const inv = (await db.query(
+            "SELECT * FROM call_invites WHERE id=$1 AND status='accepted' AND (caller_id=$2 OR callee_id=$2)",
+            [callId, me.userId])).rows[0];
+          if (!inv) return send(ws, { type: 'error', message: 'call_not_accepted' });
+          return joinCall(me, callId, inv);
+        }
       }
     }
 

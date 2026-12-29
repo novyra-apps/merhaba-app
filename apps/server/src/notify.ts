@@ -10,7 +10,14 @@ let sender: PushSender | null = null;
 export const setPushSender = (s: PushSender | null) => { sender = s; };
 
 /** A repeated notice of the same kind about the same thing is folded into one for [windowMinutes]. */
-export interface NotifyOptions { dedupeKey?: string; windowMinutes?: number }
+export interface NotifyOptions {
+  dedupeKey?: string;
+  windowMinutes?: number;
+  /** Extra fields the phone needs, such as the id of a call it is being rung for. */
+  data?: Record<string, string>;
+  /** Push only: no in-app notice row. A ringing call is not a notice the user reads later. */
+  pushOnly?: boolean;
+}
 
 /**
  * Stores an in-app notice and, if push is configured, sends a data-only push that carries the type
@@ -28,12 +35,14 @@ export async function notify(db: Db, userId: string, type: string, title: string
         [userId, type, opts.dedupeKey, String(opts.windowMinutes ?? 10)])).rows[0];
       if (recent) return;
     }
-    await db.query('INSERT INTO notifications (user_id, notification_type, title, message, dedupe_key) VALUES ($1,$2,$3,$4,$5)',
-      [userId, type, title, message, opts.dedupeKey ?? null]);
+    if (!opts.pushOnly) {
+      await db.query('INSERT INTO notifications (user_id, notification_type, title, message, dedupe_key) VALUES ($1,$2,$3,$4,$5)',
+        [userId, type, title, message, opts.dedupeKey ?? null]);
+    }
     if (!sender) return;
     const toks = (await db.query('SELECT token FROM device_tokens WHERE user_id=$1', [userId])).rows;
     for (const t of toks) {
-      const r = await sender.send(t.token, { data: { type } });
+      const r = await sender.send(t.token, { data: { type, ...(opts.data ?? {}) } });
       if (r === 'invalid') await db.query('DELETE FROM device_tokens WHERE token=$1', [t.token]);
     }
   } catch { /* logged by the caller's own flow; notices are best effort */ }

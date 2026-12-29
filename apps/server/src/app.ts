@@ -16,6 +16,7 @@ import { friendRoutes } from './routes/friends.js';
 import { matchHistoryRoutes } from './routes/matchHistory.js';
 import { postRoutes } from './routes/posts.js';
 import { chatRoutes } from './routes/chats.js';
+import { callRoutes } from './routes/calls.js';
 import { crashReportRoutes } from './routes/crashReports.js';
 import { coinRoutes } from './routes/coins.js';
 import { inviteRoutes } from './routes/invites.js';
@@ -93,6 +94,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
     postRoutes(app, deps.db, cfg.JWT_SECRET);
     chatRoutes(app, deps.db, cfg.JWT_SECRET);
+    callRoutes(app, deps.db, cfg.JWT_SECRET);
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
     coinRoutes(app, deps.db, cfg.JWT_SECRET);
     inviteRoutes(app, deps.db, cfg.JWT_SECRET);
