@@ -254,6 +254,24 @@ class MerhabaSocial(
         handle(r, { toast = "وصل البلاغ. شكراً." })
     }
 
+    // ---- privacy
+    var privacy by mutableStateOf<MPrivacy?>(null); private set
+    var privacyBusy by mutableStateOf(false); private set
+
+    fun loadPrivacy() = bg({ it.privacy() }) { r -> handle(r, { privacy = it }, { toast = it }) }
+
+    /** Saves one switch; the server answer is the truth, so a refused save reverts the control. */
+    fun savePrivacy(fields: org.json.JSONObject) {
+        privacyBusy = true
+        bg({ it.savePrivacy(fields) }) { r ->
+            privacyBusy = false
+            when (r) {
+                is Api.Ok -> privacy = r.value
+                is Api.Err -> toast = apiErrorText(r)
+            }
+        }
+    }
+
     fun openComments(p: MPost) { commentsFor = p; comments = emptyList(); reloadComments() }
     fun closeComments() { commentsFor = null; comments = emptyList() }
     private fun reloadComments() {

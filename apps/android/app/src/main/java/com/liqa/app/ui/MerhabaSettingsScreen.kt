@@ -34,7 +34,7 @@ import com.liqa.app.MerhabaSocial
  * Both are things a user needs and neither existed before.
  */
 @Composable
-fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit, onOpenProfile: (String) -> Unit = {}, onAppeal: (() -> Unit)? = null) {
+fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit, onOpenProfile: (String) -> Unit = {}, onAppeal: (() -> Unit)? = null, onPrivacy: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val store = remember { LocalStore(ctx) }
     var notifications by remember { mutableStateOf(store.notificationsOn) }
@@ -67,6 +67,19 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
             Spacer(Modifier.height(4.dp))
             // Required attribution for the on-device translation library.
             Text("الترجمة بواسطة Google ML Kit.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
+        }
+
+        if (onPrivacy != null) {
+            Spacer(Modifier.height(10.dp))
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("الخصوصية", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text("مين بيبعتلك طلب صداقة، آخر ظهور، إظهار البلد.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                    }
+                    TextButton(onClick = onPrivacy) { Text("فتح", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                }
+            }
         }
 
         Spacer(Modifier.height(10.dp))

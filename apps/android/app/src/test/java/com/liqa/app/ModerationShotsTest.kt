@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.liqa.app.ui.MerhabaAppealScreen
 import com.liqa.app.ui.MerhabaBg
 import com.liqa.app.ui.MerhabaNoticesScreen
+import com.liqa.app.ui.MerhabaPrivacyScreen
 import com.liqa.app.ui.MerhabaSettingsScreen
 import com.liqa.app.ui.MerhabaTheme
 import org.junit.Rule
@@ -56,5 +57,33 @@ class ModerationShotsTest {
     @Test fun settingsWithBlockedNames() {
         val social = MerhabaSocial({ null }, { it() })
         shot("moderation-settings") { MerhabaSettingsScreen(social, {}, {}, onAppeal = {}) }
+    }
+}
+
+/** The privacy page, rendered in both token sets. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
+class PrivacyShotTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        rule.setContent { Surface(color = com.liqa.app.ui.theme.BlatLight.bg, modifier = Modifier.fillMaxSize()) { content() } }
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1170, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(2532, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(bmp))
+        val dir = File("build/shots2").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun privacy() {
+        val social = MerhabaSocial({ null }, { it() })
+        shot("privacy") {
+            MerhabaPrivacyScreen(social, onBack = {}, initial = MPrivacy("friends_of_friends", true, false))
+        }
     }
 }

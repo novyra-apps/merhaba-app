@@ -44,6 +44,8 @@ data class MUserView(
 )
 /** One row of the blocked list: a name and a face, not a bare id. */
 data class MBlockedUser(val id: String, val displayName: String, val profileImage: String?)
+/** Who may ask to be my friend, and what of mine is shown. */
+data class MPrivacy(val friendRequestPolicy: String, val lastSeenVisible: Boolean, val countryVisible: Boolean)
 data class MChat(
     val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false,
     val lastSeenAt: String? = null, val lastKind: String = "text",
@@ -268,6 +270,16 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             blockedByMe = d.optBoolean("blockedByMe"),
         )
     }
+    /** Privacy switches: who may ask, last seen, country. */
+    fun privacy(): Api<MPrivacy> = authed("GET", "/v1/me/privacy") { o ->
+        val d = o.getJSONObject("data")
+        MPrivacy(d.optString("friendRequestPolicy", "everyone"), d.optBoolean("lastSeenVisible", true), d.optBoolean("countryVisible", true))
+    }
+    fun savePrivacy(fields: JSONObject): Api<MPrivacy> = authed("PUT", "/v1/me/privacy", fields) { o ->
+        val d = o.getJSONObject("data")
+        MPrivacy(d.optString("friendRequestPolicy", "everyone"), d.optBoolean("lastSeenVisible", true), d.optBoolean("countryVisible", true))
+    }
+
     /** Report a person from their page: no call session needed. */
     fun reportUser(id: String, category: String): Api<Boolean> =
         authed("POST", "/v1/reports", JSONObject().put("targetUserId", id).put("category", category)) { true }
