@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -389,7 +390,13 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         // Bottom bar from the album design: five destinations, the search action raised in the middle.
         if (page in listOf("home", "messages", "posts", "profile", "friends")) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-                com.liqa.app.ui.MerhabaNavBar(page, social.chatsUnread) { dest -> page = dest }
+                com.liqa.app.ui.theme.BlatShamiTheme {
+                    // The bar sits on the same video canvas as the screens above it, so no stripe of
+                    // another theme shows under it.
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(com.liqa.app.ui.theme.Blat.t.video)) {
+                        com.liqa.app.ui.theme.BlatNavBar(page, social.chatsUnread) { dest -> page = dest }
+                    }
+                }
             }
         }
     }

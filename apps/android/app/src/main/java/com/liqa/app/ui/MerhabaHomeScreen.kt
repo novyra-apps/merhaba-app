@@ -160,9 +160,9 @@ fun MerhabaHomeContent(
                     }
                 }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onPhotoFilters) { Icon(Icons.Filled.Face, contentDescription = "فلاتر الكاميرا", tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onPhotoFilters) { Icon(MIcons.Cam, contentDescription = "فلاتر الكاميرا", tint = t.primary, modifier = Modifier.size(19.dp)) }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.List, contentDescription = "سجل المطابقة", tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.DateRange, contentDescription = "سجل المطابقة", tint = t.primary, modifier = Modifier.size(19.dp)) }
             }
 
             // Center: connection notice (if any) and the big start button with its two rings.
@@ -235,7 +235,8 @@ private fun BlatAvatar(name: String, image: androidx.compose.ui.graphics.ImageBi
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else Text(name.trim().take(1).ifBlank { "؟" }, style = BlatType.section, color = t.primary)
+        // No photo yet: the tile's own person glyph, never a stray letter that reads as a broken image.
+        else Icon(Icons.Filled.Person, contentDescription = name, tint = t.primary, modifier = Modifier.size((size * 0.5).dp))
     }
 }
 

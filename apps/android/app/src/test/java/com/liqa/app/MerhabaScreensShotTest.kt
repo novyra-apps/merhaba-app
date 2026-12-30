@@ -98,7 +98,18 @@ class MerhabaScreensShotTest {
     @Test fun consent() { screen { MerhabaConsentScreen {} }; shot("m-consent") }
 
     @Test fun home() {
-        screen { MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, avatar = null, unread = 2) }
+        screen {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, avatar = null, unread = 2)
+                }
+                com.liqa.app.ui.theme.BlatShamiTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.background(com.liqa.app.ui.theme.Blat.t.video)) {
+                        com.liqa.app.ui.theme.BlatNavBar("home", 0) {}
+                    }
+                }
+            }
+        }
         shot("m-home")
     }
 
