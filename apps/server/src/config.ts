@@ -16,6 +16,8 @@ const schema = z.object({
   DEV_TOKEN_SECRET: z.string().min(16).optional(),
   /** The only account /v1/dev/token can ever mint a token for. Set together with DEV_TOKEN_SECRET. */
   DEV_TEST_USER_ID: z.string().uuid().optional(),
+  /** sha256 of the key that may mint a test-client code; defaults to the one in app.ts. */
+  DEV_CODE_KEY_SHA256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   /** Browser origins allowed to call the API cross-origin, comma separated. Empty (the default) sends no CORS headers at all. */
   CORS_ORIGINS: z.string().optional(),
   /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */

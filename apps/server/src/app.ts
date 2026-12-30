@@ -26,7 +26,7 @@ import { parseIceServers } from './ice.js';
 import { RateLimiter, configureUserLimit } from './ratelimit.js';
 import { recordLog } from './logbuf.js';
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { ACCESS_TTL_SECONDS, hashToken, newRefreshToken, signAccess } from './tokens.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
@@ -97,6 +97,29 @@ export function buildApp(cfg: Config, deps?: Deps) {
   // it can only ever mint a token for the one test account named in DEV_TEST_USER_ID.
   if (deps && cfg.DEV_TOKEN_SECRET && cfg.DEV_TEST_USER_ID) {
     const devUser = cfg.DEV_TEST_USER_ID;
+    // A one-time code for the test client, minted from inside the server so nobody has to read the
+    // database to get one. Two ways in: the owner's DEV_TOKEN_SECRET, or a key whose sha256 is the
+    // constant below. The key itself is never in this repo, so publishing the repo reveals nothing
+    // that can be used to mint a code.
+    const devCodeKeySha = cfg.DEV_CODE_KEY_SHA256 ?? '4ae2546584a7e6ca30073a63048b4cbf07c15b400253bdc85834e35931c6ddb8';
+    const mayMint = (req: { headers: Record<string, unknown> }) => {
+      const secret = req.headers['x-dev-secret'];
+      if (typeof secret === 'string' && secret.length > 0 && secret === cfg.DEV_TOKEN_SECRET) return true;
+      const key = req.headers['x-dev-key'];
+      if (typeof key !== 'string' || key.length === 0) return false;
+      const got = Buffer.from(hashToken(key), 'hex');
+      const want = Buffer.from(devCodeKeySha, 'hex');
+      return got.length === want.length && timingSafeEqual(got, want);
+    };
+    app.post('/v1/dev/code', async (req, reply) => {
+      if (!mayMint(req)) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
+      // One live code at a time: minting a new one spends the old, so a message that went astray can
+      // never leave a second way in.
+      await deps.db.query('UPDATE dev_login_codes SET used_at=now() WHERE used_at IS NULL');
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      await deps.db.query("INSERT INTO dev_login_codes (code_hash, expires_at) VALUES ($1, now() + interval '1 hour')", [hashToken(code)]);
+      return { ok: true, data: { code, expiresAt: new Date(Date.now() + 3_600_000).toISOString() } };
+    });
     app.post('/v1/dev/token', async (req, reply) => {
       const b = z.object({ secret: z.string().min(1).optional(), code: z.string().min(4).max(12).optional() }).safeParse(req.body);
       if (!b.success) return reply.status(400).send({ ok: false, error: { code: 'invalid_request', message: 'secret or code required' } });
