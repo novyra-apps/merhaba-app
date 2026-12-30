@@ -4,6 +4,10 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import com.liqa.app.ui.theme.Blat
+import com.liqa.app.ui.theme.BlatCanvas
+import com.liqa.app.ui.theme.BlatShamiTheme
+import com.liqa.app.ui.theme.BlatTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -517,8 +521,26 @@ fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compos
 }
 
 /** One conversation. Polls for new messages every 5 seconds while open (incremental after-cursor). */
+/** The friend's face in the tile language: a cream tile with the one border. */
 @Composable
-fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}, onOpenProfile: (MPeer) -> Unit = {}) {
+private fun ThreadAvatar(name: String, image: androidx.compose.ui.graphics.ImageBitmap?, onClick: () -> Unit) {
+    val bt = Blat.t
+    val shape = RoundedCornerShape(BlatTokens.radius)
+    Box(
+        Modifier.size(40.dp).clip(shape).background(bt.card2).border(BlatTokens.border, bt.primary, shape).clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Icon(androidx.compose.material.icons.Icons.Filled.Person, contentDescription = name, tint = bt.primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+fun MerhabaThreadScreen(
+    social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}, onOpenProfile: (MPeer) -> Unit = {},
+    /** Tests render a conversation without a server; the app always reads [MerhabaSocial.thread]. */
+    initialMessages: List<com.liqa.app.MMessage>? = null,
+) {
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val view2 = LocalView.current
@@ -550,55 +572,58 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
     LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
-    MerhabaCanvas {
+    BlatShamiTheme {
+    val bt = Blat.t
+    BlatCanvas(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
             // Header: avatar + name, then the back affordance from MerhabaScreenHeader's slot.
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink)
                 }
-                MerhabaRingAvatar(with.displayName, social.images["u:${with.id}"], size = 36, onClick = { onOpenProfile(with) })
+                ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { onOpenProfile(with) })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
-                    Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        fontSize = 12.sp, color = bt.muted)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
-                IconButton(onClick = onCall) { Icon(MIcons.Cam, contentDescription = "مكالمة", tint = MerhabaInk) }
+                IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = "مكالمة", tint = bt.ink) }
                 IconButton(onClick = { social.toggleAutoTranslate() }) {
                     Icon(
                         if (social.autoTranslate) Icons.Filled.Check else MIcons.Chat,
                         contentDescription = "ترجمة تلقائية",
-                        tint = if (social.autoTranslate) MerhabaPrimary else MerhabaInk.copy(alpha = 0.7f),
+                        tint = if (social.autoTranslate) bt.primary else bt.ink.copy(alpha = 0.7f),
                     )
                 }
             }
             if (social.autoTranslate) {
                 Text(
                     "الترجمة بتنزّل اللغة مرة وحدة على الواي فاي، وبعدها بتشتغل بلا إنترنت.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp, color = bt.muted,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (social.thread.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("ابدأ المحادثة. 👋", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                val shown = initialMessages ?: social.thread
+                if (shown.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("ابدأ المحادثة. 👋", color = bt.muted, fontSize = 15.sp)
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                    items(social.thread.size) { i ->
-                        val m = social.thread[i]
+                    items(shown.size) { i ->
+                        val m = shown[i]
                         // A photo is fetched as soon as its bubble is composed; the link is signed for 24 h.
                         if (m.kind == "image" && m.mediaUrl != null) LaunchedEffect(m.id, m.mediaUrl) { social.loadChatMedia(m.id, m.mediaUrl) }
-                        val prevDay = social.thread.getOrNull(i - 1)?.at?.take(10)
+                        val prevDay = shown.getOrNull(i - 1)?.at?.take(10)
                         if (m.at.take(10) != prevDay) {
                             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bt.card2).padding(horizontal = 10.dp, vertical = 3.dp)) {
                                     Text(when (m.at.take(10)) {
                                         java.time.LocalDate.now().toString() -> "اليوم"
                                         java.time.LocalDate.now().minusDays(1).toString() -> "أمس"
                                         else -> m.at.take(10)
-                                    }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }, fontSize = 11.sp, color = bt.muted)
                                 }
                             }
                         }
@@ -608,7 +633,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                                 val shape = RoundedCornerShape(
                                     topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
                                     bottomStart = 16.dp, bottomEnd = 16.dp)
-                                val ink = if (m.mine) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurface
+                                val ink = if (m.mine) bt.onPrimary else bt.ink
                                 when {
                                     // A gift is its own bubble: the emoji is the message.
                                     m.kind == "gift" -> GiftBubble(m.gift ?: "🎁", m.mine)
@@ -620,7 +645,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                                             modifier = Modifier.widthIn(max = 220.dp).padding(top = 4.dp, start = 4.dp, end = 4.dp),
                                         )
                                     }
-                                    else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                    else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) bt.primary else bt.card2).padding(horizontal = 12.dp, vertical = 9.dp)) {
                                         Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = ink)
                                     }
                                 }
@@ -631,25 +656,25 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                                     when {
                                         translated != null -> Text(
                                             translated, fontSize = 13.sp, lineHeight = 19.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = bt.muted,
                                             modifier = Modifier.widthIn(max = 280.dp).padding(top = 3.dp, start = 4.dp, end = 4.dp),
                                         )
                                         social.translating.containsKey(m.id) -> Text(
                                             "جارٍ الترجمة…", fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = bt.muted,
                                             modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                                         )
                                         else -> TextButton(
                                             onClick = { social.translateMessage(m) },
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        ) { Text("ترجمة", fontSize = 11.sp, color = MerhabaPrimary, fontWeight = FontWeight.Bold) }
+                                        ) { Text("ترجمة", fontSize = 11.sp, color = bt.primary, fontWeight = FontWeight.Bold) }
                                     }
                                 }
                                 // ✓ sent, ✓✓ the other side has read up to this message.
                                 Text(
                                     if (m.mine) fmtClock(m.at) + (if (m.id <= social.peerLastReadId) "  ✓✓" else "  ✓") else fmtClock(m.at),
                                     fontSize = 10.sp,
-                                    color = if (m.mine && m.id <= social.peerLastReadId) androidx.compose.ui.graphics.Color(0xFF1E9E4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (m.mine && m.id <= social.peerLastReadId) bt.primary else bt.muted,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                 )
                             }
@@ -661,11 +686,11 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                 // One attach button for everything a message can carry besides text.
                 Box {
                     Box(
-                        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaCard)
-                            .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape)
+                        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bt.card)
+                            .border(2.dp, bt.ink, androidx.compose.foundation.shape.CircleShape)
                             .clickable { attachOpen = true },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Add, contentDescription = "إرفاق", tint = MerhabaInk, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(Icons.Filled.Add, contentDescription = "إرفاق", tint = bt.ink, modifier = Modifier.size(22.dp)) }
                     DropdownMenu(expanded = attachOpen, onDismissRequest = { attachOpen = false }) {
                         DropdownMenuItem(text = { Text("صورة") }, onClick = { attachOpen = false; pickImage.launch("image/*") })
                         DropdownMenuItem(text = { Text("فيديو قصير") }, onClick = { attachOpen = false; pickVideo.launch("video/*") })
@@ -675,24 +700,24 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                 Spacer(Modifier.width(6.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.take(500) },
-                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.5f)) },
+                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp, color = bt.ink.copy(alpha = 0.5f)) },
                     modifier = Modifier.weight(1f), maxLines = 3,
                     shape = RoundedCornerShape(24.dp),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MerhabaCard, unfocusedContainerColor = MerhabaCard,
-                        focusedTextColor = MerhabaInk, unfocusedTextColor = MerhabaInk,
-                        focusedBorderColor = MerhabaInk, unfocusedBorderColor = MerhabaInk.copy(alpha = 0.6f),
-                        cursorColor = MerhabaInk,
+                        focusedContainerColor = bt.card, unfocusedContainerColor = bt.card,
+                        focusedTextColor = bt.ink, unfocusedTextColor = bt.ink,
+                        focusedBorderColor = bt.ink, unfocusedBorderColor = bt.ink.copy(alpha = 0.6f),
+                        cursorColor = bt.ink,
                     ),
                 )
                 Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier.size(50.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(if (text.isNotBlank()) MerhabaPrimary else MerhabaCard)
-                        .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape)
+                        .background(if (text.isNotBlank()) bt.primary else bt.card)
+                        .border(2.dp, bt.ink, androidx.compose.foundation.shape.CircleShape)
                         .clickable(enabled = text.isNotBlank()) { view2.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); social.send(text); text = "" },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = MerhabaInk.copy(alpha = if (text.isNotBlank()) 1f else 0.4f), modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = bt.ink.copy(alpha = if (text.isNotBlank()) 1f else 0.4f), modifier = Modifier.size(20.dp)) }
             }
         }
     }
@@ -715,7 +740,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (pm.isVideo) "فيديو حتى ٨ ميغا." else "صورة حتى ٣ ميغا.",
-                        fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f),
+                        fontSize = 11.sp, color = bt.ink.copy(alpha = 0.6f),
                     )
                 }
             },
@@ -732,6 +757,7 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("إلغاء") } },
         )
+    }
     }
 }
 
