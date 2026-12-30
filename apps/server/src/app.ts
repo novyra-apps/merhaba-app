@@ -98,10 +98,20 @@ export function buildApp(cfg: Config, deps?: Deps) {
   if (deps && cfg.DEV_TOKEN_SECRET && cfg.DEV_TEST_USER_ID) {
     const devUser = cfg.DEV_TEST_USER_ID;
     app.post('/v1/dev/token', async (req, reply) => {
-      const b = z.object({ secret: z.string().min(1) }).safeParse(req.body);
-      if (!b.success || b.data.secret !== cfg.DEV_TOKEN_SECRET) {
-        return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
+      const b = z.object({ secret: z.string().min(1).optional(), code: z.string().min(4).max(12).optional() }).safeParse(req.body);
+      if (!b.success) return reply.status(400).send({ ok: false, error: { code: 'invalid_request', message: 'secret or code required' } });
+      // Two ways in: the long-lived key the owner keeps out of chat, or a one-time code that is safe
+      // to hand over in a message because it dies after one use or an hour.
+      let allowed = false;
+      if (b.data.secret && b.data.secret === cfg.DEV_TOKEN_SECRET) {
+        allowed = true;
+      } else if (b.data.code) {
+        const spent = (await deps.db.query(
+          "UPDATE dev_login_codes SET used_at=now() WHERE code_hash=$1 AND used_at IS NULL AND expires_at > now() RETURNING id",
+          [hashToken(b.data.code.trim())])).rows[0];
+        allowed = !!spent;
       }
+      if (!allowed) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
       const u = (await deps.db.query("SELECT id FROM users WHERE id=$1 AND account_status='active'", [devUser])).rows[0];
       if (!u) return reply.status(404).send({ ok: false, error: { code: 'not_found', message: 'Test account missing' } });
       const refresh = newRefreshToken();
