@@ -29,7 +29,7 @@ android {
         buildConfigField("String", "FIREBASE_APP_ID", "\"1:178428755630:android:2fbf8843a01940f07cf73f\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"merhaba-568d8\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"178428755630\"")
-        buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://marhaba-server-5qxf.onrender.com/ws\"")
+        buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://merhaba-server.onrender.com/ws\"")
     }
 
     splits {
