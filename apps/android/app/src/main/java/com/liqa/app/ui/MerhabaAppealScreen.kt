@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.MSanction
 import com.liqa.app.MState
+import kotlinx.coroutines.launch
 
 /** Shown after a sign-in is refused because the account is restricted. Lists the active restriction and takes one appeal. */
 @Composable
@@ -36,4 +38,45 @@ fun MerhabaAppealScreen(state: MState.Restricted, error: String?, onAppeal: (san
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
     }
+}
+
+/**
+ * The appeal, reachable from inside the app and not only from a refused sign-in: a suspended
+ * account can still sign in to the API, so the same page has to exist on this side of the door.
+ * It reuses the sign-in appeal screen, so there is one appeal UI and one place to fix it.
+ */
+@Composable
+fun MerhabaAppealPage(api: () -> com.liqa.app.MerhabaApi?, onBack: () -> Unit) {
+    var sanctions by remember { mutableStateOf<List<MSanction>?>(null) }
+    var sent by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api()?.sanctions() }
+        when (r) {
+            is com.liqa.app.Api.Ok -> sanctions = r.value
+            is com.liqa.app.Api.Err -> error = com.liqa.app.apiErrorText(r)
+            null -> error = "تعذّر تجهيز الاتصال بالخادم."
+        }
+    }
+
+    MerhabaAppealScreen(
+        state = MState.Restricted(sanctions ?: emptyList(), sent),
+        error = error,
+        onAppeal = { id, why ->
+            if (busy) return@MerhabaAppealScreen
+            busy = true
+            kotlinx.coroutines.MainScope().launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api()?.appeal(id, why) }
+                busy = false
+                when (r) {
+                    is com.liqa.app.Api.Ok -> { sent = true; error = null }
+                    is com.liqa.app.Api.Err -> error = com.liqa.app.apiErrorText(r)
+                    null -> error = "تعذّر إرسال الاعتراض."
+                }
+            }
+        },
+        onBack = onBack,
+    )
 }

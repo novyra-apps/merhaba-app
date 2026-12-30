@@ -293,7 +293,10 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }) }
                 "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
-                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }, onOpenProfile = { id -> openUser(id, "settings") }) }
+                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }, onOpenProfile = { id -> openUser(id, "settings") },
+                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null) }
+                "appeal" -> { androidx.activity.compose.BackHandler { page = "notices" }
+                    com.liqa.app.ui.MerhabaAppealPage({ MerhabaSession.api(ctx) }) { page = "notices" } }
                 "user" -> { androidx.activity.compose.BackHandler { page = userBack }
                     com.liqa.app.ui.MerhabaUserProfileScreen(
                         social = social,
@@ -314,7 +317,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                                 if (r is Api.Ok) { notices = r.value.second; unread = r.value.first }
                             } catch (_: Throwable) {}
                         }.start()
-                    }) { page = "home" } }
+                    }, onBack = { page = "home" },
+                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null) }
                 "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->

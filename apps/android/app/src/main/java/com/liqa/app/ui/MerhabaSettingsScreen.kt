@@ -34,7 +34,7 @@ import com.liqa.app.MerhabaSocial
  * Both are things a user needs and neither existed before.
  */
 @Composable
-fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
+fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit, onOpenProfile: (String) -> Unit = {}, onAppeal: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val store = remember { LocalStore(ctx) }
     var notifications by remember { mutableStateOf(store.notificationsOn) }
@@ -93,6 +93,19 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         }
 
         Spacer(Modifier.height(10.dp))
+
+        if (onAppeal != null) {
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("حسابك موقوف", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text("تقدر تعترض على القرار وتشرح وجهة نظرك، ونراجعه.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                    }
+                    TextButton(onClick = onAppeal) { Text("اعتراض", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
 
         MerhabaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

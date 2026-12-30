@@ -135,7 +135,7 @@ class MerhabaScreensShotTest {
             MNotice("n1", "friend_accepted", "Friend request accepted", "Sara accepted your friend request.", false, "2026-12-06T04:30:00"),
             MNotice("n2", "friend_request", "Friend request", "Lina sent you a friend request.", true, "2026-12-05T22:10:00"),
         )
-        screen { MerhabaNoticesScreen(items) {} }
+        screen { MerhabaNoticesScreen(items, onBack = {}) }
         shot("m-notices")
     }
 
