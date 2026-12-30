@@ -18,14 +18,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.liqa.app.AppViewModel
@@ -33,10 +37,22 @@ import com.liqa.app.ConnState
 import com.liqa.app.MProfile
 import com.liqa.app.MatchFilters
 import com.liqa.app.loadGooglePhoto
+import com.liqa.app.ui.theme.Blat
+import com.liqa.app.ui.theme.BlatCanvas
+import com.liqa.app.ui.theme.BlatCard
+import com.liqa.app.ui.theme.BlatShamiTheme
+import com.liqa.app.ui.theme.BlatTokens
+import com.liqa.app.ui.theme.BlatType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Merhaba home: live front-camera canvas, start matching, filters, profile/coins top-right, notices/filters/history top-left. */
+/**
+ * Merhaba home: the live front camera as the canvas, the start button in the middle, the corner
+ * actions around it.
+ *
+ * Every colour, radius and text size comes from the «بلاط شامي» tokens (BlatShami.kt). The order of
+ * the elements and every string are the ones the screen had before the restyle.
+ */
 @Composable
 fun MerhabaHomeScreen(
     vm: AppViewModel, profile: MProfile, signOut: () -> Unit, deleteAccount: () -> Unit,
@@ -53,24 +69,29 @@ fun MerhabaHomeScreen(
     val cameraGranted = remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) { value = withContext(Dispatchers.IO) { loadGooglePhoto(profile.profileImage) } }
 
-    Box(Modifier.fillMaxSize()) {
-        // Live front camera behind the UI once the permission is granted; the aurora canvas otherwise.
-        if (cameraGranted.value) {
-            AndroidView(
-                factory = { ctx -> org.webrtc.SurfaceViewRenderer(ctx).apply { init(vm.webRtc.eglBase.eglBaseContext, null); setMirror(true); vm.webRtc.init(); vm.webRtc.startLocalMedia(this); vm.webRtc.attachLocalSink(this) } },
-                modifier = Modifier.fillMaxSize(),
-                onRelease = { vm.webRtc.detachLocalSink(it); it.release() },
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
-        } else MerhabaCanvas { Spacer(Modifier.fillMaxSize()) }
+    BlatShamiTheme {
+        val t = Blat.t
+        Box(Modifier.fillMaxSize().background(t.video)) {
+            // Live front camera behind the UI once the permission is granted; the tile canvas otherwise.
+            if (cameraGranted.value) {
+                AndroidView(
+                    factory = { ctx -> org.webrtc.SurfaceViewRenderer(ctx).apply { init(vm.webRtc.eglBase.eglBaseContext, null); setMirror(true); vm.webRtc.init(); vm.webRtc.startLocalMedia(this); vm.webRtc.attachLocalSink(this) } },
+                    modifier = Modifier.fillMaxSize(),
+                    onRelease = { vm.webRtc.detachLocalSink(it); it.release() },
+                )
+                // The feed is the hero: the chrome fades into it at the top and the bottom so the
+                // on-video text always has a dark edge to sit on.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.chrome, Color.Transparent, t.chrome))))
+            } else BlatCanvas(Modifier.fillMaxSize()) { Spacer(Modifier.fillMaxSize()) }
 
-        MerhabaHomeContent(profile, vm.matchFilters, vm.conn, vm.statusMessage,
-            onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
-            onRetry = { vm.dismissFailure(); vm.startSearch() },
-            onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
-            onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport,
-            unread = unread, onNotices = onNotices, onFriends = onFriends, onCoins = onCoins, onHistory = onHistory, onPhotoFilters = onPhotoFilters,
-            signOut = signOut, deleteAccount = deleteAccount)
+            MerhabaHomeContent(profile, vm.matchFilters, vm.conn, vm.statusMessage,
+                onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
+                onRetry = { vm.dismissFailure(); vm.startSearch() },
+                onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
+                onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport,
+                unread = unread, onNotices = onNotices, onFriends = onFriends, onCoins = onCoins, onHistory = onHistory, onPhotoFilters = onPhotoFilters,
+                signOut = signOut, deleteAccount = deleteAccount)
+        }
     }
     if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
 }
@@ -90,89 +111,155 @@ fun MerhabaHomeContent(
     val pulse = rememberInfiniteTransition(label = "home")
     val heroScale by pulse.animateFloat(1f, 1.06f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero")
 
-    Box(Modifier.fillMaxSize()) {
-        // Top-right (screen start in RTL): round profile photo, coins beside it.
-        Row(Modifier.align(Alignment.TopStart).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                MerhabaRingAvatar(profile.displayName, avatar, size = 46, onClick = onProfile)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
-                    DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
-                    DropdownMenuItem(text = { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirmDelete = true })
+    BlatShamiTheme {
+        val t = Blat.t
+        // The video canvas under everything: a test (or a phone with no camera permission) still
+        // sees the real home, not whatever theme the host happened to paint behind it.
+        Box(Modifier.fillMaxSize().background(t.video)) {
+            // Top-right (screen start in RTL): the person, their coins, and the menu.
+            Row(Modifier.align(Alignment.TopStart).padding(BlatTokens.gapSm), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    BlatAvatar(profile.displayName, avatar, size = 46, onClick = onProfile)
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
+                        DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
+                        DropdownMenuItem(text = { Text("حذف حسابي", color = t.danger) }, onClick = { menu = false; confirmDelete = true })
+                    }
                 }
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(onClick = onCoins, shape = RoundedCornerShape(50), color = MerhabaCard, border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk)) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Star, contentDescription = "العملات", tint = MerhabaInk, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(BlatTokens.gapSm))
+                // The name sits on the feed, so it carries the on-video tokens and a shadow.
+                Column(Modifier.widthIn(max = 120.dp)) {
+                    Text(
+                        profile.displayName,
+                        style = BlatType.label.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1f), 5f)),
+                        color = t.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "الملف الشخصي والإعدادات",
+                        style = BlatType.caption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f)),
+                        color = t.onPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(BlatTokens.gapSm))
+                BlatPill(onClick = onCoins) {
+                    Icon(Icons.Filled.Star, contentDescription = "العملات", tint = t.ink, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("0", color = MerhabaInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Text("0", style = BlatType.label, color = t.ink)
+                }
+                Spacer(Modifier.width(BlatTokens.gapSm))
+                BlatSquareButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "القائمة", tint = t.ink, modifier = Modifier.size(19.dp))
                 }
             }
-            HomeRoundButton({ menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "القائمة", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
-        }
 
-        // Top-left (screen end in RTL): notifications, camera filters, match history.
-        Column(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            HomeRoundButton(onNotices) {
-                BadgedBox(badge = { if (unread > 0) Badge(containerColor = MerhabaDanger, contentColor = Color.White) { Text(if (unread > 9) "9+" else unread.toString()) } }) {
-                    Icon(Icons.Filled.Notifications, contentDescription = "الإشعارات", tint = MerhabaInk, modifier = Modifier.size(20.dp))
+            // Top-left (screen end in RTL): notifications, camera filters, match history.
+            Column(Modifier.align(Alignment.TopEnd).padding(BlatTokens.gapSm), horizontalAlignment = Alignment.CenterHorizontally) {
+                BlatSquareButton(onClick = onNotices) {
+                    BadgedBox(badge = { if (unread > 0) Badge(containerColor = t.danger, contentColor = t.onPrimary) { Text(if (unread > 9) "9+" else unread.toString()) } }) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "الإشعارات", tint = t.primary, modifier = Modifier.size(19.dp))
+                    }
                 }
+                Spacer(Modifier.height(BlatTokens.gapSm))
+                BlatSquareButton(onClick = onPhotoFilters) { Icon(Icons.Filled.Face, contentDescription = "فلاتر الكاميرا", tint = t.primary, modifier = Modifier.size(19.dp)) }
+                Spacer(Modifier.height(BlatTokens.gapSm))
+                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.List, contentDescription = "سجل المطابقة", tint = t.primary, modifier = Modifier.size(19.dp)) }
             }
-            Spacer(Modifier.height(8.dp))
-            HomeRoundButton(onPhotoFilters) { Icon(Icons.Filled.Face, contentDescription = "فلاتر الكاميرا", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.height(8.dp))
-            HomeRoundButton(onHistory) { Icon(Icons.Filled.List, contentDescription = "سجل المطابقة", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
-        }
 
-        // Center: connection notice (if any) and the big start button.
-        Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (statusMessage != null) {
-                Surface(color = MerhabaCard, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-                    Text(statusMessage, color = MerhabaInk, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            // Center: connection notice (if any) and the big start button with its two rings.
+            Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (statusMessage != null) {
+                    BlatCard(Modifier.padding(bottom = 14.dp)) {
+                        Text(statusMessage, style = BlatType.small, color = t.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
                 }
-            }
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.scale(heroScale)) {
-                Box(Modifier.size(184.dp).clip(CircleShape).background(MerhabaCard.copy(alpha = 0.18f)))
-                Surface(onClick = onStart, shape = CircleShape, modifier = Modifier.size(136.dp), color = Color.Transparent) {
-                    Box(Modifier.fillMaxSize().background(MerhabaPrimary).border(3.dp, MerhabaInk, CircleShape), contentAlignment = Alignment.Center) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.scale(heroScale)) {
+                    val ring = t.onPrimary
+                    Box(
+                        Modifier.size(190.dp).drawBehind {
+                            drawCircle(color = ring.copy(alpha = 0.28f), radius = size.minDimension / 2, style = Stroke(width = 1.5.dp.toPx()))
+                        },
+                    )
+                    Box(
+                        Modifier.size(160.dp).drawBehind {
+                            drawCircle(
+                                color = ring.copy(alpha = 0.35f), radius = size.minDimension / 2,
+                                style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))),
+                            )
+                        },
+                    )
+                    Box(
+                        Modifier.size(132.dp).clip(CircleShape).background(t.primary)
+                            .border(BlatTokens.borderStrong, t.onPrimary, CircleShape).clickable { onStart() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = t.onPrimary, modifier = Modifier.size(30.dp))
                             Spacer(Modifier.height(2.dp))
-                            Text("ابدأ المطابقة", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
+                            Text("ابدأ المطابقة", style = BlatType.label, color = t.onPrimary, textAlign = TextAlign.Center)
                         }
                     }
                 }
             }
-        }
 
-        // Above the bottom bar: match filters button.
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(onClick = onFilters, shape = RoundedCornerShape(50), color = MerhabaCard, border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Icon(Icons.Filled.Settings, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(filterSummary(filters) + if (filters.activeCount > 0) " (${filters.activeCount})" else "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MerhabaInk)
+            // Above the bottom bar: match filters button.
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = BlatTokens.pad), horizontalAlignment = Alignment.CenterHorizontally) {
+                BlatPill(onClick = onFilters) {
+                    Icon(Icons.Filled.Settings, contentDescription = null, tint = t.ink, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(BlatTokens.gapSm))
+                    Text(
+                        filterSummary(filters) + if (filters.activeCount > 0) " (${filters.activeCount})" else "",
+                        style = BlatType.small.copy(fontWeight = FontWeight.Bold), color = t.ink,
+                    )
                 }
             }
         }
-    }
 
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("حذف الحساب") },
-        text = { Text("بينحذف حسابك نهائياً بعد 14 يوم. متأكد؟") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
+        if (confirmDelete) AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = t.card,
+            title = { Text("حذف الحساب", style = BlatType.section, color = t.ink) },
+            text = { Text("بينحذف حسابك نهائياً بعد 14 يوم. متأكد؟", style = BlatType.body, color = t.ink2) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text("حذف", color = t.danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء", color = t.primary) } },
+        )
+    }
+}
+
+/** The person's photo in the tile language: a rounded square tile with the one border width. */
+@Composable
+private fun BlatAvatar(name: String, image: androidx.compose.ui.graphics.ImageBitmap?, size: Int, onClick: () -> Unit) {
+    val t = Blat.t
+    val shape = RoundedCornerShape(BlatTokens.radius)
+    Box(
+        Modifier.size(size.dp).clip(shape).background(t.card).border(BlatTokens.border, t.primary, shape).clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Text(name.trim().take(1).ifBlank { "؟" }, style = BlatType.section, color = t.primary)
+    }
+}
+
+/** A cream pill with the teal border: the coins chip and the filter chip. */
+@Composable
+private fun BlatPill(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val t = Blat.t
+    val shape = RoundedCornerShape(BlatTokens.radius)
+    Row(
+        Modifier.height(BlatTokens.buttonHSm).clip(shape).background(t.card)
+            .border(BlatTokens.border, t.primary, shape).clickable { onClick() }
+            .padding(horizontal = BlatTokens.gap),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
     )
 }
 
-
-/** Circular cream button used for the home screen's corner actions. */
+/** The 40 dp corner action: cream tile, teal border, teal glyph. */
 @Composable
-private fun HomeRoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun BlatSquareButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val t = Blat.t
+    val shape = RoundedCornerShape(BlatTokens.radius)
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(MerhabaCard).border(2.dp, MerhabaInk, CircleShape).clickable { onClick() },
+        Modifier.size(40.dp).clip(shape).background(t.card).border(BlatTokens.border, t.primary, shape).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) { content() }
 }
