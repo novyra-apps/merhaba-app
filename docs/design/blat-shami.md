@@ -25,16 +25,16 @@ inner hairline frame.
 | card-2 | `#F5EAD6` | `#22302B` |
 | ink | `#22302B` | `#F2E9D8` |
 | ink-2 | `#4A5A53` | `#C6D2CB` |
-| muted | `#6C7A72` | `#98A79F` |
+| muted | `#5F6D65` | `#98A79F` |
 | line | `#D8CBB2` | `#2F3D38` |
 | line-2 | `#C3B394` | `#3C4C46` |
-| primary | `#0F7D72` teal glaze | `#34B3A2` (lightened for contrast) |
-| primary-deep | `#0A5A52` | `#1E7F73` |
+| primary | `#0C6F66` teal glaze | `#2FA89A` (lightened for contrast) |
+| primary-deep | `#0A5A52` | `#1B7268` |
 | on-primary | `#FFFDF7` | `#08130F` |
-| accent | `#C4623A` terracotta | `#D9764A` |
+| accent | `#A34B24` terracotta | `#D9764A` |
 | accent-soft | `#F6E2D6` | `#3A251C` |
 | soft / soft-line | `#E3EFE9` / `#B9D8CE` | `#1F2E29` / `#34524A` |
-| danger / danger-soft | `#B4452F` / `#F7DFD8` | `#E36B52` / `#3B211A` |
+| danger / danger-soft | `#A33A26` / `#F7DFD8` | `#E36B52` / `#3B211A` |
 | video | `#20302B` | `#0B120F` |
 | chrome (call panels) | `rgba(24,38,33,.86)` | `rgba(10,17,14,.88)` |
 
@@ -131,3 +131,26 @@ Each is rendered in both modes at 412×915 @2x from `design/blat-shami/screens.p
   → `BlatCard` with a danger ghost pair, grid tiles → 10 radius + 1.5 `line-2` border. No new tokens
   are needed.
 - Not merged, not deployed: branch `design/blat-shami`, live server untouched.
+
+## Contrast pass (AA)
+
+Every text/background pair in both modes was measured; values below were changed so body text is ≥ 4.5:1 and large text/icons ≥ 3:1.
+
+| Token | Light before → after | Dark before → after |
+| --- | --- | --- |
+| primary | #0F7D72 → #0C6F66 (5.93:1 on card) | #34B3A2 → #2FA89A (5.41:1 on card) |
+| primary-deep | — | #1E7F73 → #1B7268 |
+| muted | #6C7A72 → #5F6D65 (5.35:1) | #98A79F (6.21:1, unchanged) |
+| accent | #C4623A → #A34B24 (5.75:1) | #D9764A (4.93:1, unchanged) |
+| danger | #B4452F → #A33A26 (6.47:1 on danger-soft) | #E36B52 (4.58:1 on danger-soft, unchanged) |
+| pattern | rgba(12,111,102,.10) | rgba(47,168,154,.13) |
+
+Weakest pair in dark mode: danger on danger-soft = 4.58:1.
+
+## Text on the camera feed
+
+Home shows the user's name over the live camera feed. On-video text uses `#FFFDF7` for the name and `rgba(255,253,247,.80)` for the subtitle with `text-shadow: 0 1px 4px rgba(0,0,0,.6)` so it holds on both a bright and a dark scene. The tile pattern is never drawn over the feed.
+
+## Digits
+
+Noto Kufi Arabic renders Latin digits with wide side bearings ("2 5"). Numerals use the head stack `'Kufi','Almarai','Emoji'` so figures fall back to Almarai ("25"). In Compose: `FontFamily` list with Almarai before the Arabic face for number spans, or `fontFeatureSettings` on the number style.

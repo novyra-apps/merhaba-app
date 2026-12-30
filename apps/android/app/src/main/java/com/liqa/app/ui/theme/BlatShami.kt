@@ -73,14 +73,14 @@ data class BlatPalette(
 val BlatLight = BlatPalette(
     bg = Color(0xFFF7EFE0), bg2 = Color(0xFFEFE3CC),
     card = Color(0xFFFFFDF7), card2 = Color(0xFFF5EAD6),
-    ink = Color(0xFF22302B), ink2 = Color(0xFF4A5A53), muted = Color(0xFF6C7A72),
+    ink = Color(0xFF22302B), ink2 = Color(0xFF4A5A53), muted = Color(0xFF5F6D65),
     line = Color(0xFFD8CBB2), line2 = Color(0xFFC3B394),
-    primary = Color(0xFF0F7D72), primaryDeep = Color(0xFF0A5A52), onPrimary = Color(0xFFFFFDF7),
-    accent = Color(0xFFC4623A), accentSoft = Color(0xFFF6E2D6),
+    primary = Color(0xFF0C6F66), primaryDeep = Color(0xFF0A5A52), onPrimary = Color(0xFFFFFDF7),
+    accent = Color(0xFFA34B24), accentSoft = Color(0xFFF6E2D6),
     soft = Color(0xFFE3EFE9), softLine = Color(0xFFB9D8CE),
-    danger = Color(0xFFB4452F), dangerSoft = Color(0xFFF7DFD8),
+    danger = Color(0xFFA33A26), dangerSoft = Color(0xFFF7DFD8),
     video = Color(0xFF20302B), chrome = Color(0xDB182621), scrim = Color(0x8C22302B),
-    shadow = Color(0x1A22302B), pattern = Color(0x0E0F7D72),
+    shadow = Color(0x1A22302B), pattern = Color(0x0E0C6F66),
     dark = false,
 )
 
@@ -89,12 +89,12 @@ val BlatDark = BlatPalette(
     card = Color(0xFF1B2622), card2 = Color(0xFF22302B),
     ink = Color(0xFFF2E9D8), ink2 = Color(0xFFC6D2CB), muted = Color(0xFF98A79F),
     line = Color(0xFF2F3D38), line2 = Color(0xFF3C4C46),
-    primary = Color(0xFF34B3A2), primaryDeep = Color(0xFF1E7F73), onPrimary = Color(0xFF08130F),
+    primary = Color(0xFF2FA89A), primaryDeep = Color(0xFF1B7268), onPrimary = Color(0xFF08130F),
     accent = Color(0xFFD9764A), accentSoft = Color(0xFF3A251C),
     soft = Color(0xFF1F2E29), softLine = Color(0xFF34524A),
     danger = Color(0xFFE36B52), dangerSoft = Color(0xFF3B211A),
     video = Color(0xFF0B120F), chrome = Color(0xE00A110E), scrim = Color(0xA8040907),
-    shadow = Color(0x73000000), pattern = Color(0x1134B3A2),
+    shadow = Color(0x73000000), pattern = Color(0x112FA89A),
     dark = true,
 )
 

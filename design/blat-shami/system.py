@@ -26,23 +26,25 @@ TOKENS = [
     ("card-2",      "#F5EAD6", "#22302B"),
     ("ink",         "#22302B", "#F2E9D8"),
     ("ink-2",       "#4A5A53", "#C6D2CB"),
-    ("muted",       "#6C7A72", "#98A79F"),
+    ("muted",       "#5F6D65", "#98A79F"),
     ("line",        "#D8CBB2", "#2F3D38"),
     ("line-2",      "#C3B394", "#3C4C46"),
-    ("primary",     "#0F7D72", "#34B3A2"),
-    ("primary-deep","#0A5A52", "#1E7F73"),
+    ("primary",     "#0C6F66", "#2FA89A"),
+    ("primary-deep","#0A5A52", "#1B7268"),
     ("on-primary",  "#FFFDF7", "#08130F"),
-    ("accent",      "#C4623A", "#D9764A"),
+    ("accent",      "#A34B24", "#D9764A"),
     ("accent-soft", "#F6E2D6", "#3A251C"),
     ("soft",        "#E3EFE9", "#1F2E29"),
     ("soft-line",   "#B9D8CE", "#34524A"),
-    ("danger",      "#B4452F", "#E36B52"),
+    ("danger",      "#A33A26", "#E36B52"),
     ("danger-soft", "#F7DFD8", "#3B211A"),
     ("video",       "#20302B", "#0B120F"),
+    ("on-video",    "#FFFDF7", "#FFFDF7"),
+    ("on-video-2",  "rgba(255,253,247,.80)", "rgba(255,253,247,.80)"),
     ("scrim",       "rgba(34,48,43,.55)", "rgba(4,9,7,.66)"),
     ("chrome",      "rgba(24,38,33,.86)", "rgba(10,17,14,.88)"),
     ("shadow",      "0 6px 16px rgba(34,48,43,.10)", "0 8px 20px rgba(0,0,0,.45)"),
-    ("star-ink",    "rgba(15,125,114,.10)", "rgba(52,179,162,.13)"),
+    ("star-ink",    "rgba(12,111,102,.10)", "rgba(47,168,154,.13)"),
 ]
 
 def vars_css(mode):
@@ -54,12 +56,12 @@ def vars_css(mode):
 
 # eight-point Damascene star lattice, drawn as an SVG data URI
 STAR = ("url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46' viewBox='0 0 46 46'>"
-        "<g fill='none' stroke='%230F7D72' stroke-opacity='0.055' stroke-width='1'>"
+        "<g fill='none' stroke='%230C6F66' stroke-opacity='0.055' stroke-width='1'>"
         "<rect x='11' y='11' width='24' height='24'/>"
         "<rect x='11' y='11' width='24' height='24' transform='rotate(45 23 23)'/>"
         "<circle cx='23' cy='23' r='3'/></g></svg>\")")
 STAR_D = ("url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46' viewBox='0 0 46 46'>"
-        "<g fill='none' stroke='%2334B3A2' stroke-opacity='0.065' stroke-width='1'>"
+        "<g fill='none' stroke='%232FA89A' stroke-opacity='0.065' stroke-width='1'>"
         "<rect x='11' y='11' width='24' height='24'/>"
         "<rect x='11' y='11' width='24' height='24' transform='rotate(45 23 23)'/>"
         "<circle cx='23' cy='23' r='3'/></g></svg>\")")
@@ -67,6 +69,7 @@ STAR_D = ("url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'
 BASE = """
 *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
 html,body{width:412px;height:915px;overflow:hidden}
+html,body{margin:0;padding:0}
 body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color:var(--ink);background:var(--bg)}
 .scr{position:relative;width:412px;height:915px;display:flex;flex-direction:column;overflow:hidden;
   background-color:var(--bg);background-image:var(--star);background-size:46px 46px;background-position:0 0}
@@ -128,7 +131,7 @@ body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color
   font-family:var(--head);font-size:16px;font-weight:600;border:1.5px solid transparent;width:100%;flex:none}
 .btn svg{width:19px;height:19px}
 .btn.pri{background:var(--primary);color:var(--on-primary);border-color:var(--primary-deep);
-  box-shadow:0 4px 10px rgba(15,125,114,.22), inset 0 1px 0 rgba(255,255,255,.18)}
+  box-shadow:0 4px 10px rgba(12,111,102,.22), inset 0 1px 0 rgba(255,255,255,.18)}
 .btn.ghost{background:transparent;color:var(--primary);border-color:var(--primary)}
 .btn.cream{background:var(--card);color:var(--ink);border-color:var(--line-2);box-shadow:var(--shadow)}
 .btn.danger{background:var(--danger);color:#FFF8F3;border-color:rgba(0,0,0,.18)}
@@ -164,7 +167,7 @@ body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color
 /* ---------- avatar (tile) ---------- */
 .av{border-radius:9px;border:1.5px solid var(--primary);background:var(--soft);color:var(--primary);
   display:grid;place-items:center;font-family:var(--head);font-weight:700;flex:none;position:relative;overflow:hidden}
-.av:after{content:'';position:absolute;inset:2.5px;border:1px solid rgba(15,125,114,.18);border-radius:5px}
+.av:after{content:'';position:absolute;inset:2.5px;border:1px solid rgba(12,111,102,.18);border-radius:5px}
 .av.a40{width:40px;height:40px;font-size:14px}
 .av .pg{width:58%;height:58%;display:block;opacity:.6}
 .av.a46{width:46px;height:46px;font-size:15px}
@@ -204,14 +207,14 @@ body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color
 .navi.on .top{opacity:1}
 .nav .raise{width:64px;flex:none;display:grid;place-items:center;position:relative}
 .nav .raise .k{width:54px;height:54px;border-radius:50%;background:var(--primary);border:1.5px solid var(--primary-deep);
-  display:grid;place-items:center;color:var(--on-primary);box-shadow:0 6px 14px rgba(15,125,114,.30);transform:translateY(-9px)}
+  display:grid;place-items:center;color:var(--on-primary);box-shadow:0 6px 14px rgba(12,111,102,.30);transform:translateY(-9px)}
 .nav .raise svg{width:24px;height:24px}
 
 /* ---------- empty / skeleton / notice ---------- */
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;padding:26px 10px}
 .empty .ring{width:86px;height:86px;border-radius:22px;border:1.5px solid var(--primary);background:var(--soft);
   display:grid;place-items:center;color:var(--primary);position:relative}
-.empty .ring:after{content:'';position:absolute;inset:6px;border:1px solid rgba(15,125,114,.20);border-radius:16px}
+.empty .ring:after{content:'';position:absolute;inset:6px;border:1px solid rgba(12,111,102,.20);border-radius:16px}
 .empty .ring svg{width:32px;height:32px}
 .empty .t{font-family:var(--head);font-size:16px;font-weight:600;color:var(--ink)}
 .empty .b{font-size:12.5px;line-height:19px;color:var(--muted);max-width:250px}
@@ -241,7 +244,7 @@ body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color
 /* ---------- video surface ---------- */
 .vid{position:relative;overflow:hidden;background:
   radial-gradient(120px 90px at 74% 24%, rgba(214,140,96,.42), transparent 72%),
-  radial-gradient(150px 120px at 22% 64%, rgba(52,179,162,.26), transparent 72%),
+  radial-gradient(150px 120px at 22% 64%, rgba(47,168,154,.26), transparent 72%),
   linear-gradient(165deg,#33463F 0%,#1D2B26 58%,#141F1B 100%)}
 .vid .sil{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:82%;opacity:.5;filter:blur(2px)}
 .vid .grid-lines{position:absolute;inset:0;opacity:.35;
@@ -251,7 +254,7 @@ body{direction:rtl;font-family:var(--font);font-size:15px;line-height:23px;color
 
 def page_css(mode):
     star = STAR if mode == "light" else STAR_D
-    return (f":root{{{vars_css(mode)};--star:{star};--r:10px;--font:'Almarai','Emoji',sans-serif;--head:'Kufi','Emoji',sans-serif}}"
+    return (f":root{{{vars_css(mode)};--star:{star};--r:10px;--font:'Almarai','Emoji',sans-serif;--head:'Kufi','Almarai','Emoji',sans-serif}}"
             + BASE
             + ("" if mode == "light" else """
 body{color-scheme:dark}
