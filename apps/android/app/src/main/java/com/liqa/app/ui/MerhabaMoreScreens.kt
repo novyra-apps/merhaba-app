@@ -72,7 +72,7 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
 
 /** Match history: who you connected with, when, and for how long. */
 @Composable
-fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
+fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
     MerhabaScreen("سجل المطابقة", onBack = onBack) {
         when {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
@@ -80,7 +80,7 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(items) { h ->
                     MerhabaCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = h.peerId != null) { h.peerId?.let(onOpenProfile) }, verticalAlignment = Alignment.CenterVertically) {
                             MerhabaRingAvatar(h.peerName ?: "ضيف", null, size = 40)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {

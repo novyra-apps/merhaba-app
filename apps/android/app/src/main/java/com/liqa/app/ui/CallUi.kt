@@ -657,12 +657,13 @@ fun PeerProfileDialog(
     onMessage: (() -> Unit)? = null,
     onBlock: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MerhabaCard,
         title = null,
-        text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock) },
+        text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock, onOpenProfile) },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = MerhabaInk) } },
     )
@@ -678,6 +679,7 @@ fun PeerProfileCard(
     onFriend: () -> Unit,
     onMessage: (() -> Unit)? = null,
     onBlock: () -> Unit,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
     val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -715,6 +717,10 @@ fun PeerProfileCard(
             if (onMessage != null && friendStatus == "friends") {
                 OutlinedButton(onClick = onMessage, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
             }
+        }
+        // The full page has the posts, the report and the block in one place; this card is only the call summary.
+        if (onOpenProfile != null) {
+            TextButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text("عرض الملف الكامل", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
         }
         TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
     }

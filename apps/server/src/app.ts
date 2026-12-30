@@ -4,6 +4,7 @@ import type { Db } from './db.js';
 import type { GoogleVerifier } from './google.js';
 import { authRoutes } from './routes/auth.js';
 import { profileRoutes } from './routes/profile.js';
+import { userRoutes } from './routes/users.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { reportRoutes } from './routes/reports.js';
 import { noticeRoutes } from './routes/notices.js';
@@ -154,6 +155,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     noticeRoutes(app, deps.db, cfg.JWT_SECRET);
     authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
     profileRoutes(app, deps.db, cfg.JWT_SECRET);
+    userRoutes(app, deps.db, cfg.JWT_SECRET);
     sessionRoutes(app, deps.db, cfg.JWT_SECRET);
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     friendRoutes(app, deps.db, cfg.JWT_SECRET);

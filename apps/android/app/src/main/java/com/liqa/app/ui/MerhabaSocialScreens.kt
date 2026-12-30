@@ -116,6 +116,7 @@ fun MerhabaPostsScreen(
     onAddFriend: (MPeer) -> Unit,
     myCountry: String? = null,
     requestedIds: Set<String> = emptySet(),
+    onOpenProfile: (MPeer) -> Unit = {},
 ) {
     val context = LocalContext.current
     var pendingImage by remember { mutableStateOf<ByteArray?>(null) }
@@ -207,6 +208,7 @@ fun MerhabaPostsScreen(
                             onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
                             requested = p.owner?.id?.let { it in requestedIds } == true,
                             onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) },
+                            onOpenProfile = { p.owner?.let(onOpenProfile) },
                             photoError = social.imageErrors.containsKey("p:${p.id}"),
                             onRetryPhoto = { social.retryImage("p:${p.id}") })
                     }
@@ -258,14 +260,15 @@ private fun PostCard(
     onReport: () -> Unit, onBlock: () -> Unit, onDelete: () -> Unit,
     photoError: Boolean = false, onRetryPhoto: () -> Unit = {},
     requested: Boolean = false,
+    onOpenProfile: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     MerhabaCard {
         val o = p.owner
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MerhabaRingAvatar(o?.displayName ?: "?", avatar, size = 42)
+            MerhabaRingAvatar(o?.displayName ?: "?", avatar, size = 42, onClick = onOpenProfile.takeIf { o != null })
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clickable(enabled = o != null) { onOpenProfile() }) {
                 Text(o?.displayName ?: "مستخدم", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, maxLines = 1)
                 Text(listOfNotNull(o?.let { peerLine(it) }.takeIf { it != "مستخدم" }, relTime(p.createdAt)).joinToString(" · "),
                     fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
@@ -515,7 +518,7 @@ fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compos
 
 /** One conversation. Polls for new messages every 5 seconds while open (incremental after-cursor). */
 @Composable
-fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}) {
+fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}, onOpenProfile: (MPeer) -> Unit = {}) {
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val view2 = LocalView.current
@@ -554,9 +557,9 @@ fun MerhabaThreadScreen(social: MerhabaSocial, with: MPeer, onBack: () -> Unit, 
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onSurface)
                 }
-                MerhabaRingAvatar(with.displayName, social.images["u:${with.id}"], size = 36)
+                MerhabaRingAvatar(with.displayName, social.images["u:${with.id}"], size = 36, onClick = { onOpenProfile(with) })
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -209,18 +209,44 @@ class MerhabaSocial(
         handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
     }
 
-    /** Ids this account has blocked, shown in Settings. */
-    var blocked by mutableStateOf<List<String>>(emptyList())
+    /** The accounts this one has blocked, shown in Settings. */
+    var blocked by mutableStateOf<List<MBlockedUser>>(emptyList())
         private set
 
     fun refreshBlocked() = bg({ it.blocked() }) { r -> handle(r, { blocked = it }, { }) }
 
     fun unblock(userId: String) = bg({ it.unblock(userId) }) { r ->
-        handle(r, { blocked = blocked - userId; toast = "تم إلغاء الحظر." }, { toast = it })
+        handle(r, { blocked = blocked.filterNot { b -> b.id == userId }; toast = "تم إلغاء الحظر." }, { toast = it })
     }
 
     fun block(userId: String) = bg({ it.block(userId) }) { r ->
         handle(r, { toast = "تم الحظر."; refreshPosts(); refreshChats() })
+    }
+
+    // ---- another person's page
+    /** One person's posts, kept apart from my own grid so the two pages never share a list. */
+    var profilePosts by mutableStateOf<List<MPost>>(emptyList()); private set
+
+    /** Loads a person's page: their public fields, the relationship, and their posts. */
+    fun loadUser(id: String, done: (Api<MUserView>) -> Unit) = bg({ it.userView(id) }) { r -> done(r) }
+
+    fun loadProfilePosts(userId: String) = bg({ it.userPosts(userId) }) { r ->
+        handle(r, { profilePosts = it.distinctBy { p -> p.id } }, { })
+    }
+
+    /** Friend request sent from a profile page; [done] gets the new status ("requested"/"accepted"/"friends"). */
+    fun requestFriend(id: String, done: (String?) -> Unit) = bg({ it.requestFriend(id) }) { r ->
+        when (r) { is Api.Ok -> done(r.value); is Api.Err -> { toast = apiErrorText(r); done(null) } }
+    }
+
+    /** Accepting a request that came from the other side, from their profile page. */
+    fun acceptFriend(id: String, done: (String?) -> Unit) = bg({ it.acceptFriend(id) }) { r ->
+        when (r) { is Api.Ok -> done(r.value); is Api.Err -> { toast = apiErrorText(r); done(null) } }
+    }
+
+    /** Reporting a person, from their page. */
+    fun reportUser(id: String, category: String) = bg({ it.reportUser(id, category) }) { r ->
+        handle(r, { toast = "وصل البلاغ. شكراً." })
     }
 
     fun openComments(p: MPost) { commentsFor = p; comments = emptyList(); reloadComments() }

@@ -176,7 +176,7 @@ class MerhabaScreensShotTest {
             MHistory("h1", "u2", "Sara", "TR", "female", 2002, "2026-12-06T04:30:00", 183),
             MHistory("h2", "u3", "Omar", "SY", "male", 1999, "2026-12-05T22:10:00", 47),
         )
-        screen { com.liqa.app.ui.MerhabaHistoryScreen(items) {} }
+        screen { com.liqa.app.ui.MerhabaHistoryScreen(items, {}) }
         shot("m-history")
     }
 }

@@ -36,6 +36,14 @@ data class MHistory(val id: String, val peerId: String?, val peerName: String?, 
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
 data class MComment(val author: MPeer?, val text: String, val at: String)
+/** Another person's page: the public fields, their interests, and how I relate to them. */
+data class MUserView(
+    val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?,
+    val gender: String?, val profileImage: String?, val age: Int?, val interests: List<String>,
+    val joinedAt: String?, val postsCount: Int, val friendStatus: String, val blockedByMe: Boolean,
+)
+/** One row of the blocked list: a name and a face, not a bare id. */
+data class MBlockedUser(val id: String, val displayName: String, val profileImage: String?)
 data class MChat(
     val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false,
     val lastSeenAt: String? = null, val lastKind: String = "text",
@@ -224,10 +232,11 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
 
     /** Declined/cancelled/unfriended; blocks are one call per side. */
     fun block(id: String): Api<Boolean> = authed("POST", "/v1/blocks/$id") { true }
-    /** Ids this account has blocked. */
-    fun blocked(): Api<List<String>> = authed("GET", "/v1/blocks") { o ->
+    /** The accounts this one has blocked, with the name and photo the settings page shows. */
+    fun blocked(): Api<List<MBlockedUser>> = authed("GET", "/v1/blocks") { o ->
         val a = o.getJSONArray("data")
-        (0 until a.length()).map { a.getString(it) }
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i)
+            MBlockedUser(x.getString("id"), x.optString("displayName"), s(x, "profileImage")) }
     }
     fun unblock(id: String): Api<Boolean> = authed("DELETE", "/v1/blocks/$id") { true }
 
@@ -247,6 +256,22 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         }
     }
     /** One person's own posts, for the profile grid. */
+    /** Another person's profile page. Ids come from posts, chats, calls and the blocked list. */
+    fun userView(id: String): Api<MUserView> = authed("GET", "/v1/users/" + java.net.URLEncoder.encode(id, "UTF-8")) { o ->
+        val d = o.getJSONObject("data"); val u = d.getJSONObject("user")
+        MUserView(
+            id = u.getString("id"), displayName = u.optString("displayName"), bio = s(u, "bio"),
+            country = s(u, "country"), language = s(u, "language"), gender = s(u, "gender"),
+            profileImage = s(u, "profileImage"), age = if (u.isNull("age")) null else u.optInt("age"),
+            interests = strs(d.optJSONArray("interests")), joinedAt = s(d, "joinedAt"),
+            postsCount = d.optInt("postsCount"), friendStatus = d.optString("friendStatus", "none"),
+            blockedByMe = d.optBoolean("blockedByMe"),
+        )
+    }
+    /** Report a person from their page: no call session needed. */
+    fun reportUser(id: String, category: String): Api<Boolean> =
+        authed("POST", "/v1/reports", JSONObject().put("targetUserId", id).put("category", category)) { true }
+
     fun userPosts(userId: String): Api<List<MPost>> = authed("GET", "/v1/users/" + java.net.URLEncoder.encode(userId, "UTF-8") + "/posts") { o ->
         val a = o.getJSONObject("data").getJSONArray("posts")
         (0 until a.length()).map { i ->

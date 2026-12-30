@@ -22,9 +22,13 @@ export function blockRoutes(app: FastifyInstance, db: Db, secret: string) {
     await db.query('DELETE FROM blocks WHERE blocker_id=$1 AND blocked_user_id=$2', [uid, req.params.id]);
     return { ok: true, data: {} };
   });
+  // The blocked list carries the name and photo, so the settings page can show people and not ids.
   app.get('/v1/blocks', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
-    const rows = (await db.query('SELECT blocked_user_id FROM blocks WHERE blocker_id=$1 ORDER BY created_at DESC', [uid])).rows;
-    return { ok: true, data: rows.map((r) => r.blocked_user_id) };
+    const rows = (await db.query(
+      `SELECT b.blocked_user_id AS id, u.display_name, u.profile_image
+         FROM blocks b JOIN users u ON u.id = b.blocked_user_id
+        WHERE b.blocker_id=$1 ORDER BY b.created_at DESC`, [uid])).rows;
+    return { ok: true, data: rows.map((r) => ({ id: r.id, displayName: r.display_name ?? '', profileImage: r.profile_image ?? null })) };
   });
 }
