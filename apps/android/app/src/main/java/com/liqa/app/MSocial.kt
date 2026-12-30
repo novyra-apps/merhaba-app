@@ -226,12 +226,17 @@ class MerhabaSocial(
     // ---- another person's page
     /** One person's posts, kept apart from my own grid so the two pages never share a list. */
     var profilePosts by mutableStateOf<List<MPost>>(emptyList()); private set
+    /** Whose grid [profilePosts] belongs to; null until the first answer, so the page can say "loading" not "empty". */
+    var profilePostsFor by mutableStateOf<String?>(null); private set
 
     /** Loads a person's page: their public fields, the relationship, and their posts. */
     fun loadUser(id: String, done: (Api<MUserView>) -> Unit) = bg({ it.userView(id) }) { r -> done(r) }
 
-    fun loadProfilePosts(userId: String) = bg({ it.userPosts(userId) }) { r ->
-        handle(r, { profilePosts = it.distinctBy { p -> p.id } }, { })
+    fun loadProfilePosts(userId: String) {
+        profilePosts = emptyList(); profilePostsFor = null
+        bg({ it.userPosts(userId) }) { r ->
+            handle(r, { profilePosts = it.distinctBy { p -> p.id }; profilePostsFor = userId }, { profilePostsFor = userId })
+        }
     }
 
     /** Friend request sent from a profile page; [done] gets the new status ("requested"/"accepted"/"friends"). */

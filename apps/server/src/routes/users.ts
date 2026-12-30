@@ -22,7 +22,7 @@ export function userRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!UUID.test(id)) return fail(reply, 400, 'invalid_request', 'Invalid user');
 
     const r = (await db.query(
-      'SELECT id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year, created_at, account_status FROM users WHERE id=$1',
+      'SELECT id, display_name, bio, country, country_visible, language, gender, gender_visible, profile_image, birth_year, created_at, account_status FROM users WHERE id=$1',
       [id])).rows[0];
     if (!r || r.account_status === 'deleted') return fail(reply, 404, 'not_found', 'User not found');
 
@@ -41,7 +41,10 @@ export function userRoutes(app: FastifyInstance, db: Db, secret: string) {
       : f.requester_id === uid ? 'requested' : 'incoming';
 
     const prefs = (await db.query('SELECT interests FROM user_preferences WHERE user_id=$1', [id])).rows[0];
-    const posts = (await db.query('SELECT count(*)::int n FROM posts WHERE user_id=$1 AND NOT hidden', [id])).rows[0];
+    // The number has to match the grid under it: same rule as /v1/users/:id/posts, or the page
+    // says "3 posts" above "nothing to show". A blocked pair already got 404 above.
+    const posts = (await db.query(
+      "SELECT count(*)::int n FROM posts p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND NOT p.hidden AND u.account_status='active'", [id])).rows[0];
 
     return {
       ok: true,

@@ -22,8 +22,8 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 
 /** Account notices, split into app activity and system tabs. Shown only inside the app, so nothing sensitive reaches the lock screen. */
 @Composable
-fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null) {
-    var tab by remember { mutableStateOf(0) }
+fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null, initialTab: Int = 0) {
+    var tab by remember { mutableStateOf(initialTab) }
     MerhabaScreen("الإشعارات", onBack = onBack) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {

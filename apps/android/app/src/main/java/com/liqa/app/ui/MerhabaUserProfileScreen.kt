@@ -70,6 +70,8 @@ fun MerhabaUserProfileScreen(
     onBlocked: () -> Unit = {},
     /** Tests render a known page without a server; the app always loads it. */
     initialView: MUserView? = null,
+    /** Tests render a known grid too. The app always loads it. */
+    initialPosts: List<com.liqa.app.MPost>? = null,
 ) {
     var view by remember(userId) { mutableStateOf(initialView) }
     var failed by remember(userId) { mutableStateOf<String?>(null) }
@@ -215,9 +217,18 @@ fun MerhabaUserProfileScreen(
                 MerhabaSectionTitle("منشوراته (${v.postsCount})")
                 Spacer(Modifier.height(8.dp))
 
-                val posts = social.profilePosts
-                if (posts.isEmpty()) {
-                    Text("ما في منشورات ظاهرة.", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f))
+                val posts = initialPosts ?: social.profilePosts
+                val loaded = initialPosts != null || social.profilePostsFor == userId
+                if (!loaded) {
+                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(22.dp), color = MerhabaPrimary, strokeWidth = 2.dp)
+                    }
+                } else if (posts.isEmpty()) {
+                    // The count above and the grid below must never contradict each other.
+                    Text(
+                        if (v.postsCount > 0) "المنشورات مش ظاهرة لك." else "ما في منشورات.",
+                        fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f),
+                    )
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),

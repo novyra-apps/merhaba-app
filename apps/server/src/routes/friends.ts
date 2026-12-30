@@ -20,8 +20,34 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const other = req.params.id;
     if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
-    const t = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1 AND account_status='active'`, [other])).rows[0];
+    const t = (await db.query(`SELECT ${PCOLS}, friend_request_policy FROM users WHERE id=$1 AND account_status='active'`, [other])).rows[0];
     if (!t) return fail(reply, 404, 'not_found', 'User not found');
+    // Their privacy choice decides who may knock. A request that already exists is still answered
+    // below, so turning requests off never strands a pending request between the two.
+    const policy = t.friend_request_policy ?? 'everyone';
+    if (policy === 'nobody') return fail(reply, 403, 'requests_closed', 'This account does not accept friend requests');
+    if (policy === 'friends_of_friends') {
+      const mutual = (await db.query(
+        `SELECT 1 FROM friendships a
+           JOIN friendships b ON b.status='accepted'
+            AND ((b.requester_id=$1 OR b.addressee_id=$1))
+            AND ((b.requester_id <> $1 AND b.requester_id <> $2) OR (b.addressee_id <> $1 AND b.addressee_id <> $2))
+            AND ((b.requester_id=$2 AND b.addressee_id <> $1) OR (b.addressee_id=$2 AND b.requester_id <> $1))
+          WHERE a.status='accepted' AND a.requester_id=$1 AND a.addressee_id <> $2
+          LIMIT 1`, [uid, other])).rows[0];
+      // A simpler, exact check: is anybody a friend of both?
+      const both = (await db.query(
+        `SELECT 1 FROM (
+           SELECT CASE WHEN requester_id=$1 THEN addressee_id ELSE requester_id END AS friend FROM friendships
+            WHERE status='accepted' AND ($1 IN (requester_id, addressee_id))
+         ) mine
+         JOIN (
+           SELECT CASE WHEN requester_id=$2 THEN addressee_id ELSE requester_id END AS friend FROM friendships
+            WHERE status='accepted' AND ($2 IN (requester_id, addressee_id))
+         ) theirs ON theirs.friend = mine.friend
+         LIMIT 1`, [uid, other])).rows[0];
+      if (!mutual && !both) return fail(reply, 403, 'requests_friends_only', 'This account only accepts requests from friends of friends');
+    }
     const blocked = (await db.query('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_user_id=$2) OR (blocker_id=$2 AND blocked_user_id=$1)', [uid, other])).rows[0];
     if (blocked) return fail(reply, 403, 'blocked', 'Friend request not allowed');
     const existing = await between(db, uid, other);

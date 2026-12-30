@@ -55,7 +55,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
   app.get('/v1/chats', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const friends = (await db.query(
-      `SELECT u.${PCOLS.replace(/, /g, ', u.')}, u.last_seen_at FROM friendships f JOIN users u
+      `SELECT u.${PCOLS.replace(/, /g, ', u.')}, u.last_seen_at, u.last_seen_visible FROM friendships f JOIN users u
          ON u.id = CASE WHEN f.requester_id=$1 THEN f.addressee_id ELSE f.requester_id END
        WHERE f.status='accepted' AND (f.requester_id=$1 OR f.addressee_id=$1) AND u.account_status='active'`,
       [uid])).rows;
@@ -73,8 +73,9 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
         [f.id, uid, Number(read?.last_read_id ?? 0)])).rows[0].n);
       return {
         with: publicProfile(f), last: m.text, lastKind: m.kind ?? 'text', at: new Date(m.created_at).toISOString(), unread,
-        online: isOnline(f.id),                       // using the app within the last 90 seconds
-        lastSeenAt: f.last_seen_at ? new Date(f.last_seen_at).toISOString() : null,
+        // Presence follows the peer's own switch: off means offline to me, whatever the server knows.
+        online: f.last_seen_visible === false ? false : isOnline(f.id),
+        lastSeenAt: f.last_seen_visible === false || !f.last_seen_at ? null : new Date(f.last_seen_at).toISOString(),
       };
     }))).filter((c): c is NonNullable<typeof c> => c !== null);
     chats.sort((a, b) => (a.at < b.at ? 1 : -1));
@@ -98,7 +99,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
       [uid, other, after])).rows;
     // How far the other side has read, and whether they are in the app, in one query.
     const peer = (await db.query(
-      `SELECT u.last_seen_at, COALESCE(r.last_read_id, 0) AS last_read_id
+      `SELECT u.last_seen_at, u.last_seen_visible, COALESCE(r.last_read_id, 0) AS last_read_id
        FROM users u LEFT JOIN chat_reads r ON r.user_id = u.id AND r.peer_id = $1
        WHERE u.id = $2`, [uid, other])).rows[0];
     return {

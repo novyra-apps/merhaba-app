@@ -113,7 +113,10 @@ class UserProfileScreenTest {
         rule.setContent {
             MerhabaTheme {
                 Surface(color = MerhabaBg, modifier = Modifier.fillMaxSize()) {
-                    MerhabaUserProfileScreen(social, "u2", onBack = {}, onMessage = {}, initialView = v)
+                    MerhabaUserProfileScreen(
+                        social, "u2", onBack = {}, onMessage = {}, initialView = v,
+                        initialPosts = List(3) { i -> MPost("p$i", null, "", "2026-12-30T10:0$i:00Z", 0, false, 0, false) },
+                    )
                 }
             }
         }
