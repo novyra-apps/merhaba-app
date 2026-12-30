@@ -154,3 +154,7 @@ Home shows the user's name over the live camera feed. On-video text uses `#FFFDF
 ## Digits
 
 Noto Kufi Arabic renders Latin digits with wide side bearings ("2 5"). Numerals use the head stack `'Kufi','Almarai','Emoji'` so figures fall back to Almarai ("25"). In Compose: `FontFamily` list with Almarai before the Arabic face for number spans, or `fontFeatureSettings` on the number style.
+
+## Navigation bar
+
+Every destination carries its own glyph above its label: account (person), messages (envelope), the raised middle action (search, on `on-primary`), friends (people), posts (list). The active destination is `primary` and bold; the others are `ink-2`, so the bar reads as one control rather than five words. The unread dot sits on the envelope instead of replacing it.

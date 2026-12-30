@@ -18,6 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
@@ -32,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -352,33 +360,44 @@ fun BlatNavBar(selected: String, messagesUnread: Int, onSelect: (String) -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BlatNavItem("حسابي", selected == "profile", false) { onSelect("profile") }
-        BlatNavItem("الرسائل", selected == "messages", messagesUnread > 0) { onSelect("messages") }
+        BlatNavItem("حسابي", Icons.Filled.Person, selected == "profile", false) { onSelect("profile") }
+        BlatNavItem("الرسائل", Icons.Filled.Email, selected == "messages", messagesUnread > 0) { onSelect("messages") }
+        // The raised middle action: the one thing this app is for.
         Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)).background(p.primary)
                     .border(BlatTokens.border, p.primaryDeep, RoundedCornerShape(27.dp))
                     .androidClickable(true) { onSelect("home") },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = "ابحث عن شريك", tint = p.onPrimary, modifier = Modifier.size(24.dp))
+            }
         }
-        BlatNavItem("الأصدقاء", selected == "friends", false) { onSelect("friends") }
-        BlatNavItem("المنشورات", selected == "posts", false) { onSelect("posts") }
+        BlatNavItem("الأصدقاء", Icons.Filled.Face, selected == "friends", false) { onSelect("friends") }
+        BlatNavItem("المنشورات", Icons.Filled.List, selected == "posts", false) { onSelect("posts") }
     }
 }
 
 @Composable
-private fun BlatNavItem(label: String, active: Boolean, dot: Boolean, onClick: () -> Unit) {
+private fun BlatNavItem(label: String, icon: ImageVector, active: Boolean, dot: Boolean, onClick: () -> Unit) {
     val p = Blat.t
     Column(
         Modifier.width(62.dp).androidClickable(true, onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.size(21.dp))
-            if (dot) Box(Modifier.size(14.dp).clip(RoundedCornerShape(7.dp)).background(p.danger))
+            Icon(icon, contentDescription = label, tint = if (active) p.primary else p.ink2, modifier = Modifier.size(21.dp))
+            // The unread dot rides on the glyph instead of replacing it.
+            if (dot) Box(
+                Modifier.align(Alignment.TopEnd).size(9.dp).clip(RoundedCornerShape(5.dp)).background(p.danger),
+            )
         }
         Spacer(Modifier.height(2.dp))
-        Text(label, style = BlatType.caption.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal), color = if (active) p.primary else p.muted)
+        Text(
+            label,
+            style = BlatType.caption.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+            color = if (active) p.primary else p.ink2,
+        )
     }
 }
 
