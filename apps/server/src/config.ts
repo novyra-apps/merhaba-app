@@ -12,6 +12,8 @@ const schema = z.object({
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).optional(),
   /** Google accounts allowed into the web console, comma separated. Defaults to the owner's own account. */
   ADMIN_EMAILS: z.string().optional(),
+  /** Browser origins allowed to call the API cross-origin, comma separated. Empty (the default) sends no CORS headers at all. */
+  CORS_ORIGINS: z.string().optional(),
   /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */
   TRUST_PROXY: z.enum(['true', 'false']).default('false'),
   /** How long a queued search waits for a compatible person before the server answers no_match. 0 turns it off. */

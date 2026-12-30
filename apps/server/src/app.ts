@@ -77,6 +77,19 @@ export function buildApp(cfg: Config, deps?: Deps) {
     const code = status === 500 ? 'internal' : status === 413 ? 'too_large' : 'bad_request';
     reply.status(status).send({ ok: false, error: { code, message: status === 500 ? 'Internal error' : err.message } });
   });
+  // A browser page on another origin needs these; the app never sends Origin, so with the variable
+  // unset every response is byte-for-byte what it was before.
+  const corsOrigins = (cfg.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  if (corsOrigins.length) {
+    app.addHook('onRequest', async (req, reply) => {
+      const origin = req.headers.origin;
+      if (!origin || !corsOrigins.includes(origin)) return;
+      reply.header('Access-Control-Allow-Origin', origin).header('Vary', 'Origin')
+        .header('Access-Control-Allow-Headers', 'content-type, authorization')
+        .header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      if (req.method === 'OPTIONS') return reply.status(204).send();
+    });
+  }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
   if (deps) {
     if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');

@@ -32,6 +32,16 @@ android {
         buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://merhaba-server.onrender.com/ws\"")
     }
 
+    // Compress the native libs inside the APK. ML Kit's translate engine adds a 16 MB .so and
+    // WebRTC another 11 MB; stored uncompressed they push the APK past the 25 MB the delivery
+    // route accepts. They are extracted at install, so the download is smaller and the app on
+    // the device ends up the same size.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     splits {
         abi {
             isEnable = true
