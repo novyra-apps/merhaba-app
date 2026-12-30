@@ -369,7 +369,7 @@ private fun CommentsSheet(comments: List<MComment>, onSend: (String) -> Unit, on
                         .background(if (text.isNotBlank()) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(enabled = text.isNotBlank()) { onSend(text); text = "" },
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) androidx.compose.ui.graphics.Color(0xFF05231C) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -509,13 +509,13 @@ fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compos
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (online) androidx.compose.ui.graphics.Color(0xFF35C759) else MerhabaInk.copy(alpha = 0.35f)),
+                .background(if (online) MerhabaPrimary else MerhabaInk.copy(alpha = 0.35f)),
         )
         Spacer(Modifier.width(5.dp))
         Text(
             if (online) "متصل الآن" else lastSeenLabel(lastSeenAt),
             fontSize = fontSize,
-            color = if (online) androidx.compose.ui.graphics.Color(0xFF1E9E4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (online) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -44,7 +44,7 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
             Spacer(Modifier.height(4.dp))
             Text("اجمع 25 عملة مجاناً كل يوم واستخدمها بإرسال الهدايا أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = Color(0xFF231A04)), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = MerhabaOnPrimary), modifier = Modifier.fillMaxWidth()) {
                 Text(if (claiming) "لحظة…" else "اجمع 25 عملة", fontWeight = FontWeight.Bold)
             }
         }
@@ -138,7 +138,7 @@ fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit)
                 ) {
                     Text(
                         f.label,
-                        color = if (selected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     )

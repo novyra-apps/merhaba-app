@@ -156,64 +156,32 @@ fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
 /** Primary action: full-width gradient pill. */
 @Composable
 fun MerhabaPrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, modifier: Modifier = Modifier, gold: Boolean = false, icon: ImageVector? = null) {
-    val shape = RoundedCornerShape(50)
-    Box(modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
-        // Hard shadow: a solid ink pill offset behind the button, no blur.
-        if (enabled) Box(Modifier.matchParentSize().offset(x = 4.dp, y = 4.dp).background(MerhabaInk, shape))
-        Button(
-            onClick = onClick, enabled = enabled && !busy,
-            shape = shape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (gold) MerhabaGold else MerhabaPrimary,
-                contentColor = MerhabaInk,
-                disabledContainerColor = MerhabaCard,
-                disabledContentColor = MerhabaInk.copy(alpha = 0.45f),
-            ),
-            border = androidx.compose.foundation.BorderStroke(2.5.dp, MerhabaInk),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MerhabaInk)
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)) }
-                Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-    }
+    com.liqa.app.ui.theme.BlatPrimaryButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled, busy = busy)
 }
 
 /** Quiet secondary action, same pill shape. */
 @Composable
 fun MerhabaGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, icon: ImageVector? = null) {
-    // Ghost actions sit on the purple canvas: a cream outline and cream text, unless it is a danger action.
-    OutlinedButton(
-        onClick = onClick, shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (danger) MerhabaDanger else MerhabaOnBg),
-        border = androidx.compose.foundation.BorderStroke(2.dp, if (danger) MerhabaDanger else MerhabaOnBg.copy(alpha = 0.85f)),
-        contentPadding = PaddingValues(vertical = 13.dp),
-        modifier = modifier.fillMaxWidth().height(50.dp),
-    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    } }
+    com.liqa.app.ui.theme.BlatGhostButton(text = text, onClick = onClick, modifier = modifier, danger = danger)
 }
 
 /** Screen header: optional back chevron (right side in RTL) plus the title. */
 @Composable
 fun MerhabaScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null) {
+    val t = com.liqa.app.ui.theme.Blat.t
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(MerhabaCard).border(2.dp, MerhabaInk, CircleShape).clickable { onBack() },
+                Modifier.size(40.dp).clip(RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)).background(t.card)
+                    .border(com.liqa.app.ui.theme.BlatTokens.border, t.primary, RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius))
+                    .clickable { onBack() },
                 contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MerhabaInk, modifier = Modifier.size(20.dp))
-            }
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = t.ink, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(10.dp))
         }
         Column {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = MerhabaOnBg)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.8f))
+            Text(title, style = com.liqa.app.ui.theme.BlatType.title, color = t.ink)
+            if (subtitle != null) Text(subtitle, style = com.liqa.app.ui.theme.BlatType.small, color = t.muted)
         }
     }
 }
@@ -221,10 +189,11 @@ fun MerhabaScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: S
 /** Standard screen body: aurora canvas, padding, header, then content. */
 @Composable
 fun MerhabaScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    MerhabaCanvas {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+    val t = com.liqa.app.ui.theme.Blat.t
+    com.liqa.app.ui.theme.BlatCanvas(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = com.liqa.app.ui.theme.BlatTokens.pad, vertical = 16.dp)) {
             MerhabaScreenHeader(title, onBack, subtitle)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(com.liqa.app.ui.theme.BlatTokens.gap))
             content()
         }
     }
@@ -238,23 +207,7 @@ fun MerhabaCard(
     shadow: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    Box(modifier.fillMaxWidth().padding(end = if (shadow) 4.dp else 0.dp, bottom = if (shadow) 5.dp else 0.dp)) {
-        if (shadow) {
-            Box(Modifier.matchParentSize().offset(x = 4.dp, y = 5.dp).background(MerhabaInk, shape))
-        }
-        // Ink content colour: a card is a light surface, so default text must not inherit the canvas cream.
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides MerhabaInk,
-        ) {
-            Column(
-                Modifier.fillMaxWidth().background(container, shape)
-                    .border(if (shadow) 2.5.dp else 1.dp, MerhabaInk.copy(alpha = if (shadow) 1f else 0.25f), shape)
-                    .padding(14.dp),
-                content = content,
-            )
-        }
-    }
+    com.liqa.app.ui.theme.BlatCard(modifier = modifier, container = container, content = content)
 }
 
 /** Arabic relative time for server ISO timestamps: الآن، قبل ٥ د، قبل ساعتين، أمس، then the date. */
@@ -293,93 +246,75 @@ fun MerhabaSkeletonCard() {
 /** Segmented control: one selected pill sliding inside a rounded track. */
 @Composable
 fun MerhabaSubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    // Segmented control from the reference: a cream capsule, the active half filled in yellow.
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MerhabaCard)
-            .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        labels.forEachIndexed { i, l ->
-            val on = selected == i
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50))
-                    .background(if (on) MerhabaPrimary else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    l, fontSize = 15.sp,
-                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    color = if (on) MerhabaInk else MerhabaInk.copy(alpha = 0.6f),
-                )
-            }
-        }
-    }
+    com.liqa.app.ui.theme.BlatSegTabs(labels, selected, onSelect)
 }
 
 /** Small status pill, e.g. "صديق". */
 @Composable
 fun MerhabaBadge(text: String, color: Color = MerhabaGold) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(color).border(1.5.dp, MerhabaInk, RoundedCornerShape(50))) {
-        Text(text, color = MerhabaInk, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
-    }
+    com.liqa.app.ui.theme.BlatBadge(text, accent = color != MerhabaCard)
 }
 
 /** Section label with a small gold tick, used to organize lists and forms. */
 @Composable
 fun MerhabaSectionTitle(text: String, modifier: Modifier = Modifier, color: Color = MerhabaOnBg) {
+    val t = com.liqa.app.ui.theme.Blat.t
     Row(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(t.accent))
         Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium, color = color)
+        Text(text, style = com.liqa.app.ui.theme.BlatType.section, color = t.ink)
     }
 }
 
 /** Quick-action tile: icon in a tonal roundel above a label. */
 @Composable
 fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = MerhabaPrimary, badge: Int = 0) {
+    val t = com.liqa.app.ui.theme.Blat.t
+    val shape = RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            Surface(
-                onClick = onClick,
-                shape = RoundedCornerShape(20.dp),
-                color = tint.copy(alpha = 0.14f),
-                modifier = Modifier.size(64.dp),
-            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp)) } }
-            if (badge > 0) Box(Modifier.align(Alignment.TopStart).clip(CircleShape).background(MerhabaGold).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                Text(if (badge > 9) "9+" else badge.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A05))
+            Box(
+                Modifier.size(60.dp).clip(shape).background(t.card).border(com.liqa.app.ui.theme.BlatTokens.border, t.line, shape).clickable { onClick() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = label, tint = t.primary, modifier = Modifier.size(24.dp)) }
+            if (badge > 0) Box(Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(6.dp)).background(t.danger).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                Text(if (badge > 9) "9+" else badge.toString(), style = com.liqa.app.ui.theme.BlatType.caption, color = t.onPrimary)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = com.liqa.app.ui.theme.BlatType.caption, color = t.muted)
     }
 }
 
 /** Avatar with a thin emerald-gold gradient ring. */
 @Composable
 fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick: (() -> Unit)? = null) {
-    // Album avatars: a cream disc with an ink outline, the photo (or the initial) inside.
+    val t = com.liqa.app.ui.theme.Blat.t
+    val shape = RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)
     Box(
-        Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }).size((size + 6).dp).clip(CircleShape)
-            .background(MerhabaCard).border(2.5.dp, MerhabaInk, CircleShape).padding(3.dp),
+        Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }).size(size.dp).clip(shape)
+            .background(t.card2).border(com.liqa.app.ui.theme.BlatTokens.border, t.primary, shape),
         contentAlignment = Alignment.Center,
-    ) { Avatar(name, image, size.dp) }
+    ) {
+        if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Icon(Icons.Filled.Person, contentDescription = name, tint = t.primary, modifier = Modifier.size((size * 0.5f).dp))
+    }
 }
 
 /** Polished empty state: icon in a glow, headline, hint, optional action. */
 @Composable
 fun MerhabaEmptyState(icon: ImageVector, title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    val t = com.liqa.app.ui.theme.Blat.t
     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.size(96.dp).clip(CircleShape).background(MerhabaCard).border(2.5.dp, MerhabaInk, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(38.dp))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = MerhabaOnBg, textAlign = TextAlign.Center)
+        Box(
+            Modifier.size(88.dp).clip(RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radiusLg)).background(t.card)
+                .border(com.liqa.app.ui.theme.BlatTokens.border, t.line, RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radiusLg)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = t.primary, modifier = Modifier.size(34.dp)) }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = com.liqa.app.ui.theme.BlatType.section, color = t.ink, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.8f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(body, style = com.liqa.app.ui.theme.BlatType.small, color = t.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
             MerhabaPrimaryButton(actionLabel, onAction, modifier = Modifier.padding(horizontal = 40.dp))
@@ -402,32 +337,7 @@ fun MerhabaPulseRing(size: Int, color: Color = MerhabaPrimary) {
  */
 @Composable
 fun MerhabaNavBar(selected: String, messagesUnread: Int = 0, onSelect: (String) -> Unit) {
-    val pill = RoundedCornerShape(50)
-    val off = 1.9f
-    val on = 2.7f
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Box(Modifier.matchParentSize().offset(y = 5.dp).background(MerhabaInk, pill))
-        Row(
-            Modifier.fillMaxWidth().height(74.dp).background(MerhabaCard, pill)
-                .border(2.5.dp, MerhabaInk, pill).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            NavIcon(if (selected == "profile") NavIcons.person(on) else NavIcons.person(off), "حسابي", selected == "profile") { onSelect("profile") }
-            NavIcon(if (selected == "messages") NavIcons.mail(on) else NavIcons.mail(off), "الرسائل", selected == "messages", messagesUnread) { onSelect("messages") }
-            Box(Modifier.width(62.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(58.dp).offset(y = (-12).dp).clip(CircleShape).background(MerhabaPrimary)
-                        .border(2.5.dp, MerhabaInk, CircleShape).clickable { onSelect("home") },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(NavIcons.search(2.2f), contentDescription = "بحث", tint = MerhabaInk, modifier = Modifier.size(27.dp))
-                }
-            }
-            NavIcon(if (selected == "friends") NavIcons.face(on) else NavIcons.face(off), "الأصدقاء", selected == "friends") { onSelect("friends") }
-            NavIcon(if (selected == "posts") NavIcons.photo(on) else NavIcons.photo(off), "المنشورات", selected == "posts") { onSelect("posts") }
-        }
-    }
+    com.liqa.app.ui.theme.BlatNavBar(selected, messagesUnread, onSelect)
 }
 
 @Composable

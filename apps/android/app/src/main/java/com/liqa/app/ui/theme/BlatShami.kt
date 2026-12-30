@@ -129,6 +129,14 @@ object BlatTokens {
 
 val LocalBlat = staticCompositionLocalOf { BlatLight }
 
+/**
+ * The palette the legacy `Merhaba*` tokens read. Those tokens are plain properties with no
+ * composable context, so they cannot read [LocalBlat]; the theme writes the active palette here
+ * instead. New code reads [Blat] and never this.
+ */
+var ActiveBlat: BlatPalette = BlatLight
+    private set
+
 /** Shorthand used inside screens: `Blat.t.primary`. */
 object Blat { val t: BlatPalette @Composable get() = LocalBlat.current }
 
@@ -200,6 +208,7 @@ private fun scheme(p: BlatPalette) = if (p.dark) darkColorScheme(
 @Composable
 fun BlatShamiTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val p = if (dark) BlatDark else BlatLight
+    ActiveBlat = p
     CompositionLocalProvider(LocalBlat provides p, LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = scheme(p), typography = BlatTypography, shapes = BlatShapes, content = content)
     }

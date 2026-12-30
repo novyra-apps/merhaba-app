@@ -84,7 +84,7 @@ fun MerhabaMyProfileScreen(
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("منشوراتي وصوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+            Text("منشوراتي وصوري", style = com.liqa.app.ui.theme.BlatType.section, color = MerhabaInk, modifier = Modifier.weight(1f))
             Row(
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
                     .padding(horizontal = 14.dp),
@@ -167,9 +167,9 @@ private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphic
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (primary) Color(0xFF06251D) else MerhabaInk, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (primary) MerhabaOnPrimary else MerhabaInk, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) Color(0xFF06251D) else MerhabaInk)
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) MerhabaOnPrimary else MerhabaInk)
     }
 }
 

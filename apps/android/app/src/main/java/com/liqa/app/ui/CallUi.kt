@@ -210,7 +210,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                     Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(MerhabaDanger)
                         .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).clickable { onCancel() },
                     contentAlignment = Alignment.Center,
-                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White) }
+                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = com.liqa.app.ui.theme.Blat.t.onVideo) }
             }
             if (showTips) {
                 Spacer(Modifier.height(10.dp))

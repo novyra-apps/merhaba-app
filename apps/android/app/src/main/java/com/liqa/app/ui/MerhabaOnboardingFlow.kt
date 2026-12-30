@@ -216,7 +216,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                         }
                     },
                     enabled = canNext,
-                    colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = Color(0xFF06251D)),
+                    colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = MerhabaOnPrimary),
                     modifier = Modifier.weight(2f),
                 ) { Text(if (step < 4) "التالي" else "ابدأ") }
             }
