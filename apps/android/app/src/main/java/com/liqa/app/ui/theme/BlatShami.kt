@@ -74,6 +74,8 @@ data class BlatPalette(
     val soft: Color, val softLine: Color,
     val danger: Color, val dangerSoft: Color,
     val video: Color, val chrome: Color, val scrim: Color,
+    /** Text that sits on the camera feed. Cream in both modes: a bright scene must not eat it. */
+    val onVideo: Color, val onVideo2: Color,
     val shadow: Color, val pattern: Color,
     val dark: Boolean,
 )
@@ -88,6 +90,7 @@ val BlatLight = BlatPalette(
     soft = Color(0xFFE3EFE9), softLine = Color(0xFFB9D8CE),
     danger = Color(0xFFA33A26), dangerSoft = Color(0xFFF7DFD8),
     video = Color(0xFF20302B), chrome = Color(0xDB182621), scrim = Color(0x8C22302B),
+    onVideo = Color(0xFFFFFDF7), onVideo2 = Color(0xCCFFFDF7),
     shadow = Color(0x1A22302B), pattern = Color(0x0E0C6F66),
     dark = false,
 )
@@ -102,6 +105,7 @@ val BlatDark = BlatPalette(
     soft = Color(0xFF1F2E29), softLine = Color(0xFF34524A),
     danger = Color(0xFFE36B52), dangerSoft = Color(0xFF3B211A),
     video = Color(0xFF0B120F), chrome = Color(0xE00A110E), scrim = Color(0xA8040907),
+    onVideo = Color(0xFFFFFDF7), onVideo2 = Color(0xCCFFFDF7),
     shadow = Color(0x73000000), pattern = Color(0x112FA89A),
     dark = true,
 )

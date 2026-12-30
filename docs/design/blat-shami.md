@@ -158,3 +158,7 @@ Noto Kufi Arabic renders Latin digits with wide side bearings ("2 5"). Numerals 
 ## Navigation bar
 
 Every destination carries its own glyph above its label: account (person), messages (envelope), the raised middle action (search, on `on-primary`), friends (people), posts (list). The active destination is `primary` and bold; the others are `ink-2`, so the bar reads as one control rather than five words. The unread dot sits on the envelope instead of replacing it.
+
+## On-video tokens in Compose
+
+`BlatPalette.onVideo` (#FFFDF7) and `onVideo2` (the same at 80%) are the CSS `--on-video` / `--on-video-2` pair. They stay cream in light and dark: the call and the home feed put text straight on a camera frame, and a themed `onPrimary` would go dark in dark mode and disappear.
