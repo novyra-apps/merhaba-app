@@ -47,7 +47,7 @@ import com.liqa.app.MUserView
 import com.liqa.app.MerhabaSocial
 import com.liqa.app.apiErrorText
 import com.liqa.app.flagEmoji
-import com.liqa.app.genderMark
+import com.liqa.app.genderWord
 import com.liqa.app.reportCategory
 
 /**
@@ -114,7 +114,7 @@ fun MerhabaUserProfileScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            v.gender?.let { g -> genderMark(g).takeIf { it.isNotEmpty() }?.let { MerhabaBadge(it, MerhabaPrimary) } }
+                            v.gender?.let { g -> genderWord(g).takeIf { it.isNotEmpty() }?.let { MerhabaBadge(it, MerhabaPrimary) } }
                             v.age?.takeIf { it > 0 }?.let { MerhabaBadge("$it سنة", MerhabaCard) }
                             v.country?.takeIf { it.isNotBlank() }?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
                         }

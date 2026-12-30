@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
+import com.liqa.app.genderWord
 import com.liqa.app.ui.theme.Blat
 import com.liqa.app.ui.theme.BlatShamiTheme
 import com.liqa.app.ui.theme.BlatTokens
@@ -739,7 +740,7 @@ fun PeerProfileCard(
             Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f), textAlign = TextAlign.Center)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                peer.gender?.let { if (genderMark(it).isNotBlank()) MerhabaBadge(genderMark(it), MerhabaPrimary) }
+                peer.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
                 if (peer.age > 0) MerhabaBadge("${peer.age} سنة", MerhabaCard)
                 peer.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
             }

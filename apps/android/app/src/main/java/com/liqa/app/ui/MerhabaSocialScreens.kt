@@ -99,7 +99,7 @@ private fun sizeLabel(bytes: Int): String = if (bytes >= 1_000_000) {
 } else "${bytes / 1024} كيلو"
 
 private fun peerLine(p: MPeer): String =
-    listOfNotNull(genderMark(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { "مستخدم" }
+    listOfNotNull(genderWord(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { "مستخدم" }
 
 private fun fmtTime(iso: String): String {
     // Server sends ISO-8601 UTC. Today -> HH:MM, older -> date + time. All locale-stable.
@@ -585,7 +585,7 @@ fun MerhabaThreadScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
-                    Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderMark(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
+                    Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
                         fontSize = 12.sp, color = bt.muted)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.genderWord
 import com.liqa.app.MPost
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
@@ -63,7 +64,7 @@ fun MerhabaMyProfileScreen(
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
-                    profile.gender?.let { if (genderMark(it).isNotBlank()) MerhabaBadge(genderMark(it), MerhabaPrimary) }
+                    profile.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
                     profile.birthYear?.let { MerhabaBadge("${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it} سنة", MerhabaCard) }
                 }
                 profile.bio?.takeIf { it.isNotBlank() }?.let {

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import com.liqa.app.genderWord
 import com.liqa.app.CallWire
 import com.liqa.app.MHistory
 import com.liqa.app.flagEmoji
@@ -86,7 +87,7 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit, onOpenProfi
                             Column(Modifier.weight(1f)) {
                                 val parts = mutableListOf<String>()
                                 h.peerBirthYear?.let { val age = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it; if (age in 18..120) parts += age.toString() }
-                                h.peerGender?.let { genderMark(it).takeIf { m -> m.isNotEmpty() }?.let { m -> parts += m } }
+                                h.peerGender?.let { genderWord(it).takeIf { m -> m.isNotEmpty() }?.let { m -> parts += m } }
                                 h.peerCountry?.let { flagEmoji(it).takeIf { f -> f.isNotEmpty() }?.let { f -> parts += f } }
                                 Text((h.peerName ?: "ضيف") + if (parts.isEmpty()) "" else "، " + parts.joinToString(" "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(2.dp))
