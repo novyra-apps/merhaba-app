@@ -116,12 +116,10 @@ fun MerhabaHill(modifier: Modifier = Modifier) {
 /** Full-screen scaffold: purple canvas, confetti, the closing hill, then content. */
 @Composable
 fun MerhabaCanvas(content: @Composable BoxScope.() -> Unit) {
-    // The canvas colour comes from the Merhaba palette, not from whatever Material theme wraps the screen.
-    Box(Modifier.fillMaxSize().background(MerhabaBg)) {
-        MerhabaConfetti()
-        MerhabaHill(Modifier.align(Alignment.BottomCenter))
-        content()
-    }
+    // One canvas for the whole app: the «بلاط شامي» ground. The old hill and confetti are gone with
+    // the album design; a screen never paints its own background colour.
+    val t = com.liqa.app.ui.theme.Blat.t
+    Box(Modifier.fillMaxSize().background(t.bg)) { content() }
 }
 
 /** Frosted card for content that floats over the aurora or video. */
