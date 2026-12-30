@@ -431,7 +431,7 @@ fun CallChrome(
                                 )
                             )
                             Text(
-                                text = "الملف الشخصي ‹",
+                                text = "الملف الشخصي",
                                 color = p.onVideo2,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
