@@ -3,6 +3,7 @@ package com.liqa.app.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
@@ -85,14 +86,22 @@ object MIcons {
     }
 
     val Gift: ImageVector by lazy {
-        builder().path(fill = SolidColor(Color.White)) {
-            moveTo(4f, 9f); horizontalLineToRelative(16f); verticalLineToRelative(9f); arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, 2f)
-            horizontalLineTo(6f); arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, -2f); close()
-            moveTo(3f, 6f); horizontalLineToRelative(18f); arcToRelative(1f, 1f, 0f, isMoreThanHalf = false, isPositiveArc = true, 1f, 1f)
-            verticalLineToRelative(3f); horizontalLineTo(2f); verticalLineTo(7f); arcToRelative(1f, 1f, 0f, isMoreThanHalf = false, isPositiveArc = true, 1f, -1f); close()
-        }.path(fill = SolidColor(Color(0x55000000))) {
-            moveTo(11f, 6f); horizontalLineToRelative(2f); verticalLineToRelative(14f); horizontalLineToRelative(-2f); close()
-        }.build()
+        builder()
+            // Lid and body are split by a gap: the gap is the ribbon, so it reads as a present and
+            // not as a drawer even at 21 dp in one colour.
+            .path(fill = SolidColor(Color.White)) {
+                moveTo(3f, 7f); horizontalLineTo(10.6f); verticalLineTo(10f); horizontalLineTo(3f); close()
+                moveTo(13.4f, 7f); horizontalLineTo(21f); verticalLineTo(10f); horizontalLineTo(13.4f); close()
+                moveTo(4f, 11.5f); horizontalLineTo(10.6f); verticalLineTo(20.5f); horizontalLineTo(4f); close()
+                moveTo(13.4f, 11.5f); horizontalLineTo(20f); verticalLineTo(20.5f); horizontalLineTo(13.4f); close()
+                // The bow.
+                moveTo(7.4f, 4.6f)
+                arcToRelative(2.1f, 2.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, 4.2f, 0f)
+                arcToRelative(2.1f, 2.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, -4.2f, 0f); close()
+                moveTo(12.4f, 4.6f)
+                arcToRelative(2.1f, 2.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, 4.2f, 0f)
+                arcToRelative(2.1f, 2.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, -4.2f, 0f); close()
+            }.build()
     }
 
     val Flag: ImageVector by lazy {
@@ -103,10 +112,15 @@ object MIcons {
     }
 
     val Flip: ImageVector by lazy {
-        builder().path(fill = SolidColor(Color.White)) {
-            moveTo(7f, 7f); arcToRelative(7f, 7f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 3f)
-            lineToRelative(2f, -2f); verticalLineToRelative(6f); horizontalLineToRelative(-6f); lineToRelative(2.5f, -2.5f)
-            arcToRelative(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, -9.5f, -2.5f); close()
+        // A camera with two opposing arrows: this button switches camera, so it must not look like
+        // a reload arrow and must not look like a heart.
+        builder().path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(3f, 10f); lineTo(7f, 10f); lineTo(8.4f, 7.6f); lineTo(15.6f, 7.6f); lineTo(17f, 10f)
+            lineTo(21f, 10f); lineTo(21f, 19f); lineTo(3f, 19f); close()
+            moveTo(8f, 13.2f); lineTo(16f, 13.2f)
+            moveTo(14.2f, 11.4f); lineTo(16f, 13.2f); lineTo(14.2f, 15f)
+            moveTo(16f, 16.6f); lineTo(8f, 16.6f)
+            moveTo(9.8f, 14.8f); lineTo(8f, 16.6f); lineTo(9.8f, 18.4f)
         }.build()
     }
 

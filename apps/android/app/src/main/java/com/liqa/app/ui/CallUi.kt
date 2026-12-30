@@ -110,7 +110,8 @@ fun peerHeadline(peer: PeerInfo, fallbackName: String): String {
     val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
     val parts = mutableListOf<String>()
     if (peer.age > 0) parts += "${peer.age} سنة"
-    genderMark(peer.gender).takeIf { it.isNotEmpty() }?.let { parts += it }
+    // A word, not the ♀/♂ glyph: the Arabic font has no such glyph and renders an empty box.
+    when (peer.gender) { "female" -> parts += "أنثى"; "male" -> parts += "ذكر" }
     flagEmoji(peer.country).takeIf { it.isNotEmpty() }?.let { parts += it }
     return if (parts.isEmpty()) name else name + " · " + parts.joinToString(" · ")
 }
@@ -431,7 +432,7 @@ fun CallChrome(
                             )
                             Text(
                                 text = "الملف الشخصي ‹",
-                                color = p.primary,
+                                color = p.onVideo2,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 style = androidx.compose.ui.text.TextStyle(
