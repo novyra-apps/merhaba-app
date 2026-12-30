@@ -132,6 +132,27 @@ object MIcons {
         }.build()
     }
 
+    /** A paper plane: the send action, pointing the way the layout runs. */
+    val Send: ImageVector by lazy {
+        builder().path(fill = SolidColor(Color.White)) {
+            moveTo(3f, 20f); lineTo(21f, 12f); lineTo(3f, 4f); lineTo(3f, 10.4f)
+            lineTo(14f, 12f); lineTo(3f, 13.6f); close()
+        }.build()
+    }
+
+    /** A globe: the translation switch, so it is never mistaken for the messages icon. */
+    val Translate: ImageVector by lazy {
+        builder().path(stroke = SolidColor(Color.White), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
+            moveTo(3f, 12f)
+            arcToRelative(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, 18f, 0f)
+            arcToRelative(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, -18f, 0f)
+            moveTo(3.4f, 9f); lineTo(20.6f, 9f)
+            moveTo(3.4f, 15f); lineTo(20.6f, 15f)
+            moveTo(12f, 3f); arcToRelative(5.5f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, 18f)
+            arcToRelative(5.5f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, -18f)
+        }.build()
+    }
+
     val Close: ImageVector by lazy {
         builder().path(stroke = SolidColor(Color.White), strokeLineWidth = 2.6f, strokeLineCap = StrokeCap.Round) {
             moveTo(6f, 6f); lineToRelative(12f, 12f)

@@ -592,7 +592,7 @@ fun MerhabaThreadScreen(
                 IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = "مكالمة", tint = bt.ink) }
                 IconButton(onClick = { social.toggleAutoTranslate() }) {
                     Icon(
-                        if (social.autoTranslate) Icons.Filled.Check else MIcons.Chat,
+                        if (social.autoTranslate) Icons.Filled.Check else MIcons.Translate,
                         contentDescription = "ترجمة تلقائية",
                         tint = if (social.autoTranslate) bt.primary else bt.ink.copy(alpha = 0.7f),
                     )
@@ -717,7 +717,7 @@ fun MerhabaThreadScreen(
                         .border(2.dp, bt.ink, androidx.compose.foundation.shape.CircleShape)
                         .clickable(enabled = text.isNotBlank()) { view2.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); social.send(text); text = "" },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = bt.ink.copy(alpha = if (text.isNotBlank()) 1f else 0.4f), modifier = Modifier.size(20.dp)) }
+                ) { Icon(MIcons.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) bt.onPrimary else bt.ink.copy(alpha = 0.45f), modifier = Modifier.size(20.dp)) }
             }
         }
     }
