@@ -192,16 +192,24 @@ private val BlatShapes = Shapes(
 
 private fun scheme(p: BlatPalette) = if (p.dark) darkColorScheme(
     primary = p.primary, onPrimary = p.onPrimary,
+    primaryContainer = p.soft, onPrimaryContainer = p.ink,
+    secondary = p.accent, onSecondary = p.onVideo,
+    secondaryContainer = p.soft, onSecondaryContainer = p.ink,
+    tertiary = p.primaryDeep, onTertiary = p.onPrimary,
     background = p.bg, onBackground = p.ink,
     surface = p.card, onSurface = p.ink,
     surfaceVariant = p.card2, onSurfaceVariant = p.muted,
-    outline = p.line2, error = p.danger, onError = Color(0xFFFFF8F3),
+    outline = p.line2, outlineVariant = p.line, error = p.danger, onError = Color(0xFFFFF8F3),
 ) else lightColorScheme(
     primary = p.primary, onPrimary = p.onPrimary,
+    primaryContainer = p.soft, onPrimaryContainer = p.ink,
+    secondary = p.accent, onSecondary = p.onVideo,
+    secondaryContainer = p.soft, onSecondaryContainer = p.ink,
+    tertiary = p.primaryDeep, onTertiary = p.onPrimary,
     background = p.bg, onBackground = p.ink,
     surface = p.card, onSurface = p.ink,
     surfaceVariant = p.card2, onSurfaceVariant = p.muted,
-    outline = p.line2, error = p.danger, onError = Color(0xFFFFF8F3),
+    outline = p.line2, outlineVariant = p.line, error = p.danger, onError = Color(0xFFFFF8F3),
 )
 
 /** Wrap the whole app. [dark] defaults to the system setting; the app can also force it. */
