@@ -25,6 +25,9 @@ import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
 import { RateLimiter, configureUserLimit } from './ratelimit.js';
 import { recordLog } from './logbuf.js';
+import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import { ACCESS_TTL_SECONDS, hashToken, newRefreshToken, signAccess } from './tokens.js';
 
 export interface Deps { db: Db; google: GoogleVerifier }
 
@@ -88,6 +91,23 @@ export function buildApp(cfg: Config, deps?: Deps) {
         .header('Access-Control-Allow-Headers', 'content-type, authorization')
         .header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') return reply.status(204).send();
+    });
+  }
+  // The internal test client signs in here instead of Google. Off unless both variables are set, and
+  // it can only ever mint a token for the one test account named in DEV_TEST_USER_ID.
+  if (deps && cfg.DEV_TOKEN_SECRET && cfg.DEV_TEST_USER_ID) {
+    const devUser = cfg.DEV_TEST_USER_ID;
+    app.post('/v1/dev/token', async (req, reply) => {
+      const b = z.object({ secret: z.string().min(1) }).safeParse(req.body);
+      if (!b.success || b.data.secret !== cfg.DEV_TOKEN_SECRET) {
+        return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
+      }
+      const u = (await deps.db.query("SELECT id FROM users WHERE id=$1 AND account_status='active'", [devUser])).rows[0];
+      if (!u) return reply.status(404).send({ ok: false, error: { code: 'not_found', message: 'Test account missing' } });
+      const refresh = newRefreshToken();
+      await deps.db.query('INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1,$2,$3, now() + interval \'7 days\')',
+        [devUser, hashToken(refresh), randomUUID()]);
+      return { ok: true, data: { accessToken: await signAccess(cfg.JWT_SECRET as string, devUser), refreshToken: refresh, expiresIn: ACCESS_TTL_SECONDS } };
     });
   }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));

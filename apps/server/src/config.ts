@@ -12,6 +12,10 @@ const schema = z.object({
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).optional(),
   /** Google accounts allowed into the web console, comma separated. Defaults to the owner's own account. */
   ADMIN_EMAILS: z.string().optional(),
+  /** Secret the internal test client sends to /v1/dev/token. Unset (the default) leaves that route out entirely. */
+  DEV_TOKEN_SECRET: z.string().min(16).optional(),
+  /** The only account /v1/dev/token can ever mint a token for. Set together with DEV_TOKEN_SECRET. */
+  DEV_TEST_USER_ID: z.string().uuid().optional(),
   /** Browser origins allowed to call the API cross-origin, comma separated. Empty (the default) sends no CORS headers at all. */
   CORS_ORIGINS: z.string().optional(),
   /** Set to true only behind a reverse proxy you control, so the client IP comes from X-Forwarded-For. */
