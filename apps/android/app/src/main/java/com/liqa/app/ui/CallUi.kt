@@ -479,7 +479,7 @@ fun CallChrome(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         RoundAction(MIcons.Flag, "إبلاغ", onReport, p.danger)
-                        RoundAction(MIcons.Flip, "قلب", onFlip, p.onVideo)
+                        RoundAction(MIcons.Flip, "تبديل", onFlip, p.onVideo)
                         if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
                     }
                 }
