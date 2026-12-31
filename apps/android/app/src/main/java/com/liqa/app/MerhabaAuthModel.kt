@@ -36,6 +36,8 @@ fun mMessage(code: String) = when (code) {
 class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     var state by mutableStateOf<MState>(if (api.signedIn) MState.Busy else MState.SignedOut); private set
     var error by mutableStateOf<String?>(null); private set
+    /** Shown on the sign-in screen after a deliberate sign-out or deletion. Not an error. */
+    var notice by mutableStateOf<String?>(null); private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -179,7 +181,10 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     fun deleteAccount() {
         safe("delete") {
             when (val r = api.deleteMe()) {
-                is Api.Ok -> onMain { state = MState.SignedOut }
+                is Api.Ok -> onMain {
+                    notice = "حُذف حسابك. عندك 14 يوماً ترجع إذا سجّلت الدخول بجوجل بنفس الحساب، وبعدها تُمسح بياناتك نهائياً."
+                    state = MState.SignedOut
+                }
                 is Api.Err -> onMain { error = mMessage(r.error) }
             }
         }

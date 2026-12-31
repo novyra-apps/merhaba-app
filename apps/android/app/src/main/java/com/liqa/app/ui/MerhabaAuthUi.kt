@@ -28,7 +28,7 @@ import org.json.JSONObject
 
 /** Google-only sign-in with the 18+ declaration. The button stays disabled until the box is ticked. */
 @Composable
-fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean) -> Unit) {
+fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, onGoogle: (age18: Boolean) -> Unit) {
     var age by remember { mutableStateOf(false) }
     MerhabaCanvas {
         Column(
@@ -68,6 +68,10 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(error, color = MerhabaDanger, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+                }
+                if (notice != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(notice, color = MerhabaPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -128,6 +132,8 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
     var gender by remember { mutableStateOf(profile.gender) }
     var visible by remember { mutableStateOf(profile.genderVisible) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var pickCountry by remember { mutableStateOf(false) }
+    var pickLang by remember { mutableStateOf(false) }
     val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
     MerhabaCanvas {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -157,12 +163,14 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             // The form lives on a cream card: text fields are transparent, so they need a light surface.
             MerhabaCard {
             MerhabaSectionTitle("معلومات أساسية", color = MerhabaInk)
-            OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(bio, { bio = it.take(280) }, label = { Text("نبذة (اختياري)") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, modifier = Modifier.fillMaxWidth())
+            MerhabaFieldLabel("الاسم")
+            OutlinedTextField(name, { name = it.take(40) }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth())
+            MerhabaFieldLabel("نبذة (اختياري)")
+            OutlinedTextField(bio, { bio = it.take(280) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, modifier = Modifier.fillMaxWidth())
             MerhabaSectionTitle("الموقع واللغة", color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(country, { country = it.take(2).uppercase() }, label = { Text("البلد (TR)") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(language, { language = it.take(3).lowercase() }, label = { Text("اللغة (ar)") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { pickCountry = true }, modifier = Modifier.weight(1f)) { Text(if (country.isBlank()) "اختر البلد" else countryName(country)) }
+                OutlinedButton(onClick = { pickLang = true }, modifier = Modifier.weight(1f)) { Text(if (language.isBlank()) "اختر اللغة" else langName(language)) }
             }
             MerhabaSectionTitle("الجنس والخصوصية", color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,7 +186,8 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
                 Switch(checked = visible, onCheckedChange = { visible = it }, colors = SwitchDefaults.colors(checkedTrackColor = MerhabaPrimary))
             }
             MerhabaSectionTitle("الاهتمامات", color = MerhabaInk)
-            OutlinedTextField(interests, { interests = it.take(200) }, label = { Text("الاهتمامات (مفصولة بفاصلة)") }, leadingIcon = { Icon(Icons.Filled.Star, null) }, modifier = Modifier.fillMaxWidth())
+            MerhabaFieldLabel("الاهتمامات (مفصولة بفاصلة)")
+            OutlinedTextField(interests, { interests = it.take(200) }, leadingIcon = { Icon(Icons.Filled.Star, null) }, modifier = Modifier.fillMaxWidth())
             }
             if (error != null) Text(error, color = MerhabaDanger, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
@@ -198,8 +207,16 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             Spacer(Modifier.height(20.dp))
         }
     }
+    if (pickCountry) SinglePickDialog("اختر بلدك", com.liqa.app.LocaleInference.countries(), country, { country = it; pickCountry = false }, { pickCountry = false })
+    if (pickLang) SinglePickDialog("اختر لغتك", com.liqa.app.LocaleInference.CommonLanguages.map { it to langName(it) }, language, { language = it; pickLang = false }, { pickLang = false })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
         title = { Text("حذف الحساب؟") }, text = { Text("سيتوقف حسابك فوراً. عندك 14 يوماً ليرجع إذا سجّلت الدخول بجوجل، وبعدها تُمسح بياناتك نهائياً.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("احذف") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
+}
+
+/** Small caption above a field. The outlined fields here are drawn with no floating label, because the Arabic font's tall line box clips it. */
+@Composable
+fun MerhabaFieldLabel(text: String) {
+    Text(text, fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.62f), modifier = Modifier.padding(top = 2.dp))
 }

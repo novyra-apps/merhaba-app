@@ -56,6 +56,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import com.liqa.app.genderWord
+import com.liqa.app.ui.theme.Blat
+import com.liqa.app.ui.theme.BlatShamiTheme
+import com.liqa.app.ui.theme.BlatTokens
+import com.liqa.app.ui.theme.BlatType
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -63,6 +69,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,7 +90,7 @@ import com.liqa.app.genderMark
 /** Seconds of "connecting" after which the call screen offers to skip to someone else. */
 const val SLOW_CALL_SECONDS = 15
 
-val ReportReasons = listOf("محتوى مخالف", "تحرش أو إساءة", "قاصر", "احتيال", "سبب آخر")
+val ReportReasons = listOf("محتوى مخالف", "تحرش أو إساءة", "انتحال", "قاصر", "احتيال", "سبب آخر")
 
 fun callOverlayTitle(phase: CallPhase, peerName: String): String? = when (phase) {
     CallPhase.Connected -> null
@@ -101,7 +111,8 @@ fun peerHeadline(peer: PeerInfo, fallbackName: String): String {
     val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
     val parts = mutableListOf<String>()
     if (peer.age > 0) parts += "${peer.age} سنة"
-    genderMark(peer.gender).takeIf { it.isNotEmpty() }?.let { parts += it }
+    // A word, not the ♀/♂ glyph: the Arabic font has no such glyph and renders an empty box.
+    when (peer.gender) { "female" -> parts += "أنثى"; "male" -> parts += "ذكر" }
     flagEmoji(peer.country).takeIf { it.isNotEmpty() }?.let { parts += it }
     return if (parts.isEmpty()) name else name + " · " + parts.joinToString(" · ")
 }
@@ -200,7 +211,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                     Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(MerhabaDanger)
                         .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).clickable { onCancel() },
                     contentAlignment = Alignment.Center,
-                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White) }
+                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = com.liqa.app.ui.theme.Blat.t.onVideo) }
             }
             if (showTips) {
                 Spacer(Modifier.height(10.dp))
@@ -243,26 +254,58 @@ private fun Pill(label: String, dot: Color? = null) {
 }
 
 
+/** The person on the call, in the tile language: a translucent cream tile with the one border. */
 @Composable
-private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, tint: Color = Color(0x990F172A), size: Int = 50, badge: Int = 0, testTag: String = "", labelColor: Color = Color.White) {
-    val iconTint = if (tint == MerhabaCard) MerhabaInk else Color.White
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(2.dp)) {
+private fun CallAvatar(name: String, image: ImageBitmap?, size: Dp) {
+    val p = Blat.t
+    val shape = RoundedCornerShape(BlatTokens.radius)
+    Box(
+        Modifier.size(size).clip(shape).background(p.onVideo.copy(alpha = 0.16f))
+            .border(BlatTokens.border, p.onVideo.copy(alpha = 0.75f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Icon(Icons.Filled.Person, contentDescription = name, tint = p.onVideo, modifier = Modifier.size(size * 0.55f))
+    }
+}
+
+@Composable
+private fun RoundAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = Color.Unspecified,
+    size: Int = 46,
+    badge: Int = 0,
+    testTag: String = "",
+    labelColor: Color = Color.Unspecified,
+    filled: Boolean = false,
+) {
+    val p = Blat.t
+    // A side action is a chrome tile with a tinted glyph; a filled one paints the tint and puts the
+    // glyph in on-video, which is how the design marks "next" and "leave".
+    val glyph = if (filled) p.onVideo else if (tint == Color.Unspecified) p.onVideo else tint
+    val panel = if (filled) (if (tint == Color.Unspecified) p.primary else tint) else p.chrome
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(2.dp).then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier)) {
         Box(contentAlignment = Alignment.TopEnd) {
             Box(
-                Modifier
-                    .size(size.dp)
-                    .clip(CircleShape)
-                    .background(tint)
-                    .border(1.5.dp, Color(0x33FFFFFF), CircleShape),
-                contentAlignment = Alignment.Center
+                Modifier.size(size.dp).clip(RoundedCornerShape(BlatTokens.radius)).background(panel)
+                    .border(BlatTokens.border, p.onVideo.copy(alpha = 0.28f), RoundedCornerShape(BlatTokens.radius)),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size((size * 0.46f).dp))
+                Icon(icon, contentDescription = label, tint = glyph, modifier = Modifier.size((size * 0.46f).dp))
             }
-            if (badge > 0) Box(Modifier.size(18.dp).clip(CircleShape).background(MerhabaDanger).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Text(if (badge > 9) "9+" else badge.toString(), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
-            }
+            if (badge > 0) Box(
+                Modifier.size(18.dp).clip(CircleShape).background(p.danger).border(1.dp, p.onVideo, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (badge > 9) "9+" else badge.toString(), style = BlatType.caption, color = p.onVideo) }
         }
-        Text(label, fontSize = 11.sp, color = labelColor, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            label,
+            style = BlatType.caption.copy(fontWeight = FontWeight.Bold),
+            color = if (labelColor == Color.Unspecified) p.onVideo2 else labelColor,
+            maxLines = 1, modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
@@ -311,19 +354,22 @@ fun CallChrome(
     onFilter: (com.liqa.app.MFilter) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
+    // The call is drawn over video: the palette supplies the chrome, the scrim and the on-video text.
+    BlatShamiTheme {
+    val p = Blat.t
         // The other person fills the screen behind the chrome.
         if (phase == CallPhase.Connected && remoteCamOn) remote()
-        else Box(Modifier.fillMaxSize().background(MerhabaBg), contentAlignment = Alignment.Center) {
+        else Box(Modifier.fillMaxSize().background(p.video), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
                 if (phase == CallPhase.Connected) {
-                    Avatar(peer.name.ifBlank { peerName }, peerAvatar, size = 96.dp)
+                    CallAvatar(peer.name.ifBlank { peerName }, peerAvatar, size = 96.dp)
                     Spacer(Modifier.height(12.dp))
-                    Text("الكاميرا مطفأة", color = MerhabaMuted, fontSize = 13.sp)
+                    Text("الكاميرا مطفأة", color = p.muted, fontSize = 13.sp)
                 } else {
-                    if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = MerhabaPrimary, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
+                    if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = p.primary, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.height(12.dp))
-                    Text(callOverlayTitle(phase, peerName) ?: "", color = MerhabaOnBg, fontSize = 15.sp, textAlign = TextAlign.Center)
-                    callOverlayHint(phase, slow)?.let { Text(it, color = MerhabaOnBg.copy(alpha = 0.85f), fontSize = 12.sp, textAlign = TextAlign.Center) }
+                    Text(callOverlayTitle(phase, peerName) ?: "", color = p.onVideo, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    callOverlayHint(phase, slow)?.let { Text(it, color = p.onVideo.copy(alpha = 0.85f), fontSize = 12.sp, textAlign = TextAlign.Center) }
                 }
             }
         }
@@ -334,8 +380,8 @@ fun CallChrome(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x66000000), 0.30f to Color.Transparent,
-                    0.70f to Color.Transparent, 1f to Color(0x73000000),
+                    0f to p.chrome.copy(alpha = 0.45f), 0.30f to Color.Transparent,
+                    0.70f to Color.Transparent, 1f to p.chrome,
                 ),
             ),
         )
@@ -347,14 +393,14 @@ fun CallChrome(
                         Modifier
                             .size(width = 110.dp, height = 150.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xCC0F172A))
-                            .border(1.5.dp, Color(0x44FFFFFF), RoundedCornerShape(20.dp))
+                            .background(p.chrome)
+                            .border(1.5.dp, p.onVideo.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                     ) {
                         if (camOn) {
                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))) { selfView() }
                         } else {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("كاميراك مطفأة", color = Color.LightGray, fontSize = 11.sp, textAlign = TextAlign.Center)
+                                Text("كاميراك مطفأة", color = p.onVideo2, fontSize = 11.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -373,11 +419,11 @@ fun CallChrome(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.clickable(onClick = onProfile)
                     ) {
-                        Avatar(peer.name.ifBlank { peerName }, peerAvatar, size = 42.dp)
+                        CallAvatar(peer.name.ifBlank { peerName }, peerAvatar, size = 42.dp)
                         Column {
                             Text(
                                 text = peerHeadline(peer, peerName),
-                                color = Color.White,
+                                color = p.onVideo,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -386,8 +432,8 @@ fun CallChrome(
                                 )
                             )
                             Text(
-                                text = "الملف الشخصي ‹",
-                                color = MerhabaPrimary,
+                                text = "الملف الشخصي",
+                                color = p.onVideo2,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 style = androidx.compose.ui.text.TextStyle(
@@ -399,19 +445,19 @@ fun CallChrome(
 
                     if (phase == CallPhase.Connected) {
                         Surface(
-                            color = Color(0x990F172A),
+                            color = p.chrome,
                             shape = RoundedCornerShape(50),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF))
+                            border = androidx.compose.foundation.BorderStroke(1.dp, p.onVideo.copy(alpha = 0.22f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(7.dp).clip(CircleShape).background(MerhabaDanger))
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(p.danger))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60),
-                                    color = MerhabaGold,
+                                    color = p.accent,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -426,23 +472,23 @@ fun CallChrome(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         when (friendStatus) {
-                            "friends" -> RoundAction(MIcons.Heart, "صديق", {}, MerhabaGold)
-                            "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, MerhabaMuted)
-                            else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, MerhabaPrimary)
+                            "friends" -> RoundAction(MIcons.Heart, "صديق", {}, p.accent)
+                            "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, p.muted)
+                            else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, p.primary)
                         }
-                        RoundAction(MIcons.Gift, "هدية", onGift, Color(0x990F172A))
+                        RoundAction(MIcons.Gift, "هدية", onGift, p.onVideo)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        RoundAction(MIcons.Flag, "إبلاغ", onReport, Color(0xE6B3263E))
-                        RoundAction(MIcons.Flip, "قلب", onFlip, Color(0x990F172A))
-                        if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) MerhabaPrimary else Color(0x990F172A))
+                        RoundAction(MIcons.Flag, "إبلاغ", onReport, p.danger)
+                        RoundAction(MIcons.Flip, "تبديل", onFlip, p.onVideo)
+                        if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
                     }
                 }
 
                 Spacer(Modifier.weight(1f))
 
-                if (notice != null) Surface(color = Color(0xEE0F172A), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, MerhabaGold), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    Text(notice, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                if (notice != null) Surface(color = p.chrome, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.accent), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Text(notice, color = p.onVideo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                 }
 
                 // Automatic floating chat bubbles over video
@@ -452,29 +498,29 @@ fun CallChrome(
                     QuickChatBar(onSendChat, onChat)
                 }
 
-                if (showFilters) Surface(color = Color(0xEE0F172A), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0x33FFFFFF)), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                if (showFilters) Surface(color = p.chrome, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.onVideo.copy(alpha = 0.22f)), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                     Row(Modifier.padding(8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         com.liqa.app.MFilter.values().forEach { f ->
                             val selected = f == filter
                             Surface(
-                                color = if (selected) MerhabaPrimary else Color(0x33FFFFFF),
+                                color = if (selected) p.primary else p.onVideo.copy(alpha = 0.22f),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.clickable { onFilter(f) }
                             ) {
-                                Text(f.label, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                Text(f.label, color = p.onVideo, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                             }
                         }
                     }
                 }
 
                 // Bottom control bar
-                Surface(color = Color(0xEE0F172A), shape = RoundedCornerShape(32.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0x33FFFFFF)), shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(color = p.chrome, shape = RoundedCornerShape(32.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.onVideo.copy(alpha = 0.22f)), shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        RoundAction(MIcons.Next, "التالي", onNext, MerhabaGold, size = 56, labelColor = Color.White)
-                        RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) "كاميرا" else "إيقاف", onCam, if (camOn) Color(0x990F172A) else Color(0xE6B3263E), labelColor = Color.White)
-                        RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) "مايك" else "كتم", onMic, if (micOn) Color(0x990F172A) else Color(0xE6B3263E), labelColor = Color.White)
-                        RoundAction(MIcons.Chat, "محادثة", onChat, if (chatOpen) MerhabaPrimary else Color(0x990F172A), badge = chatUnread, labelColor = Color.White)
-                        RoundAction(MIcons.Close, "خروج", onEnd, MerhabaDanger, labelColor = Color.White)
+                        RoundAction(MIcons.Next, "التالي", onNext, p.accent, size = 56, labelColor = p.onVideo, filled = true)
+                        RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) "كاميرا" else "إيقاف", onCam, if (camOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !camOn)
+                        RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) "مايك" else "كتم", onMic, if (micOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !micOn)
+                        RoundAction(MIcons.Chat, "محادثة", onChat, if (chatOpen) p.primary else p.onVideo, badge = chatUnread, labelColor = p.onVideo, filled = chatOpen)
+                        RoundAction(MIcons.Close, "خروج", onEnd, p.danger, labelColor = p.onVideo, filled = true)
                     }
                 }
             }
@@ -482,6 +528,7 @@ fun CallChrome(
             hearts.forEach { key(it.id) { HeartFloat(it) } }
             gift?.let { GiftAnimation(it) }
         }
+    }
     }
 
     @Composable
@@ -502,6 +549,7 @@ fun CallChrome(
 
     @Composable
     private fun FloatingChatBubbles(chat: List<ChatLine>, translations: Map<Long, String>, modifier: Modifier = Modifier) {
+        val p = Blat.t
         // Keyed on the list itself: past 200 lines the size stops changing and the bubbles went stale.
         val recent = remember(chat) { chat.takeLast(3) }
         if (recent.isEmpty()) return
@@ -515,28 +563,28 @@ fun CallChrome(
             recent.forEach { m ->
                 key(m.id) {
                     Surface(
-                        color = Color(0xDD0F172A),
+                        color = p.chrome,
                         shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, p.onVideo.copy(alpha = 0.22f))
                     ) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (m.mine) "أنت: " else "الشريك: ",
-                                    color = if (m.mine) MerhabaPrimary else MerhabaGold,
+                                    color = if (m.mine) p.primary else p.accent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = m.text,
-                                    color = Color.White,
+                                    color = p.onVideo,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
                             // The translation under the original, small: the call overlay has no room for more.
                             translations[m.id]?.let { tr ->
-                                Text(tr, color = Color(0xFFB9C3D6), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                                Text(tr, color = p.onVideo2, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
                     }
@@ -547,11 +595,12 @@ fun CallChrome(
 
     @Composable
     private fun QuickChatBar(onSend: (String) -> Unit, onClose: () -> Unit) {
+        val p = Blat.t
         var text by remember { mutableStateOf("") }
         Surface(
-            color = Color(0xEE0F172A),
+            color = p.chrome,
             shape = RoundedCornerShape(26.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, p.onVideo.copy(alpha = 0.22f)),
             shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
@@ -563,14 +612,14 @@ fun CallChrome(
                     value = text,
                     onValueChange = { text = it.take(CallWire.MAX_CHAT) },
                     singleLine = true,
-                    placeholder = { Text("اكتب رسالة...", fontSize = 13.sp, color = Color(0x99FFFFFF)) },
+                    placeholder = { Text("اكتب رسالة...", fontSize = 13.sp, color = p.onVideo2) },
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0x33FFFFFF),
-                        unfocusedContainerColor = Color(0x22FFFFFF),
-                        focusedBorderColor = MerhabaPrimary,
+                        focusedTextColor = p.onVideo,
+                        unfocusedTextColor = p.onVideo,
+                        focusedContainerColor = p.onVideo.copy(alpha = 0.22f),
+                        unfocusedContainerColor = p.onVideo.copy(alpha = 0.12f),
+                        focusedBorderColor = p.primary,
                         unfocusedBorderColor = Color.Transparent
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -591,11 +640,11 @@ fun CallChrome(
                         }
                     },
                     shape = RoundedCornerShape(20.dp),
-                    color = MerhabaPrimary
+                    color = p.primary
                 ) {
                     Text(
                         "إرسال",
-                        color = Color(0xFF06251D),
+                        color = p.onPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -603,7 +652,7 @@ fun CallChrome(
                 }
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = Color.White)
+                    Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = p.onVideo)
                 }
             }
         }
@@ -657,12 +706,13 @@ fun PeerProfileDialog(
     onMessage: (() -> Unit)? = null,
     onBlock: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MerhabaCard,
         title = null,
-        text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock) },
+        text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock, onOpenProfile) },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = MerhabaInk) } },
     )
@@ -678,6 +728,7 @@ fun PeerProfileCard(
     onFriend: () -> Unit,
     onMessage: (() -> Unit)? = null,
     onBlock: () -> Unit,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
     val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -689,7 +740,7 @@ fun PeerProfileCard(
             Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f), textAlign = TextAlign.Center)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                peer.gender?.let { if (genderMark(it).isNotBlank()) MerhabaBadge(genderMark(it), MerhabaPrimary) }
+                peer.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
                 if (peer.age > 0) MerhabaBadge("${peer.age} سنة", MerhabaCard)
                 peer.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
             }
@@ -715,6 +766,10 @@ fun PeerProfileCard(
             if (onMessage != null && friendStatus == "friends") {
                 OutlinedButton(onClick = onMessage, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
             }
+        }
+        // The full page has the posts, the report and the block in one place; this card is only the call summary.
+        if (onOpenProfile != null) {
+            TextButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text("عرض الملف الكامل", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
         }
         TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
     }

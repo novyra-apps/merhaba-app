@@ -66,16 +66,48 @@ export function adminRoutes(app: FastifyInstance, db: Db, secret: string) {
       (SELECT count(*)::int FROM user_sanctions WHERE user_id=$1) sanctions`, [r.reported_user_id])).rows[0];
     const showReporter = hasPermission(a.perms, 'users.read');      // reporter identity is limited to roles that may read user data
     return { ok: true, data: { session: ses ? { status: ses.status, startedAt: ses.started_at, endedAt: ses.ended_at, endReason: ses.termination_reason } : null,
-      reportedHistory: { reportsAgainst: hist.reports_against, sanctions: hist.sanctions }, id: r.id, reference: r.reference, category: r.category, description: r.description, status: r.status, priority: r.priority, sessionId: r.session_id, reporter: showReporter ? { id: r.reporter_id, displayName: r.reporter_name } : null, reported: { id: r.reported_user_id, displayName: r.reported_name }, createdAt: r.created_at, resolvedAt: r.resolved_at } };
+      reportedHistory: { reportsAgainst: hist.reports_against, sanctions: hist.sanctions }, hasEvidence: Boolean(r.evidence), evidenceAt: r.evidence_at ?? null, id: r.id, reference: r.reference, category: r.category, description: r.description, status: r.status, priority: r.priority, sessionId: r.session_id, reporter: showReporter ? { id: r.reporter_id, displayName: r.reporter_name } : null, reported: { id: r.reported_user_id, displayName: r.reported_name }, createdAt: r.created_at, resolvedAt: r.resolved_at } };
   });
+  /** The frame the reporter sent with the report. Reading it is logged like reading the report. */
+  app.get<{ Params: { id: string } }>('/v1/admin/reports/:id/frame', async (req, reply) => {
+    const a = await need(req, reply, 'reports.read'); if (!a) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const r = (await db.query('SELECT evidence, evidence_mime FROM reports WHERE id=$1', [req.params.id])).rows[0];
+    if (!r?.evidence) return fail(reply, 404, 'no_evidence', 'This report has no frame');
+    await audit(a, 'report_evidence_viewed', 'report', req.params.id, {}, req);
+    const body = Buffer.isBuffer(r.evidence) ? r.evidence : Buffer.from(r.evidence);
+    return reply.header('Cache-Control', 'no-store').type(r.evidence_mime || 'image/jpeg').send(body);
+  });
+
+  // Everything that happened to one report, in order: the audit trail plus the moderators' notes.
+  app.get<{ Params: { id: string } }>('/v1/admin/reports/:id/history', async (req, reply) => {
+    const a = await need(req, reply, 'reports.read'); if (!a) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const logs = (await db.query(
+      `SELECT l.action, l.metadata, l.created_at, u.email admin_email
+         FROM audit_logs l LEFT JOIN admin_users u ON u.id = l.admin_id
+        WHERE l.target_type='report' AND l.target_id=$1 ORDER BY l.created_at`, [req.params.id])).rows;
+    const notes = (await db.query(
+      `SELECT n.note, n.created_at, u.email admin_email
+         FROM moderator_notes n LEFT JOIN admin_users u ON u.id = n.admin_id
+        WHERE n.target_type='report' AND n.target_id=$1 ORDER BY n.created_at`, [req.params.id])).rows;
+    return { ok: true, data: {
+      audit: logs.map((l) => ({ action: l.action, at: l.created_at, by: l.admin_email ?? null, meta: l.metadata ?? {} })),
+      notes: notes.map((n) => ({ note: n.note, at: n.created_at, by: n.admin_email ?? null })),
+    } };
+  });
+
   for (const [path, status] of [['assign', 'in_review'], ['resolve', 'resolved'], ['reject', 'rejected'], ['escalate', 'escalated']] as const) {
     app.post<{ Params: { id: string } }>(`/v1/admin/reports/:id/${path}`, async (req, reply) => {
       const a = await need(req, reply, 'reports.update'); if (!a) return;
       if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
       const reason = typeof (req.body as any)?.reason === 'string' ? (req.body as any).reason.trim().slice(0, 1000) : '';
       if (path === 'reject' && !reason) return fail(reply, 400, 'reason_required', 'A reason is required to reject a report');
-      const r = (await db.query(`UPDATE reports SET status=$2, assigned_moderator_id = COALESCE(assigned_moderator_id, $3), resolved_at = CASE WHEN $2 IN ('resolved','rejected') THEN now() ELSE resolved_at END WHERE id=$1 RETURNING id`, [req.params.id, status, a.id])).rows[0];
+      const r = (await db.query(`UPDATE reports SET status=$2, assigned_moderator_id = COALESCE(assigned_moderator_id, $3), resolved_at = CASE WHEN $2 IN ('resolved','rejected') THEN now() ELSE resolved_at END WHERE id=$1 RETURNING id, reporter_id`, [req.params.id, status, a.id])).rows[0];
       if (!r) return fail(reply, 404, 'not_found', 'Not found');
+      // The reporter is told the outcome, and nothing else: no sanction, no reason, no name.
+      if (status === 'resolved') await notify(db, r.reporter_id, 'report', 'بلاغك انعالج', 'راجعنا بلاغك واتخذنا الإجراء المناسب. شكراً لمساعدتك بخلي مرحبا أأمن.');
+      if (status === 'rejected') await notify(db, r.reporter_id, 'report', 'بلاغك انراجع', 'راجعنا بلاغك وما لقينا فيه مخالفة لشروط الاستخدام.');
       if (reason) await db.query("INSERT INTO moderator_notes (target_type, target_id, admin_id, note) VALUES ('report',$1,$2,$3)", [r.id, a.id, (path === 'reject' ? 'Rejected: ' : '') + reason]);
       await audit(a, 'report_' + path, 'report', r.id, reason ? { reason } : {}, req);
       return { ok: true, data: {} };

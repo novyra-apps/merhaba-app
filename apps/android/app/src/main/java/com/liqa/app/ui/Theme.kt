@@ -2,6 +2,7 @@
 
 package com.liqa.app.ui
 
+import com.liqa.app.ui.theme.ActiveBlat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -114,31 +115,34 @@ fun merhabaPalette(design: MerhabaDesign): MerhabaPalette = when (design) {
 var MerhabaActiveDesign = MerhabaDesign.STAR
 private val P: MerhabaPalette get() = merhabaPalette(MerhabaActiveDesign)
 
-val MerhabaBg get() = P.bg
-val MerhabaSurface get() = P.surface
-val MerhabaSurface2 get() = P.surface2
-val MerhabaSurface3 get() = P.surface3
-val MerhabaPrimary get() = P.primary
-val MerhabaPrimaryDeep get() = P.primaryDeep
-val MerhabaGold get() = P.gold
-val MerhabaGoldDeep get() = P.goldDeep
-val MerhabaOnSurface get() = P.onSurface
-val MerhabaMuted get() = P.muted
-val MerhabaDanger get() = P.danger
-val MerhabaOutline get() = P.outline
+// The «بلاط شامي» palette, read through the old names so every screen already using them picks up
+// the new design without a line changed. New code reads Blat.t directly.
+val MerhabaBg get() = ActiveBlat.bg
+val MerhabaSurface get() = ActiveBlat.card
+val MerhabaSurface2 get() = ActiveBlat.card2
+val MerhabaSurface3 get() = ActiveBlat.soft
+val MerhabaPrimary get() = ActiveBlat.primary
+val MerhabaPrimaryDeep get() = ActiveBlat.primaryDeep
+val MerhabaGold get() = ActiveBlat.accent
+val MerhabaGoldDeep get() = ActiveBlat.accent
+val MerhabaOnSurface get() = ActiveBlat.ink
+val MerhabaMuted get() = ActiveBlat.muted
+val MerhabaDanger get() = ActiveBlat.danger
+val MerhabaOutline get() = ActiveBlat.line
 /** Video-call chrome behind cameras: same family as the app background, darker. */
-val MerhabaVideoBg get() = P.videoBg
+val MerhabaVideoBg get() = ActiveBlat.video
 
-val MerhabaAccent get() = P.accent
-/** Text on the canvas (cream on purple). */
-val MerhabaOnBg get() = P.onBg
-/** Cream card fill and the ink used for borders, hard shadows and text on cards. */
-val MerhabaCard get() = P.card
-val MerhabaInk get() = P.ink
-val MerhabaHill get() = P.hill
-val MerhabaHillStripe get() = P.hillStripe
-val MerhabaGradient: Brush get() = Brush.linearGradient(listOf(MerhabaPrimary, MerhabaAccent))
-val MerhabaGoldGradient: Brush get() = Brush.linearGradient(listOf(MerhabaGoldDeep, MerhabaGold))
+val MerhabaOnPrimary get() = ActiveBlat.onPrimary
+val MerhabaAccent get() = ActiveBlat.primary
+/** Text on the canvas. */
+val MerhabaOnBg get() = ActiveBlat.ink
+/** Card fill and the ink used for borders, hard shadows and text on cards. */
+val MerhabaCard get() = ActiveBlat.card
+val MerhabaInk get() = ActiveBlat.ink
+val MerhabaHill get() = ActiveBlat.primary
+val MerhabaHillStripe get() = ActiveBlat.accent
+val MerhabaGradient: Brush get() = Brush.linearGradient(listOf(ActiveBlat.primary, ActiveBlat.primaryDeep))
+val MerhabaGoldGradient: Brush get() = Brush.linearGradient(listOf(ActiveBlat.accent, ActiveBlat.accentSoft))
 
 private val MerhabaColors get() = (
     if (MerhabaActiveDesign == MerhabaDesign.LIGHT) lightColorScheme(
@@ -251,9 +255,6 @@ private val MerhabaType = Typography(
 
 @Composable
 fun MerhabaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = MerhabaColors, shapes = MerhabaShapes, typography = MerhabaType) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            content()
-        }
-    }
+    // One theme for the whole app: the «بلاط شامي» tokens, light or dark with the system.
+    com.liqa.app.ui.theme.BlatShamiTheme(content = content)
 }

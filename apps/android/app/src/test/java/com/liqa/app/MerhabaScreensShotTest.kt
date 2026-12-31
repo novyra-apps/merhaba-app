@@ -59,7 +59,7 @@ class MerhabaScreensShotTest {
     private val profile = MProfile("u1", "أحمد", "أحب القهوة والسفر", "TR", "ar", "male", true, 1996, null,
         MPrefs(null, null, "any", listOf("سفر", "موسيقى")))
 
-    @Test fun signIn() { screen { MerhabaSignInScreen(false, null) {} }; shot("m-signin") }
+    @Test fun signIn() { screen { MerhabaSignInScreen(false, null, onGoogle = {}) }; shot("m-signin") }
 
     @Test fun myProfile() {
         val posts = (1..6).map { i -> MPost("p$i", null, "صورة $i", "2026-12-2${i}T10:00:00Z", i, false, 0, true, null) }
@@ -98,13 +98,29 @@ class MerhabaScreensShotTest {
     @Test fun consent() { screen { MerhabaConsentScreen {} }; shot("m-consent") }
 
     @Test fun home() {
-        screen { MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, avatar = null, unread = 2) }
+        screen {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    MerhabaHomeContent(profile, MatchFilters(), ConnState(), null, {}, {}, {}, {}, {}, {}, {}, {}, avatar = null, unread = 2)
+                }
+                com.liqa.app.ui.theme.BlatShamiTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.background(com.liqa.app.ui.theme.Blat.t.video)) {
+                        com.liqa.app.ui.theme.BlatNavBar("home", 0) {}
+                    }
+                }
+            }
+        }
         shot("m-home")
     }
 
     @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null, filtersLine = "بحث عالمي: مع الجميع") {} }; shot("m-searching") }
 
     private val sara = PeerInfo(id = "ab12ab12ab12ab12", name = "Sara", gender = "female", age = 24, country = "TR", interests = listOf("Music"))
+
+    @Test fun signInAfterDeletion() {
+        screen { MerhabaSignInScreen(false, null, onGoogle = {}, notice = "حُذف حسابك. عندك 14 يوماً ترجع إذا سجّلت الدخول بجوجل بنفس الحساب، وبعدها تُمسح بياناتك نهائياً.") }
+        shot("m-signin-deleted")
+    }
 
     @Test fun callFriendBadge() {
         screen {
@@ -113,7 +129,7 @@ class MerhabaScreensShotTest {
                     CallPhase.Connected, sara, "Sara", 83, true, true, true, false, "أصبحتما صديقين.", emptyList(), emptyMap(), 0, false, null, emptyList(), "أحمد", null,
                     remote = { Box(Modifier.fillMaxSize().background(Color(0xFF1E3A30)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("فيديو الطرف الآخر", color = Color.White) } },
                     onMic = {}, onCam = {}, onFlip = {}, onNext = {}, onEnd = {}, onChat = {}, onSendChat = {},
-                    onFriend = {}, friendStatus = "friends", onGift = {}, onReport = {}, onProfile = {},
+                    onFriend = {}, friendStatus = "friends", onGift = {}, onReport = {}, onProfile = {}, onToggleFilters = {},
                 )
             }
         }
@@ -135,7 +151,7 @@ class MerhabaScreensShotTest {
             MNotice("n1", "friend_accepted", "Friend request accepted", "Sara accepted your friend request.", false, "2026-12-06T04:30:00"),
             MNotice("n2", "friend_request", "Friend request", "Lina sent you a friend request.", true, "2026-12-05T22:10:00"),
         )
-        screen { MerhabaNoticesScreen(items) {} }
+        screen { MerhabaNoticesScreen(items, onBack = {}) }
         shot("m-notices")
     }
 
@@ -176,7 +192,7 @@ class MerhabaScreensShotTest {
             MHistory("h1", "u2", "Sara", "TR", "female", 2002, "2026-12-06T04:30:00", 183),
             MHistory("h2", "u3", "Omar", "SY", "male", 1999, "2026-12-05T22:10:00", 47),
         )
-        screen { com.liqa.app.ui.MerhabaHistoryScreen(items) {} }
+        screen { com.liqa.app.ui.MerhabaHistoryScreen(items, {}) }
         shot("m-history")
     }
 }

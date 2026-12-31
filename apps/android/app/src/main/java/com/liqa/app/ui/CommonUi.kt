@@ -2,9 +2,12 @@ package com.liqa.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,9 +30,19 @@ fun userLine(u: PublicUser) = listOf(genderName(u.gender), if (u.age > 0) "${u.a
 
 @Composable
 fun Avatar(name: String, image: ImageBitmap?, size: Dp = 44.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-        if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(name.trim().take(1).uppercase().ifBlank { "ل" }, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    val t = com.liqa.app.ui.theme.Blat.t
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)
+    Box(
+        Modifier.size(size).clip(shape).background(t.card2)
+            .border(com.liqa.app.ui.theme.BlatTokens.border, t.primary, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        // No photo: the tile's person glyph, never a stray initial.
+        else androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Filled.Person, contentDescription = name,
+            tint = t.primary, modifier = Modifier.size(size * 0.52f),
+        )
     }
 }
 

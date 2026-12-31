@@ -235,7 +235,7 @@ fun SearchingScreen(vm: AppViewModel) {
 /* --------------------------------- Call --------------------------------- */
 
 @Composable
-fun CallScreen(vm: AppViewModel) {
+fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val activity = context as? Activity
 
@@ -405,7 +405,9 @@ fun CallScreen(vm: AppViewModel) {
 
     when (dialog) {
         "gift" -> GiftDialog(onPick = { vm.sendGift(it); dialog = "" }, onDismiss = { dialog = "" })
-        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, peerAvatar, friendStatus = vm.peerFriendStatus, onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" }, onDismiss = { dialog = "" })
+        "profile" -> PeerProfileDialog(vm.peerInfo, vm.peerName, peerAvatar, friendStatus = vm.peerFriendStatus, onFriend = { vm.addPeerFriend() }, onBlock = { dialog = "block" },
+            onOpenProfile = onOpenPeerProfile?.let { open -> { open(vm.peerInfo.id); dialog = "" } },
+            onDismiss = { dialog = "" })
         "report" -> ReportDialog(vm.peerName, onPick = { reason -> vm.reportCurrentPeer(reason); next() }, onDismiss = { dialog = "" })
         "block" -> BlockDialog(vm.peerName, onConfirm = { vm.blockCurrentPeer(); next() }, onDismiss = { dialog = "" })
     }

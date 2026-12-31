@@ -63,7 +63,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     if (model == null) {
         // No client at all: show the plain sign-in screen instead of crashing on a null.
         CrashGuard.crumb(ctx, "api_unavailable")
-        MerhabaSignInScreen(false, "تعذّر تجهيز الاتصال بالخادم. أعد فتح التطبيق.") { }
+        MerhabaSignInScreen(false, "تعذّر تجهيز الاتصال بالخادم. أعد فتح التطبيق.", onGoogle = { })
         return
     }
     CrashGuard.crumb(ctx, "auth_start")
@@ -102,7 +102,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
             // by the signed-in screen: asking before the user knows what the app does is what made
             // people refuse it for good.
             prefs.edit().putBoolean("consent_v1", true).apply(); consented = true
-        } else MerhabaSignInScreen(s == MState.Busy, model.error) { a ->
+        } else MerhabaSignInScreen(s == MState.Busy, model.error, onGoogle = { a ->
             if (!google.isConfigured) model.googleFailed() else {
                 age = a
                 if (!a) model.googleSignIn("", false) else scope.launch {
@@ -112,7 +112,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
                     res.fold({ p -> model.googleSignIn(p.idToken, age) }, { t -> model.googleFailed(google.describeError(t)) })
                 }
             }
-        }
+        }, notice = model.notice)
         is MState.NeedsProfile -> MerhabaOnboardingFlow(s.profile, model.error, { fields, prefs -> model.saveProfile(fields, prefs) }, { model.signOut() })
         is MState.Restricted -> MerhabaAppealScreen(s, model.error, { id, why -> model.appeal(id, why) }, { model.leaveRestricted() })
         is MState.Ready -> home(s.profile, model)

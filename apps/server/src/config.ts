@@ -28,6 +28,12 @@ const schema = z.object({
   REMATCH_BLOCK_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
   /** How often the queue is looked at again for pairs whose rematch block has run out. */
   QUEUE_RETRY_SECONDS: z.coerce.number().int().min(1).max(300).optional(),
+  /**
+   * Review-before-publish for photo posts. Off by default: the upload is validated and stripped of
+   * metadata, and published at once. Set to 'true' to hold every photo post hidden until a
+   * moderator releases it in the admin console.
+   */
+  MEDIA_REVIEW: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 

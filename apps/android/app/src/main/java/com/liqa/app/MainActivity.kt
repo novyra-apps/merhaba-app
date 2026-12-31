@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -180,6 +181,10 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = viewModel()) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
+    // Another person's page: which id, and where "back" returns to (posts, friends, a chat, settings).
+    var userId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var userBack by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
+    val openUser: (String, String) -> Unit = { id, from -> if (id.isNotBlank()) { userId = id; userBack = from; page = "user" } }
     // A stored crash report stays reachable until it is actually sent (peek never deletes it).
     var crashStored by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(CrashGuard.peek(ctx)) }
     var notices by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MNotice>?>(null) }
@@ -289,7 +294,23 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }) }
                 "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
-                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }) }
+                    com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }, onOpenProfile = { id -> openUser(id, "settings") },
+                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null,
+                        onPrivacy = { page = "privacy" }) }
+                "privacy" -> { androidx.activity.compose.BackHandler { page = "settings" }
+                    com.liqa.app.ui.MerhabaPrivacyScreen(social, onBack = { page = "settings" }) }
+                "appeal" -> { androidx.activity.compose.BackHandler { page = "notices" }
+                    com.liqa.app.ui.MerhabaAppealPage({ MerhabaSession.api(ctx) }) { page = "notices" } }
+                "user" -> { androidx.activity.compose.BackHandler { page = userBack }
+                    com.liqa.app.ui.MerhabaUserProfileScreen(
+                        social = social,
+                        userId = userId,
+                        onBack = { page = userBack },
+                        onMessage = { p -> social.openThread(p); page = "thread" },
+                        onCall = { p -> vm.callFriend(p.id, p.displayName) },
+                        onFriendChanged = { friendsTick += 1 },
+                        onBlocked = { friendsTick += 1; social.refreshPosts(); social.refreshChats() },
+                    ) }
                 "notices" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaNoticesScreen(notices, onMarkAllRead = {
                         Thread {
@@ -300,7 +321,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                                 if (r is Api.Ok) { notices = r.value.second; unread = r.value.first }
                             } catch (_: Throwable) {}
                         }.start()
-                    }) { page = "home" } }
+                    }, onBack = { page = "home" },
+                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null) }
                 "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
@@ -322,7 +344,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     }
                     com.liqa.app.ui.MerhabaFriendsScreen(friends, { act(it, true) }, { act(it, false) }, { page = "messages" }, { page = "home" },
                         onInvite = { vm.requestInvite() }, inviteBusy = vm.inviteBusy, onClaim = { c -> vm.claimInvite(c) { friendsTick += 1 } },
-                        onMessage = { p -> social.openThread(p); page = "thread" }) }
+                        onMessage = { p -> social.openThread(p); page = "thread" },
+                        onOpenProfile = { p -> openUser(p.id, "friends") }) }
                 "messages" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->
@@ -341,17 +364,19 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         onMessage = { social.openThread(it); page = "thread" },
                         onAddFriend = { p -> Thread { try { val r = api?.requestFriend(p.id); if (r is Api.Ok) friendsTick += 1 } catch (t: Throwable) { Diag.send("event", "addfriend_throw:" + t.javaClass.simpleName) } }.start() },
                         myCountry = profile.country,
-                        requestedIds = friends?.outgoing?.map { it.id }?.toSet() ?: emptySet())
+                        requestedIds = friends?.outgoing?.map { it.id }?.toSet() ?: emptySet(),
+                        onOpenProfile = { p -> openUser(p.id, "posts") })
                 }
                 "thread" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     LaunchedEffect(Unit) { CrashGuard.crumb(ctx, "thread_page") }
                     social.threadWith?.let { p ->
-                        com.liqa.app.ui.MerhabaThreadScreen(social, p, onBack = { page = "messages" }, onCall = { vm.callFriend(p.id, p.displayName) })
+                        com.liqa.app.ui.MerhabaThreadScreen(social, p, onBack = { page = "messages" }, onCall = { vm.callFriend(p.id, p.displayName) },
+                            onOpenProfile = { peer -> openUser(peer.id, "thread") })
                     } }
                 "coins" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaCoinsScreen(vm.coins, vm.coinsClaiming, { vm.claimDailyCoins() }, { page = "home" }) }
                 "history" -> { androidx.activity.compose.BackHandler { page = "home" }
-                    com.liqa.app.ui.MerhabaHistoryScreen(history) { page = "home" } }
+                    com.liqa.app.ui.MerhabaHistoryScreen(history, { page = "home" }, onOpenProfile = { id -> openUser(id, "home") }) }
                 "photofilters" -> { androidx.activity.compose.BackHandler { page = "home" }
                     com.liqa.app.ui.MerhabaPhotoFiltersScreen(vm) { page = "home" } }
                 "support" -> { androidx.activity.compose.BackHandler { page = "home" }
@@ -365,7 +390,13 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
         // Bottom bar from the album design: five destinations, the search action raised in the middle.
         if (page in listOf("home", "messages", "posts", "profile", "friends")) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-                com.liqa.app.ui.MerhabaNavBar(page, social.chatsUnread) { dest -> page = dest }
+                com.liqa.app.ui.theme.BlatShamiTheme {
+                    // The bar sits on the same video canvas as the screens above it, so no stripe of
+                    // another theme shows under it.
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(com.liqa.app.ui.theme.Blat.t.video)) {
+                        com.liqa.app.ui.theme.BlatNavBar(page, social.chatsUnread) { dest -> page = dest }
+                    }
+                }
             }
         }
     }

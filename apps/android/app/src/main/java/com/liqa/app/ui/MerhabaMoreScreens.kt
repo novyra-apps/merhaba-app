@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import com.liqa.app.genderWord
 import com.liqa.app.CallWire
 import com.liqa.app.MHistory
 import com.liqa.app.flagEmoji
@@ -44,7 +45,7 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
             Spacer(Modifier.height(4.dp))
             Text("اجمع 25 عملة مجاناً كل يوم واستخدمها بإرسال الهدايا أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = Color(0xFF231A04)), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = MerhabaOnPrimary), modifier = Modifier.fillMaxWidth()) {
                 Text(if (claiming) "لحظة…" else "اجمع 25 عملة", fontWeight = FontWeight.Bold)
             }
         }
@@ -72,7 +73,7 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
 
 /** Match history: who you connected with, when, and for how long. */
 @Composable
-fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
+fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
     MerhabaScreen("سجل المطابقة", onBack = onBack) {
         when {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
@@ -80,13 +81,13 @@ fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit) {
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(items) { h ->
                     MerhabaCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = h.peerId != null) { h.peerId?.let(onOpenProfile) }, verticalAlignment = Alignment.CenterVertically) {
                             MerhabaRingAvatar(h.peerName ?: "ضيف", null, size = 40)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 val parts = mutableListOf<String>()
                                 h.peerBirthYear?.let { val age = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it; if (age in 18..120) parts += age.toString() }
-                                h.peerGender?.let { genderMark(it).takeIf { m -> m.isNotEmpty() }?.let { m -> parts += m } }
+                                h.peerGender?.let { genderWord(it).takeIf { m -> m.isNotEmpty() }?.let { m -> parts += m } }
                                 h.peerCountry?.let { flagEmoji(it).takeIf { f -> f.isNotEmpty() }?.let { f -> parts += f } }
                                 Text((h.peerName ?: "ضيف") + if (parts.isEmpty()) "" else "، " + parts.joinToString(" "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(2.dp))
@@ -138,7 +139,7 @@ fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit)
                 ) {
                     Text(
                         f.label,
-                        color = if (selected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     )

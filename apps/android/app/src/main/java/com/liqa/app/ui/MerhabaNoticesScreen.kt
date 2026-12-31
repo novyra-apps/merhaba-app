@@ -22,8 +22,8 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 
 /** Account notices, split into app activity and system tabs. Shown only inside the app, so nothing sensitive reaches the lock screen. */
 @Composable
-fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit) {
-    var tab by remember { mutableStateOf(0) }
+fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null, initialTab: Int = 0) {
+    var tab by remember { mutableStateOf(initialTab) }
     MerhabaScreen("الإشعارات", onBack = onBack) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
@@ -52,6 +52,7 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                             "comment", "like" -> Icons.Filled.FavoriteBorder to MerhabaGold
                             "sanction", "warning" -> Icons.Filled.Warning to MaterialTheme.colorScheme.error
                             "appeal" -> Icons.Filled.Warning to MerhabaGold
+                            "report" -> Icons.Filled.CheckCircle to MerhabaPrimary
                             else -> Icons.Filled.Notifications to MerhabaPrimary
                         }
                         MerhabaCard {
@@ -69,6 +70,13 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                                     Text(noticeBody(n), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
                                     Spacer(Modifier.height(3.dp))
                                     Text(relTime(n.createdAt), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            // A sanction always carries a way to answer it: the appeal lives one tap from the notice.
+                            if ((n.type == "sanction" || n.type == "warning") && onAppeal != null) {
+                                Spacer(Modifier.height(4.dp))
+                                TextButton(onClick = onAppeal, modifier = Modifier.fillMaxWidth()) {
+                                    Text("الاعتراض على القرار", color = MerhabaInk, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                         }
@@ -90,6 +98,7 @@ private fun noticeTitle(n: MNotice): String = when (n.type) {
     "post_comment", "comment" -> "تعليق على منشورك"
     "sanction", "warning" -> "تنبيه على حسابك"
     "appeal" -> "قرار الاعتراض"
+    "report" -> "بلاغك انعالج"
     else -> n.title
 }
 

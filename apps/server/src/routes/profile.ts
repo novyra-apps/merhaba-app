@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { allowAction } from '../ratelimit.js';
 
 const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
 /** Older Android builds formatted dates with the phone locale, producing Arabic-Indic digits. Normalize to ASCII before validating. */
@@ -33,7 +34,8 @@ export const publicProfile = (r: any) => {
   // Age comes from the stored birth year, never from a default: a missing year means "unknown", not 0.
   const by = r.birth_year ?? null;
   const age = by ? Math.max(0, new Date().getUTCFullYear() - Number(by)) : null;
-  return { id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender_visible ? r.gender : null, profileImage: r.profile_image, age };
+  // Country is a privacy switch: hidden means hidden for everyone, the viewer included.
+  return { id: r.id, displayName: r.display_name, bio: r.bio, country: r.country_visible === false ? null : r.country, language: r.language, gender: r.gender_visible ? r.gender : null, profileImage: r.profile_image, age };
 };
 
 export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
@@ -103,6 +105,39 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
 
   // Delete account: the account stops working at once (sessions end, tokens revoked, hidden from matching) but the data is kept
   // for DELETION_GRACE_DAYS. Signing in with Google again inside that time restores it. After that it is purged.
+  // Privacy: who may send a friend request, and whether last-seen and country are shown.
+  const privacy = z.object({
+    friendRequestPolicy: z.enum(['everyone', 'friends_of_friends', 'nobody']).optional(),
+    lastSeenVisible: z.boolean().optional(),
+    countryVisible: z.boolean().optional(),
+  }).strict();
+  app.get('/v1/me/privacy', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const r = (await db.query('SELECT friend_request_policy, last_seen_visible, country_visible FROM users WHERE id=$1', [uid])).rows[0];
+    return { ok: true, data: {
+      friendRequestPolicy: r?.friend_request_policy ?? 'everyone',
+      lastSeenVisible: r?.last_seen_visible ?? true,
+      countryVisible: r?.country_visible ?? true,
+    } };
+  });
+
+  app.put('/v1/me/privacy', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!allowAction(uid, 'privacy', 60)) return fail(reply, 429, 'rate_limited', 'Too many changes. Try again later.');
+    const b = privacy.safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
+    const d = b.data;
+    if (d.friendRequestPolicy !== undefined) await db.query('UPDATE users SET friend_request_policy=$2, updated_at=now() WHERE id=$1', [uid, d.friendRequestPolicy]);
+    if (d.lastSeenVisible !== undefined) await db.query('UPDATE users SET last_seen_visible=$2, updated_at=now() WHERE id=$1', [uid, d.lastSeenVisible]);
+    if (d.countryVisible !== undefined) await db.query('UPDATE users SET country_visible=$2, updated_at=now() WHERE id=$1', [uid, d.countryVisible]);
+    const r = (await db.query('SELECT friend_request_policy, last_seen_visible, country_visible FROM users WHERE id=$1', [uid])).rows[0];
+    return { ok: true, data: {
+      friendRequestPolicy: r?.friend_request_policy ?? 'everyone',
+      lastSeenVisible: r?.last_seen_visible ?? true,
+      countryVisible: r?.country_visible ?? true,
+    } };
+  });
+
   app.delete('/v1/me', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     await db.query("UPDATE sessions SET status='ended', ended_at=now(), termination_reason='account_deleted' WHERE status IN ('connecting','active') AND $1 IN (participant_one_id, participant_two_id)", [uid]);

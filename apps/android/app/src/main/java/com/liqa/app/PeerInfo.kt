@@ -38,3 +38,9 @@ fun flagEmoji(cc: String?): String {
 }
 
 fun genderMark(g: String): String = when (g.lowercase()) { "male" -> "♂"; "female" -> "♀"; else -> "" }
+
+/**
+ * The gender as a word. The Arabic font has no ♀/♂ glyph, so a glyph on screen is an empty box;
+ * every screen that shows a person's gender uses this, and [genderMark] stays for old callers.
+ */
+fun genderWord(g: String): String = when (g.lowercase()) { "male" -> "ذكر"; "female" -> "أنثى"; else -> "" }

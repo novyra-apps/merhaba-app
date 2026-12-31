@@ -1,5 +1,6 @@
 package com.liqa.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +28,7 @@ fun MerhabaFriendsScreen(
     data: MFriends?, onAccept: (MPeer) -> Unit, onRemove: (MPeer) -> Unit, onBack: () -> Unit, onStartCall: () -> Unit = {},
     onInvite: () -> Unit = {}, inviteBusy: Boolean = false, onClaim: (String) -> Unit = {},
     onMessage: (MPeer) -> Unit = {},
+    onOpenProfile: (MPeer) -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
     MerhabaScreen("الأصدقاء", onBack = onBack, subtitle = "أضف أصدقاء من شاشة المكالمة") {
@@ -49,7 +51,7 @@ fun MerhabaFriendsScreen(
                                 "ابدأ مكالمة", onStartCall)
                         }
                         items(data.friends) { p ->
-                            FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }) {
+                            FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }, onOpen = { onOpenProfile(p) }) {
                                 IconButton(onClick = { onMessage(p) }) { Icon(Icons.Filled.MailOutline, contentDescription = "مراسلة", tint = MerhabaPrimary) }
                                 IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
@@ -62,7 +64,7 @@ fun MerhabaFriendsScreen(
                         if (data.incoming.isNotEmpty()) {
                             item { MerhabaSectionTitle("واردة (${data.incoming.size})") }
                             items(data.incoming) { p ->
-                                FriendCard(p, badge = null) {
+                                FriendCard(p, badge = null, onOpen = { onOpenProfile(p) }) {
                                     IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = "قبول", tint = MerhabaPrimary) }
                                     IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
@@ -71,7 +73,7 @@ fun MerhabaFriendsScreen(
                         if (data.outgoing.isNotEmpty()) {
                             item { MerhabaSectionTitle("مرسلة (${data.outgoing.size})") }
                             items(data.outgoing) { p ->
-                                FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }) {
+                                FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }, onOpen = { onOpenProfile(p) }) {
                                     TextButton(onClick = { onRemove(p) }) { Text("إلغاء", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
@@ -84,12 +86,13 @@ fun MerhabaFriendsScreen(
 }
 
 @Composable
-private fun FriendCard(p: MPeer, badge: (@Composable () -> Unit)?, actions: @Composable RowScope.() -> Unit) {
+private fun FriendCard(p: MPeer, badge: (@Composable () -> Unit)?, onOpen: () -> Unit = {}, actions: @Composable RowScope.() -> Unit) {
     MerhabaCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MerhabaRingAvatar(p.displayName, null, 46)
+            MerhabaRingAvatar(p.displayName, null, 46, onClick = onOpen)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            // Tapping the name opens the person's page: their profile, their posts, report and block.
+            Column(Modifier.weight(1f).clickable { onOpen() }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(p.displayName, fontWeight = FontWeight.Bold)
                     badge?.invoke()

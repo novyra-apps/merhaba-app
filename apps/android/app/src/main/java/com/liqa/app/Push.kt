@@ -40,6 +40,7 @@ object Push {
         "invite_claimed" to ("دعوة انقبلت" to "شخص ضافك من رابط الدعوة."),
         "sanction" to ("إشعار عن حسابك" to "افتح التطبيق لتعرف التفاصيل."),
         "appeal" to ("قرار الاستئناف" to "افتح التطبيق لتعرف القرار."),
+        "report" to ("بلاغك انعالج" to "شكراً لمساعدتك بخلي مرحبا أأمن."),
     )
 
     fun textFor(type: String?): Pair<String, String> = TEXTS[type] ?: (GENERIC_TITLE to GENERIC_TEXT)
@@ -160,6 +161,7 @@ object Push {
         "invite_claimed" -> 2006
         "sanction" -> 2007
         "appeal" -> 2008
+        "report" -> 2009
         else -> 2000
     }
 }

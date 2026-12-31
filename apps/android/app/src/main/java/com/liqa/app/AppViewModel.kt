@@ -888,8 +888,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val r = room ?: return
         // The Merhaba server takes reports over REST (room is the session id). The old Liqa server takes them over the socket.
         if (merhaba != null) Thread {
-            val res = merhaba.report(r, reportCategory(reason))
+            val res = merhaba.reportWithId(r, reportCategory(reason))
             val ok = res is Api.Ok || (res is Api.Err && res.error == "duplicate_report")
+            // The moderator should see what the reporter saw. Best effort: a report without a frame is
+            // still a report, so a failure here never turns a saved report into a failed one.
+            val id = (res as? Api.Ok)?.value
+            if (id != null) {
+                val jpeg = webRtc.peerFrame.jpeg()
+                if (jpeg != null && jpeg.isNotEmpty()) merhaba.reportFrame(id, jpeg)
+            }
             mainHandler.post { social.toast = if (ok) "وصل بلاغك." else "لم يُحفظ البلاغ. أعد الإبلاغ بعد قليل." }
         }.start()
         else signaling.report(r, reason)

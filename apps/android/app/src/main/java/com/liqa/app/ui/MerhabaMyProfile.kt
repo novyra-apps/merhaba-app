@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.genderWord
 import com.liqa.app.MPost
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
@@ -63,7 +64,7 @@ fun MerhabaMyProfileScreen(
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
-                    profile.gender?.let { if (genderMark(it).isNotBlank()) MerhabaBadge(genderMark(it), MerhabaPrimary) }
+                    profile.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
                     profile.birthYear?.let { MerhabaBadge("${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it} سنة", MerhabaCard) }
                 }
                 profile.bio?.takeIf { it.isNotBlank() }?.let {
@@ -84,7 +85,7 @@ fun MerhabaMyProfileScreen(
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("منشوراتي وصوري", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+            Text("منشوراتي وصوري", style = com.liqa.app.ui.theme.BlatType.section, color = MerhabaInk, modifier = Modifier.weight(1f))
             Row(
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
                     .padding(horizontal = 14.dp),
@@ -167,9 +168,9 @@ private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphic
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (primary) Color(0xFF06251D) else MerhabaInk, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (primary) MerhabaOnPrimary else MerhabaInk, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) Color(0xFF06251D) else MerhabaInk)
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) MerhabaOnPrimary else MerhabaInk)
     }
 }
 

@@ -90,7 +90,7 @@ fun ThreadContent(with: PublicUser, messages: List<ChatMessage>, onBack: () -> U
                 items(messages) { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.Start else Arrangement.End) {
                         Box(Modifier.widthIn(max = 280.dp).background(if (m.mine) LiqaPrimary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text(m.text, fontSize = 15.sp, color = if (m.mine) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface)
+                            Text(m.text, fontSize = 15.sp, color = if (m.mine) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

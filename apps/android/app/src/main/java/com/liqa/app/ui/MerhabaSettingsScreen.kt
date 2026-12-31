@@ -1,11 +1,13 @@
 package com.liqa.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,7 +34,7 @@ import com.liqa.app.MerhabaSocial
  * Both are things a user needs and neither existed before.
  */
 @Composable
-fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit) {
+fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: () -> Unit, onOpenProfile: (String) -> Unit = {}, onAppeal: (() -> Unit)? = null, onPrivacy: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val store = remember { LocalStore(ctx) }
     var notifications by remember { mutableStateOf(store.notificationsOn) }
@@ -67,6 +69,19 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
             Text("الترجمة بواسطة Google ML Kit.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
         }
 
+        if (onPrivacy != null) {
+            Spacer(Modifier.height(10.dp))
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("الخصوصية", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text("مين بيبعتلك طلب صداقة، آخر ظهور، إظهار البلد.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                    }
+                    TextButton(onClick = onPrivacy) { Text("فتح", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+
         Spacer(Modifier.height(10.dp))
 
         MerhabaCard {
@@ -78,10 +93,12 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
             Spacer(Modifier.height(6.dp))
             if (social.blocked.isNotEmpty()) {
                 LazyColumn(Modifier.height((social.blocked.size.coerceAtMost(5) * 46).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(social.blocked) { id ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(id.take(8) + "…", fontSize = 13.sp, color = MerhabaInk, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { social.unblock(id) }) { Text("إلغاء الحظر", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                    items(social.blocked) { b ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onOpenProfile(b.id) }, verticalAlignment = Alignment.CenterVertically) {
+                            MerhabaRingAvatar(b.displayName.ifBlank { "?" }, null, size = 32)
+                            Spacer(Modifier.width(8.dp))
+                            Text(b.displayName.ifBlank { b.id.take(8) + "…" }, fontSize = 13.sp, color = MerhabaInk, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { social.unblock(b.id) }) { Text("إلغاء الحظر", color = MerhabaInk, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -89,6 +106,19 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         }
 
         Spacer(Modifier.height(10.dp))
+
+        if (onAppeal != null) {
+            MerhabaCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("حسابك موقوف", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text("تقدر تعترض على القرار وتشرح وجهة نظرك، ونراجعه.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                    }
+                    TextButton(onClick = onAppeal) { Text("اعتراض", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
 
         MerhabaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

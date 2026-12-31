@@ -36,6 +36,16 @@ data class MHistory(val id: String, val peerId: String?, val peerName: String?, 
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
 data class MComment(val author: MPeer?, val text: String, val at: String)
+/** Another person's page: the public fields, their interests, and how I relate to them. */
+data class MUserView(
+    val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?,
+    val gender: String?, val profileImage: String?, val age: Int?, val interests: List<String>,
+    val joinedAt: String?, val postsCount: Int, val friendStatus: String, val blockedByMe: Boolean,
+)
+/** One row of the blocked list: a name and a face, not a bare id. */
+data class MBlockedUser(val id: String, val displayName: String, val profileImage: String?)
+/** Who may ask to be my friend, and what of mine is shown. */
+data class MPrivacy(val friendRequestPolicy: String, val lastSeenVisible: Boolean, val countryVisible: Boolean)
 data class MChat(
     val with: MPeer?, val last: String, val at: String, val unread: Int = 0, val online: Boolean = false,
     val lastSeenAt: String? = null, val lastKind: String = "text",
@@ -53,7 +63,7 @@ data class MCall(val id: String, val status: String, val mine: Boolean, val peer
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
 fun reportCategory(label: String) = when (label) {
-    "محتوى مخالف" -> "inappropriate"; "تحرش أو إساءة" -> "harassment"; "قاصر" -> "underage"; "احتيال" -> "scam"; else -> "other"
+    "محتوى مخالف" -> "inappropriate"; "تحرش أو إساءة" -> "harassment"; "انتحال" -> "fake_identity"; "قاصر" -> "underage"; "احتيال" -> "scam"; else -> "other"
 }
 
 /**
@@ -185,6 +195,13 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun currentSession(): Api<MSession?> = authed("GET", "/v1/sessions/current") { o -> o.optJSONObject("data")?.let { session(it) } }
     /** Reports the other person of session [sessionId]. The server derives who that is; the app never names a user id. */
     fun report(sessionId: String, category: String): Api<Boolean> = authed("POST", "/v1/reports", JSONObject().put("sessionId", sessionId).put("category", category)) { true }
+    /** Same report, but the id comes back so the caller can attach one frame of the call to it. */
+    fun reportWithId(sessionId: String, category: String): Api<String?> = authed("POST", "/v1/reports", JSONObject().put("sessionId", sessionId).put("category", category)) { o ->
+        val d = o.optJSONObject("data"); if (d == null || d.isNull("id")) null else d.getString("id")
+    }
+    /** One JPEG of what the reporter saw. The server keeps the first one and refuses a second. */
+    fun reportFrame(reportId: String, jpeg: ByteArray): Api<Boolean> =
+        authedBytes("POST", "/v1/reports/" + java.net.URLEncoder.encode(reportId, "UTF-8") + "/frame", jpeg, "application/octet-stream", emptyMap()) { true }
     /** Sanctions and appeals work for suspended users: [token] is the signed-in access token, or the appeal token after a refused sign-in. */
     fun sanctions(token: String? = appealToken): Api<List<MSanction>> {
         val r = if (token != null) call("GET", "/v1/me/sanctions", null, token) else return authed("GET", "/v1/me/sanctions") { sanctionList(it) }
@@ -224,10 +241,11 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
 
     /** Declined/cancelled/unfriended; blocks are one call per side. */
     fun block(id: String): Api<Boolean> = authed("POST", "/v1/blocks/$id") { true }
-    /** Ids this account has blocked. */
-    fun blocked(): Api<List<String>> = authed("GET", "/v1/blocks") { o ->
+    /** The accounts this one has blocked, with the name and photo the settings page shows. */
+    fun blocked(): Api<List<MBlockedUser>> = authed("GET", "/v1/blocks") { o ->
         val a = o.getJSONArray("data")
-        (0 until a.length()).map { a.getString(it) }
+        (0 until a.length()).map { i -> val x = a.getJSONObject(i)
+            MBlockedUser(x.getString("id"), x.optString("displayName"), s(x, "profileImage")) }
     }
     fun unblock(id: String): Api<Boolean> = authed("DELETE", "/v1/blocks/$id") { true }
 
@@ -247,6 +265,32 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         }
     }
     /** One person's own posts, for the profile grid. */
+    /** Another person's profile page. Ids come from posts, chats, calls and the blocked list. */
+    fun userView(id: String): Api<MUserView> = authed("GET", "/v1/users/" + java.net.URLEncoder.encode(id, "UTF-8")) { o ->
+        val d = o.getJSONObject("data"); val u = d.getJSONObject("user")
+        MUserView(
+            id = u.getString("id"), displayName = u.optString("displayName"), bio = s(u, "bio"),
+            country = s(u, "country"), language = s(u, "language"), gender = s(u, "gender"),
+            profileImage = s(u, "profileImage"), age = if (u.isNull("age")) null else u.optInt("age"),
+            interests = strs(d.optJSONArray("interests")), joinedAt = s(d, "joinedAt"),
+            postsCount = d.optInt("postsCount"), friendStatus = d.optString("friendStatus", "none"),
+            blockedByMe = d.optBoolean("blockedByMe"),
+        )
+    }
+    /** Privacy switches: who may ask, last seen, country. */
+    fun privacy(): Api<MPrivacy> = authed("GET", "/v1/me/privacy") { o ->
+        val d = o.getJSONObject("data")
+        MPrivacy(d.optString("friendRequestPolicy", "everyone"), d.optBoolean("lastSeenVisible", true), d.optBoolean("countryVisible", true))
+    }
+    fun savePrivacy(fields: JSONObject): Api<MPrivacy> = authed("PUT", "/v1/me/privacy", fields) { o ->
+        val d = o.getJSONObject("data")
+        MPrivacy(d.optString("friendRequestPolicy", "everyone"), d.optBoolean("lastSeenVisible", true), d.optBoolean("countryVisible", true))
+    }
+
+    /** Report a person from their page: no call session needed. */
+    fun reportUser(id: String, category: String): Api<Boolean> =
+        authed("POST", "/v1/reports", JSONObject().put("targetUserId", id).put("category", category)) { true }
+
     fun userPosts(userId: String): Api<List<MPost>> = authed("GET", "/v1/users/" + java.net.URLEncoder.encode(userId, "UTF-8") + "/posts") { o ->
         val a = o.getJSONObject("data").getJSONArray("posts")
         (0 until a.length()).map { i ->
