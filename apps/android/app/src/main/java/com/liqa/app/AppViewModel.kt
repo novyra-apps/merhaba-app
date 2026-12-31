@@ -711,7 +711,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Called when the call screen's video views exist. */
     fun onCallUiReady(local: SurfaceViewRenderer, remote: SurfaceViewRenderer) {
-        if (uiReady) return
+        // A second call in the same session brings new renderers. Bailing out on the old latch left
+        // localView/remoteView pointing at the previous call, so startPeer() never ran and the offer
+        // was never sent: the other side rang, answered, and then waited for a call that never began.
+        if (uiReady && localView === local && remoteView === remote) return
         uiReady = true
         localView = local
         remoteView = remote

@@ -166,22 +166,26 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
             Spacer(Modifier.height(4.dp))
             // Hero card: avatar, name and the facts, as in the reference.
             MerhabaCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk)
-                        Spacer(Modifier.height(2.dp))
-                        val where = listOfNotNull(
-                            profile.country?.let { countryName(it) },
-                            profile.language?.let { langName(it) },
-                        ).joinToString(" · ")
-                        if (where.isNotBlank()) Text(where, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaPrimary) }
-                            profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
-                        }
+                // Centred hero: the photo is the person, so it gets the top of the card and the name
+                // sits under it. The facts read as one quiet line, not as a paragraph.
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    MerhabaRingAvatar(profile.displayName, photo, 96)
+                    Spacer(Modifier.height(10.dp))
+                    Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk, textAlign = TextAlign.Center)
+                    val where = listOfNotNull(
+                        profile.country?.let { countryName(it) },
+                        profile.language?.let { langName(it) },
+                    ).joinToString(" · ")
+                    if (where.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(where, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f), textAlign = TextAlign.Center)
                     }
-                    MerhabaRingAvatar(profile.displayName, photo, 78)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaPrimary) }
+                        profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
+                        profile.birthYear?.let { y -> (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - y).takeIf { it in 18..120 }?.let { MerhabaBadge("$it سنة", MerhabaCard) } }
+                    }
                 }
             }
             if (onUploadPhoto != null) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -173,19 +174,32 @@ fun MerhabaPostsScreen(
     }
     LaunchedEffect(Unit) { social.refreshPosts() }
     if (showCountry) {
-        // Countries seen in the feed plus his own, so the list stays short and useful.
-        val countries = (social.posts.mapNotNull { it.owner?.country } + listOfNotNull(myCountry))
-            .filter { it.isNotBlank() }.distinct().sorted()
+        // Every country, each with its own flag: a country filter that shows a bare code is a filter
+        // nobody can read. The ones already in the feed come first.
+        val present = social.posts.mapNotNull { it.owner?.country }.filter { it.isNotBlank() }.distinct()
+        val all = com.liqa.app.LocaleInference.countries()
+        val ordered = all.sortedByDescending { it.first in present }.sortedBy { it.first !in present }
         AlertDialog(
             onDismissRequest = { showCountry = false },
             title = { Text("منشورات من دولة") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TextButton(onClick = { showCountry = false; social.setPostsFilter(country = "", local = false) }) { Text("كل الدول") }
-                    countries.forEach { c ->
-                        TextButton(onClick = { showCountry = false; social.setPostsFilter(country = c, local = false) }) { Text(c) }
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    item {
+                        TextButton(onClick = { showCountry = false; social.setPostsFilter(country = "", local = false) }) {
+                            Text("🌍  كل الدول", fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                        }
                     }
-                    if (countries.isEmpty()) Text("ما في دول بالمنشورات الحالية.", fontSize = 13.sp)
+                    items(ordered) { (code, name) ->
+                        TextButton(onClick = { showCountry = false; social.setPostsFilter(country = code, local = false) }) {
+                            Text(
+                                com.liqa.app.flagEmoji(code) + "  " + name,
+                                fontSize = 15.sp,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Start,
+                                fontWeight = if (code == social.postsCountry) FontWeight.ExtraBold else FontWeight.Normal,
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showCountry = false }) { Text("إغلاق") } },
@@ -223,7 +237,10 @@ fun MerhabaPostsScreen(
             chip("بلدي", social.postsLocal) { social.setPostsFilter(local = !social.postsLocal) }
             chip("ذكور", social.postsGender == "male") { social.setPostsFilter(gender = if (social.postsGender == "male") "any" else "male") }
             chip("إناث", social.postsGender == "female") { social.setPostsFilter(gender = if (social.postsGender == "female") "any" else "female") }
-            chip(social.postsCountry.ifBlank { "دولة" }, social.postsCountry.isNotBlank()) { showCountry = true }
+            chip(
+                if (social.postsCountry.isBlank()) "🌍 دولة" else com.liqa.app.flagEmoji(social.postsCountry) + " " + com.liqa.app.ui.countryName(social.postsCountry),
+                social.postsCountry.isNotBlank(),
+            ) { showCountry = true }
         }
         Spacer(Modifier.height(8.dp))
         when {
