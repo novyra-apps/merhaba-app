@@ -59,7 +59,7 @@ class MerhabaScreensShotTest {
     private val profile = MProfile("u1", "أحمد", "أحب القهوة والسفر", "TR", "ar", "male", true, 1996, null,
         MPrefs(null, null, "any", listOf("سفر", "موسيقى")))
 
-    @Test fun signIn() { screen { MerhabaSignInScreen(false, null) {} }; shot("m-signin") }
+    @Test fun signIn() { screen { MerhabaSignInScreen(false, null, onGoogle = {}) }; shot("m-signin") }
 
     @Test fun myProfile() {
         val posts = (1..6).map { i -> MPost("p$i", null, "صورة $i", "2026-12-2${i}T10:00:00Z", i, false, 0, true, null) }
@@ -116,6 +116,11 @@ class MerhabaScreensShotTest {
     @Test fun searching() { screen { SearchingContent(ConnState(ConnPhase.Queued, 1, 4), "أحمد", null, filtersLine = "بحث عالمي: مع الجميع") {} }; shot("m-searching") }
 
     private val sara = PeerInfo(id = "ab12ab12ab12ab12", name = "Sara", gender = "female", age = 24, country = "TR", interests = listOf("Music"))
+
+    @Test fun signInAfterDeletion() {
+        screen { MerhabaSignInScreen(false, null, onGoogle = {}, notice = "حُذف حسابك. عندك 14 يوماً ترجع إذا سجّلت الدخول بجوجل بنفس الحساب، وبعدها تُمسح بياناتك نهائياً.") }
+        shot("m-signin-deleted")
+    }
 
     @Test fun callFriendBadge() {
         screen {

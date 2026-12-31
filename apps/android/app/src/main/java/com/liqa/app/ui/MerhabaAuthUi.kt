@@ -28,7 +28,7 @@ import org.json.JSONObject
 
 /** Google-only sign-in with the 18+ declaration. The button stays disabled until the box is ticked. */
 @Composable
-fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean) -> Unit) {
+fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, onGoogle: (age18: Boolean) -> Unit) {
     var age by remember { mutableStateOf(false) }
     MerhabaCanvas {
         Column(
@@ -68,6 +68,10 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, onGoogle: (age18: Boolean
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(error, color = MerhabaDanger, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+                }
+                if (notice != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(notice, color = MerhabaPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(

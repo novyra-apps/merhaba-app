@@ -29,7 +29,7 @@ class MerhabaAuthRenderTest {
 
     @Test fun googleButtonNeedsTheAgeBox() {
         var got: Boolean? = null
-        rule.setContent { MerhabaSignInScreen(false, null) { got = it } }
+        rule.setContent { MerhabaSignInScreen(false, null, onGoogle = { got = it }) }
         rule.onNodeWithText("الدخول بحساب جوجل").assertIsNotEnabled()
         rule.onNodeWithText("أؤكد أن عمري 18 سنة أو أكثر").performClick()
         rule.onNodeWithText("الدخول بحساب جوجل").assertIsEnabled().performClick()
