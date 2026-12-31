@@ -75,17 +75,9 @@ fun MerhabaHomeScreen(
     BlatShamiTheme {
         val t = Blat.t
         Box(Modifier.fillMaxSize().background(t.video)) {
-            // Live front camera behind the UI once the permission is granted; the tile canvas otherwise.
-            if (cameraGranted.value) {
-                AndroidView(
-                    factory = { ctx -> org.webrtc.SurfaceViewRenderer(ctx).apply { init(vm.webRtc.eglBase.eglBaseContext, null); setMirror(true); vm.webRtc.init(); vm.webRtc.startLocalMedia(this); vm.webRtc.attachLocalSink(this) } },
-                    modifier = Modifier.fillMaxSize(),
-                    onRelease = { vm.webRtc.detachLocalSink(it); it.release() },
-                )
-                // The feed is the hero: the chrome fades into it at the top and the bottom so the
-                // on-video text always has a dark edge to sit on.
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.chrome, Color.Transparent, t.chrome))))
-            } else BlatCanvas(Modifier.fillMaxSize()) { Spacer(Modifier.fillMaxSize()) }
+            // No camera here. The front camera is opened by the call screen and nowhere else: a home
+            // screen that grabs it lights the lens and drains the battery for a preview nobody asked for.
+            BlatCanvas(Modifier.fillMaxSize()) { Spacer(Modifier.fillMaxSize()) }
 
             MerhabaHomeContent(profile, vm.matchFilters, vm.conn, vm.statusMessage,
                 onStart = { if (has()) vm.startSearch() else launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },

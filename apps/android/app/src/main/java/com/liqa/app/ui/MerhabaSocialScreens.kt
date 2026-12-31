@@ -252,6 +252,8 @@ fun MerhabaPostsScreen(
                             onMessage = { p.owner?.let(onMessage) }, onAddFriend = { p.owner?.let(onAddFriend) },
                             requested = p.owner?.id?.let { it in requestedIds } == true,
                             onReport = { reportTarget = p }, onBlock = { blockTarget = p }, onDelete = { social.deletePost(p) },
+                            onVisibility = { v -> social.setPostVisibility(p, v) },
+                            onCommentsEnabled = { on -> social.setPostComments(p, on) },
                             onOpenProfile = { p.owner?.let(onOpenProfile) },
                             photoError = social.imageErrors.containsKey("p:${p.id}"),
                             onRetryPhoto = { social.retryImage("p:${p.id}") })
@@ -302,6 +304,7 @@ private fun PostCard(
     p: MPost, photo: ImageBitmap?, avatar: ImageBitmap?, isFriend: Boolean,
     onLike: () -> Unit, onComments: () -> Unit, onMessage: () -> Unit, onAddFriend: () -> Unit,
     onReport: () -> Unit, onBlock: () -> Unit, onDelete: () -> Unit,
+    onVisibility: (String) -> Unit = {}, onCommentsEnabled: (Boolean) -> Unit = {},
     photoError: Boolean = false, onRetryPhoto: () -> Unit = {},
     requested: Boolean = false,
     onOpenProfile: () -> Unit = {},
@@ -326,7 +329,17 @@ private fun PostCard(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد", tint = MerhabaInk.copy(alpha = 0.7f)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (p.mine) DropdownMenuItem(text = { Text("حذف المنشور") }, onClick = { menu = false; onDelete() })
+                    if (p.mine) {
+                        DropdownMenuItem(
+                            text = { Text(if (p.visibility == "friends") "اجعل المنشور للجميع" else "اجعل المنشور للأصدقاء") },
+                            onClick = { menu = false; onVisibility(if (p.visibility == "friends") "public" else "friends") },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (p.commentsEnabled) "إيقاف التعليقات" else "تشغيل التعليقات") },
+                            onClick = { menu = false; onCommentsEnabled(!p.commentsEnabled) },
+                        )
+                        DropdownMenuItem(text = { Text("حذف المنشور") }, onClick = { menu = false; onDelete() })
+                    }
                     else {
                         DropdownMenuItem(text = { Text("إبلاغ عن الصورة") }, onClick = { menu = false; onReport() })
                         DropdownMenuItem(text = { Text("حظر ${o?.displayName ?: "المستخدم"}") }, onClick = { menu = false; onBlock() })

@@ -202,7 +202,7 @@ fun OnboardingScreen(vm: AppViewModel) {
 fun SearchingScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) {
         // The old social client only exists outside Merhaba mode; asking it for a profile here would
-        // put "الخادم غير مُعدّ." on screen and keep it there for the whole call.
+        // put a legacy-client message on screen and keep it there for the whole call.
         if (vm.legacySocialEnabled) {
             if (vm.social.me == null) vm.social.loadMe()
             vm.social.loadAvatar(null)

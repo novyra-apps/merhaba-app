@@ -75,6 +75,13 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                     Spacer(Modifier.height(8.dp))
                     Text(notice, color = MerhabaPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
+                Spacer(Modifier.height(6.dp))
+                // Which build is on the phone, so a tester never has to be asked.
+                Text(
+                    "الإصدار " + com.liqa.app.BuildConfig.VERSION_NAME,
+                    fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.55f),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "بالمتابعة أنت توافق على شروط الاستخدام وسياسة الخصوصية",

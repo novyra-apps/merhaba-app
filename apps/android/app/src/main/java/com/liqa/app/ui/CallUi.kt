@@ -22,6 +22,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -295,6 +299,54 @@ private fun CallAvatar(name: String, image: ImageBitmap?, size: Dp) {
     }
 }
 
+private val RailGap = 14.dp
+
+/**
+ * The two rails of side actions. Each button is a fixed block, the gap is one constant, and the
+ * rails are capped at the height they are given and scroll inside it — so a short screen never
+ * squeezes one button onto the next.
+ */
+@Composable
+fun CallSideRails(
+    friendStatus: String,
+    filter: com.liqa.app.MFilter,
+    onFriend: () -> Unit,
+    onGift: () -> Unit,
+    onReport: () -> Unit,
+    onFlip: () -> Unit,
+    onToggleFilters: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val p = Blat.t
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val railHeight = maxHeight
+        Column(
+            modifier = Modifier.align(Alignment.CenterStart).heightIn(max = railHeight)
+                .verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(RailGap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when (friendStatus) {
+                "friends" -> RoundAction(MIcons.Heart, "صديق", {}, p.accent)
+                "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, p.muted)
+                else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, p.primary)
+            }
+            RoundAction(MIcons.Gift, "هدية", onGift, p.onVideo)
+        }
+        Column(
+            modifier = Modifier.align(Alignment.CenterEnd).heightIn(max = railHeight)
+                .verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(RailGap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            RoundAction(MIcons.Flag, "إبلاغ", onReport, p.danger)
+            RoundAction(MIcons.Flip, "تبديل", onFlip, p.onVideo)
+            if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
+        }
+    }
+}
+
+
 @Composable
 private fun RoundAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -312,7 +364,12 @@ private fun RoundAction(
     // glyph in on-video, which is how the design marks "next" and "leave".
     val glyph = if (filled) p.onVideo else if (tint == Color.Unspecified) p.onVideo else tint
     val panel = if (filled) (if (tint == Color.Unspecified) p.primary else tint) else p.chrome
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(2.dp).then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier)) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        // A fixed block: the label may never spill into the next button when the column is short.
+        modifier = Modifier.width((size + 16).dp).height((size + 26).dp)
+            .clickable(onClick = onClick).padding(2.dp).then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier),
+    ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Box(
                 Modifier.size(size.dp).clip(RoundedCornerShape(BlatTokens.radius)).background(panel)
@@ -330,7 +387,8 @@ private fun RoundAction(
             label,
             style = BlatType.caption.copy(fontWeight = FontWeight.Bold),
             color = if (labelColor == Color.Unspecified) p.onVideo2 else labelColor,
-            maxLines = 1, modifier = Modifier.padding(top = 4.dp),
+            maxLines = 1, softWrap = false,
+            modifier = Modifier.height(16.dp).padding(top = 4.dp),
         )
     }
 }
@@ -494,24 +552,14 @@ fun CallChrome(
                     }
                 }
 
-                Spacer(Modifier.height(178.dp))
+                Spacer(Modifier.weight(1f))
 
-                // Side buttons
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        when (friendStatus) {
-                            "friends" -> RoundAction(MIcons.Heart, "صديق", {}, p.accent)
-                            "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, p.muted)
-                            else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, p.primary)
-                        }
-                        RoundAction(MIcons.Gift, "هدية", onGift, p.onVideo)
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        RoundAction(MIcons.Flag, "إبلاغ", onReport, p.danger)
-                        RoundAction(MIcons.Flip, "تبديل", onFlip, p.onVideo)
-                        if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
-                    }
-                }
+                // Side buttons. Each one is a fixed block (icon plus its own label row), and the two
+                // rails get the whole middle band with a hard height cap: on a short screen they
+                // scroll instead of being squeezed into each other. No weight here, so no button can
+                // ever be compressed onto the next one.
+                CallSideRails(friendStatus, filter, onFriend, onGift, onReport, onFlip, onToggleFilters)
+
 
                 Spacer(Modifier.weight(1f))
 

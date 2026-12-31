@@ -35,6 +35,11 @@ sealed class Load { object Idle : Load(); object Busy : Load(); data class Faile
 class SocialController(
     private val api: () -> ApiClient?,
     private val runOnMain: (() -> Unit) -> Unit,
+    /**
+     * Merhaba mode has no legacy client at all. There a missing client is normal, so this controller
+     * must stay silent: it may never put a message on screen for a server it does not talk to.
+     */
+    private val quietWithoutClient: Boolean = false,
 ) {
     private val exec = Executors.newFixedThreadPool(2)
 
@@ -70,7 +75,8 @@ class SocialController(
 
     private fun <T> bg(work: (ApiClient) -> T, done: (T) -> Unit) {
         val c = api()
-        if (c == null) { runOnMain { toast = "الخادم غير مُعدّ." }; return }
+        // No legacy client: in Merhaba mode there is nothing to talk to, so say nothing at all.
+        if (c == null) { if (!quietWithoutClient) runOnMain { toast = null }; return }
         exec.execute { val r = work(c); runOnMain { done(r) } }
     }
 

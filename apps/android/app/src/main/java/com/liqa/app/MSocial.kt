@@ -203,6 +203,20 @@ class MerhabaSocial(
         handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })
     }
 
+    /** Owner switches a post between everyone and friends only. */
+    fun setPostVisibility(p: MPost, visibility: String) {
+        bg({ it.updatePost(p.id, visibility = visibility) }) { r ->
+            handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(visibility = visibility) else x } }, { toast = it })
+        }
+    }
+
+    /** Owner opens or closes a post's comments. */
+    fun setPostComments(p: MPost, enabled: Boolean) {
+        bg({ it.updatePost(p.id, commentsEnabled = enabled) }) { r ->
+            handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(commentsEnabled = enabled) else x } }, { toast = it })
+        }
+    }
+
     fun deletePost(p: MPost) = bg({ it.deletePost(p.id) }) { r -> handle(r, { posts = posts.filter { x -> x.id != p.id } }) }
 
     fun reportPost(p: MPost) = bg({ it.reportPost(p.id, "user_report") }) { r ->

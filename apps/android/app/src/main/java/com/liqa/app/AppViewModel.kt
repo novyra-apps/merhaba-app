@@ -145,6 +145,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     val social = SocialController(
         api = { serverBase()?.let { ApiClient(it, { store.idToken }) } },
         runOnMain = { r -> Handler(Looper.getMainLooper()).post(r) },
+        quietWithoutClient = merhaba != null,
     )
 
     var ageChecked by mutableStateOf(false)

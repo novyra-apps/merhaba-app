@@ -34,7 +34,7 @@ data class MNotice(val id: String, val type: String, val title: String, val mess
 data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
-data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null)
+data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
 data class MComment(val author: MPeer?, val text: String, val at: String)
 /** Another person's page: the public fields, their interests, and how I relate to them. */
 data class MUserView(
@@ -263,7 +263,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             val a = o.getJSONObject("data").getJSONArray("posts")
             (0 until a.length()).map { i ->
                 val x = a.getJSONObject(i)
-                MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() })
+                MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() }, x.optString("visibility").ifBlank { "public" }, x.optBoolean("commentsEnabled", true))
             }
         }
     }
@@ -298,7 +298,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         val a = o.getJSONObject("data").getJSONArray("posts")
         (0 until a.length()).map { i ->
             val x = a.getJSONObject(i)
-            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() })
+            MPost(x.getString("id"), x.optJSONObject("owner")?.let { peer(it) }, x.optString("caption"), x.getString("createdAt"), x.getInt("likes"), x.getBoolean("likedByMe"), x.getInt("comments"), x.getBoolean("mine"), x.optString("photoUrl").takeIf { u -> u.isNotBlank() }, x.optString("visibility").ifBlank { "public" }, x.optBoolean("commentsEnabled", true))
         }
     }
 
@@ -328,6 +328,14 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         return r.first to (if (r.first == 200) r.second else null)
     }
     fun deletePost(id: String): Api<Boolean> = authed("DELETE", "/v1/posts/$id") { true }
+
+    /** Who sees a post, and whether it takes comments. The owner only; the server enforces that. */
+    fun updatePost(id: String, visibility: String? = null, commentsEnabled: Boolean? = null): Api<Boolean> {
+        val body = org.json.JSONObject()
+        visibility?.let { body.put("visibility", it) }
+        commentsEnabled?.let { body.put("commentsEnabled", it) }
+        return authed("PATCH", "/v1/posts/$id", body) { true }
+    }
     fun likePost(id: String, on: Boolean): Api<Int> = authed(if (on) "POST" else "DELETE", "/v1/posts/$id/like") { it.getJSONObject("data").getInt("likes") }
     fun comments(id: String): Api<List<MComment>> = authed("GET", "/v1/posts/$id/comments") { o ->
         val a = o.getJSONObject("data").getJSONArray("comments")
