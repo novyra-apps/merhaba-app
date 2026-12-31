@@ -7,6 +7,7 @@ import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
 import { isOnline } from '../presence.js';
 import { GIFT_PRICES } from './coins.js';
+import { stripImageMetadata } from '../mediaSanitize.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 /** Media caps. Video is deliberately small: it is stored in the database, like post photos. */
@@ -182,10 +183,12 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (typeof h === 'string' && h) {
       try { caption = decodeURIComponent(h).slice(0, 500); } catch { return fail(reply, 400, 'invalid_request', 'Bad caption encoding'); }
     }
+    // A phone photo carries GPS and device details; the pixels are what the friend asked for.
+    const stored = kind.kind === 'image' ? stripImageMetadata(buf).buffer : buf;
     const id = (await db.query(
       `INSERT INTO chat_messages (sender_id, recipient_id, text, kind, media_mime, media_size, media)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [uid, other, caption, kind.kind, kind.mime, buf.length, buf])).rows[0].id;
+      [uid, other, caption, kind.kind, kind.mime, stored.length, stored])).rows[0].id;
     await noticeMessage(other);
     return { ok: true, data: { id: Number(id), kind: kind.kind } };
   });

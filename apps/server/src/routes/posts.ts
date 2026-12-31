@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { stripImageMetadata } from '../mediaSanitize.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
@@ -73,7 +74,9 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
       if (dup) return { ok: true, data: { id: dup.id, duplicate: true } };
     }
     try {
-      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key) VALUES ($1,$2,$3,$4,$5) RETURNING id', [uid, caption, buf, mime, idem])).rows[0].id;
+      // Strip GPS, device and capture-time metadata before it becomes a public photo.
+      const stored = stripImageMetadata(buf).buffer;
+      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key) VALUES ($1,$2,$3,$4,$5) RETURNING id', [uid, caption, stored, mime, idem])).rows[0].id;
       return { ok: true, data: { id } };
     } catch (e: any) {
       // Two requests racing on the same key: the unique index decides, and both get the same post.
