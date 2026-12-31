@@ -291,7 +291,7 @@ private fun CallAvatar(name: String, image: ImageBitmap?, size: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(avatarInitial(name), color = p.onVideo, fontSize = size.value * 0.42f.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = name })
+        else Text(avatarInitial(name), color = p.onVideo, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = name })
     }
 }
 

@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -284,14 +286,14 @@ fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
     }
 }
 
-/** Avatar with a thin emerald-gold gradient ring. */
-@Composable
 /** The one letter an avatar shows when there is no photo: the first letter of the name, or "؟". */
 fun avatarInitial(name: String): String {
     val first = name.trim().firstOrNull { it.isLetterOrDigit() }
     return if (first == null) "؟" else first.uppercase()
 }
 
+/** Avatar with a thin emerald-gold gradient ring. */
+@Composable
 fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick: (() -> Unit)? = null) {
     val t = com.liqa.app.ui.theme.Blat.t
     val shape = RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)

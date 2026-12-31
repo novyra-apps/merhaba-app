@@ -50,6 +50,27 @@ class WebRtcClient(
 
     private var factory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
+
+    /** Last ICE / connection state seen, and whether a local camera track exists. Read by the qa line. */
+    @Volatile private var lastIce: String = "-"
+    @Volatile private var lastConn: String = "-"
+    @Volatile private var camOk: Boolean = false
+    @Volatile private var sentBytes: Long = 0
+    @Volatile private var recvBytes: Long = 0
+
+    /** "ice:connected conn:connected a:1234 v:5678 cam:ok" — the whole call state in one line. */
+    fun diagLine(): String {
+        peerConnection?.getStats { report ->
+            var a = 0L; var v = 0L
+            for (st in report.statsMap.values) {
+                val type = st.members["type"] as? String
+                if (type == "outbound-rtp") (st.members["bytesSent"] as? Number)?.let { a += it.toLong() }
+                if (type == "inbound-rtp") (st.members["bytesReceived"] as? Number)?.let { v += it.toLong() }
+            }
+            sentBytes = a; recvBytes = v
+        }
+        return "ice:$lastIce conn:$lastConn a:$sentBytes v:$recvBytes cam:" + (if (camOk) "ok" else "fail")
+    }
     private var videoCapturer: VideoCapturer? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var localVideoTrack: VideoTrack? = null
@@ -142,7 +163,8 @@ class WebRtcClient(
         val enumerator = Camera2Enumerator(context)
         val deviceName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
             ?: enumerator.deviceNames.firstOrNull()
-        val capturer = deviceName?.let { enumerator.createCapturer(it, null) } ?: return
+        if (deviceName == null) { cr("capture_no_device"); return }
+        val capturer = enumerator.createCapturer(deviceName, null) ?: run { cr("capture_create_failed"); return }
         videoCapturer = capturer
 
         videoSource = f.createVideoSource(capturer.isScreencast)
@@ -153,6 +175,7 @@ class WebRtcClient(
         localVideoTrack = f.createVideoTrack("liqa_video", videoSource).apply {
             addSink(localRenderer)
         }
+        camOk = true
 
         cr("audio_begin")
         audioSource = f.createAudioSource(MediaConstraints())
@@ -197,6 +220,8 @@ class WebRtcClient(
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
                 cr("ice_" + state)
+                lastIce = state?.name?.lowercase() ?: "-"
+                lastConn = lastIce
                 val name = when (state) {
                     PeerConnection.IceConnectionState.CONNECTED -> "connected"
                     PeerConnection.IceConnectionState.DISCONNECTED -> "disconnected"

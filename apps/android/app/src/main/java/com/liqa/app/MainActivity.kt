@@ -197,7 +197,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     social.toast?.let { t -> LaunchedEffect(t) { snackbar.showSnackbar(t); social.toast = null } }
     val myPhoto by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadGooglePhoto(profile.profileImage) }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadProfilePhoto(profile.profileImage) }
     }
     // Coming back to the app refreshes friends, so an accepted request shows up on both sides
     // without the user hunting for a refresh button.

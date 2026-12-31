@@ -139,6 +139,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         return if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) null else ApiClient.baseFromSignaling(url)
     }
 
+    /** True when the old Liqa server is in use; false in Merhaba mode, where its screens do not exist. */
+    val legacySocialEnabled: Boolean get() = serverBase() != null
+
     val social = SocialController(
         api = { serverBase()?.let { ApiClient(it, { store.idToken }) } },
         runOnMain = { r -> Handler(Looper.getMainLooper()).post(r) },

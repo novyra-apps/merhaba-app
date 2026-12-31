@@ -94,7 +94,7 @@ private fun InAppVideoDialog(url: String, onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(android.graphics.Color.BLACK),
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             if (!failed) {
@@ -117,7 +117,7 @@ private fun InAppVideoDialog(url: String, onClose: () -> Unit) {
                 fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .background(android.graphics.Color.parseColor("#66000000")).padding(horizontal = 10.dp, vertical = 6.dp)
+                    .background(androidx.compose.ui.graphics.Color(0x66000000)).padding(horizontal = 10.dp, vertical = 6.dp)
                     .clickable { onClose() },
             )
         }

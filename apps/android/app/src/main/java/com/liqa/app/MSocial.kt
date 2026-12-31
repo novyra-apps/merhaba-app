@@ -441,12 +441,13 @@ class MerhabaSocial(
         imageErrors.remove(key)
         if (key.startsWith("p:")) loadPostPhoto(key.removePrefix("p:")) else images.remove(key)
     }
-    /** Avatars are Google photo URLs: only the Google CDN is fetched (see loadGooglePhoto). */
+    /** An avatar is either a Google photo URL or a photo we stored; loadProfilePhoto accepts both. */
     fun loadAvatar(userId: String, url: String?) {
         val key = "u:$userId"
         if (url == null || images.containsKey(key)) return
         exec.execute {
-            val img = try { loadGooglePhoto(url) } catch (t: Throwable) { null }   // OOM-safe
+            // The photo may be a Google URL or one we stored ourselves; loadProfilePhoto knows both.
+            val img = try { loadProfilePhoto(url) } catch (t: Throwable) { null }   // OOM-safe
             runOnMain { if (img != null) images[key] = img }
         }
     }

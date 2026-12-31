@@ -201,8 +201,12 @@ fun OnboardingScreen(vm: AppViewModel) {
 @Composable
 fun SearchingScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) {
-        if (vm.social.me == null) vm.social.loadMe()
-        vm.social.loadAvatar(null)
+        // The old social client only exists outside Merhaba mode; asking it for a profile here would
+        // put "الخادم غير مُعدّ." on screen and keep it there for the whole call.
+        if (vm.legacySocialEnabled) {
+            if (vm.social.me == null) vm.social.loadMe()
+            vm.social.loadAvatar(null)
+        }
     }
 
     SearchingContent(
@@ -244,7 +248,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
 
     val peerAvatar by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, vm.peerInfo.profileImage, vm.peerInfo.id) {
         value = if (!vm.peerInfo.profileImage.isNullOrBlank()) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.liqa.app.loadGooglePhoto(vm.peerInfo.profileImage) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.liqa.app.loadProfilePhoto(vm.peerInfo.profileImage) }
         } else {
             vm.social.images["u:" + vm.peerInfo.id]
         }
@@ -362,7 +366,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
                 camOn = vm.camOn,
                 remoteCamOn = vm.remoteCamOn,
                 slow = slow,
-                notice = vm.statusMessage ?: vm.social.toast,
+                notice = vm.statusMessage ?: if (vm.legacySocialEnabled) vm.social.toast else null,
                 chat = vm.chat,
                 chatTranslations = vm.chatTranslations,
                 chatUnread = vm.chatUnread,
@@ -392,6 +396,20 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
                 onFilter = { vm.setBeautyFilter(it) },
             )
         }
+    }
+
+    // qa only: one line that says exactly where the call is stuck, so a screenshot is enough to
+    // diagnose it. The release build never draws it.
+    if (com.liqa.app.BuildConfig.ALLOW_SCREENSHOTS) {
+        var diag by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) { while (true) { diag = vm.webRtc.diagLine(); kotlinx.coroutines.delay(1000) } }
+        Text(
+            diag,
+            fontSize = 10.sp,
+            color = Color.White.copy(alpha = 0.65f),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 
     if (chatOpen && vm.chatUnread > 0) vm.markChatRead()

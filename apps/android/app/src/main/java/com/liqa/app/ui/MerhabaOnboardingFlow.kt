@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MProfile
-import com.liqa.app.loadGooglePhoto
+import com.liqa.app.loadProfilePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -60,7 +60,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
     var genderVisible by remember { mutableStateOf(profile.genderVisible) }
     var interests by remember { mutableStateOf(profile.prefs?.interests?.toSet() ?: emptySet()) }
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
-        value = withContext(Dispatchers.IO) { loadGooglePhoto(profile.profileImage) }
+        value = withContext(Dispatchers.IO) { loadProfilePhoto(profile.profileImage) }
     }
     val ctx = LocalContext.current
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
