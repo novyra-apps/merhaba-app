@@ -96,7 +96,7 @@ fun MerhabaHomeScreen(
                 onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
                 onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport,
                 unread = unread, onNotices = onNotices, onFriends = onFriends, onCoins = onCoins, onHistory = onHistory, onPhotoFilters = onPhotoFilters,
-                signOut = signOut, deleteAccount = deleteAccount,
+                signOut = signOut, deleteAccount = deleteAccount, online = vm.onlineCount,
                 selfPreview = {
                     // A small rounded tile, and only while this screen is really in front of the
                     // person: no lens light and no battery behind another screen.
@@ -118,6 +118,11 @@ fun MerhabaHomeScreen(
                 })
         }
     }
+    androidx.compose.runtime.LaunchedEffect(resumed, vm.homeVisible) {
+        if (resumed && vm.homeVisible) {
+            while (true) { vm.refreshOnline(); kotlinx.coroutines.delay(15_000) }
+        }
+    }
     if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
 }
 
@@ -130,6 +135,7 @@ fun MerhabaHomeContent(
     avatar: androidx.compose.ui.graphics.ImageBitmap? = null, unread: Int = 0,
     onNotices: () -> Unit = {}, onFriends: () -> Unit = {},
     onCoins: () -> Unit = {}, onHistory: () -> Unit = {}, onPhotoFilters: () -> Unit = {},
+    online: Int = 0,
     selfPreview: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -194,51 +200,33 @@ fun MerhabaHomeContent(
                 BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.DateRange, contentDescription = "سجل المطابقة", tint = t.primary, modifier = Modifier.size(19.dp)) }
             }
 
-            // Center: connection notice (if any) and the big start button with its two rings.
+            // Centre: the live count and the connection notice. The start action itself moved down to
+            // the thumb, and the face stays uncovered.
             Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                OnlineBadge(online, t)
                 if (statusMessage != null) {
+                    Spacer(Modifier.height(14.dp))
                     BlatCard(Modifier.padding(bottom = 14.dp)) {
                         Text(statusMessage, style = BlatType.small, color = t.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.scale(heroScale)) {
-                    val ring = t.onPrimary
-                    Box(
-                        Modifier.size(190.dp).drawBehind {
-                            drawCircle(color = ring.copy(alpha = 0.28f), radius = size.minDimension / 2, style = Stroke(width = 1.5.dp.toPx()))
-                        },
-                    )
-                    Box(
-                        Modifier.size(160.dp).drawBehind {
-                            drawCircle(
-                                color = ring.copy(alpha = 0.35f), radius = size.minDimension / 2,
-                                style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))),
-                            )
-                        },
-                    )
-                    Box(
-                        Modifier.size(132.dp).clip(CircleShape).background(t.primary)
-                            .border(BlatTokens.borderStrong, t.onPrimary, CircleShape).clickable { onStart() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = t.onPrimary, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.height(2.dp))
-                            Text("ابدأ المطابقة", style = BlatType.label, color = t.onPrimary, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
             }
-
-            // Above the bottom bar: match filters button.
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = BlatTokens.pad), horizontalAlignment = Alignment.CenterHorizontally) {
-                BlatPill(onClick = onFilters) {
-                    Icon(Icons.Filled.Settings, contentDescription = null, tint = t.ink, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(BlatTokens.gapSm))
-                    Text(
-                        filterSummary(filters) + if (filters.activeCount > 0) " (${filters.activeCount})" else "",
-                        style = BlatType.small.copy(fontWeight = FontWeight.Bold), color = t.ink,
-                    )
+            // Above the bottom bar: what the filters currently are, then one full-width start button.
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp).padding(bottom = BlatTokens.pad),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    filterChips(filters, profile).forEach { (label, on) -> BlatFilterChip(label, on, onFilters) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(BlatTokens.radius))
+                        .background(t.primary).border(BlatTokens.borderStrong, t.onPrimary, RoundedCornerShape(BlatTokens.radius))
+                        .clickable { onStart() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("ابدأ المطابقة", style = BlatType.label, color = t.onPrimary)
                 }
             }
         }
@@ -252,6 +240,47 @@ fun MerhabaHomeContent(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء", color = t.primary) } },
         )
     }
+}
+
+
+/** "١٢٤ متصل الآن" with a pulsing green dot: the room is real and it is moving. */
+@Composable
+private fun OnlineBadge(online: Int, t: com.liqa.app.ui.theme.BlatPalette) {
+    val pulse = rememberInfiniteTransition(label = "online")
+    val alpha by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "dot")
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF39D353).copy(alpha = alpha)))
+        Spacer(Modifier.width(7.dp))
+        Text("$online متصل الآن", style = BlatType.small, color = Color.White)
+    }
+}
+
+/** The three filter chips, each showing its current value rather than a question. */
+private fun filterChips(f: MatchFilters, profile: MProfile): List<Pair<String, Boolean>> {
+    val gender = when (f.gender) { "male" -> "ذكور"; "female" -> "إناث"; else -> "الكل" }
+    val one = f.countriesInclude.firstOrNull()
+    val country = when {
+        f.localOnly -> "بلدي"
+        one != null -> com.liqa.app.flagEmoji(one) + " " + com.liqa.app.ui.countryName(one)
+        else -> "كل الدول"
+    }
+    val lang = f.languages.firstOrNull()?.let { com.liqa.app.LocaleInference.languageName(it) } ?: "أي لغة"
+    return listOf(gender to (f.gender != "any"), country to (f.localOnly || one != null), lang to f.languages.isNotEmpty())
+}
+
+/** One filter chip: outlined when it is the default, filled when the person changed it. */
+@Composable
+private fun BlatFilterChip(label: String, on: Boolean, onClick: () -> Unit) {
+    val t = Blat.t
+    Box(
+        Modifier.clip(RoundedCornerShape(50))
+            .background(if (on) t.primary else Color.Black.copy(alpha = 0.35f))
+            .border(BlatTokens.border, if (on) t.onPrimary else t.onPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+            .clickable { onClick() }.padding(horizontal = 12.dp, vertical = 7.dp),
+    ) { Text(label, style = BlatType.small, color = t.onPrimary) }
 }
 
 /** The person's photo in the tile language: a rounded square tile with the one border width. */

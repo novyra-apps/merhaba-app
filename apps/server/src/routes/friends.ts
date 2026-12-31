@@ -89,6 +89,17 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
     return { ok: true, data: { status: 'accepted' } };
   });
 
+  /** The person who was asked says no. Same effect as the delete, but it is its own action so the app can label it. */
+  app.post<{ Params: { id: string } }>('/v1/friends/:id/decline', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.id;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const row = (await db.query("SELECT id FROM friendships WHERE requester_id=$1 AND addressee_id=$2 AND status='pending'", [other, uid])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'No pending request from this user');
+    await db.query("UPDATE friendships SET status='declined', responded_at=now() WHERE id=$1", [row.id]);
+    return { ok: true, data: { status: 'declined' } };
+  });
+
   // One delete covers decline (incoming pending), cancel (outgoing pending) and unfriend (accepted).
   app.delete<{ Params: { id: string } }>('/v1/friends/:id', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;

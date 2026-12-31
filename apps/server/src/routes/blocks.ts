@@ -14,9 +14,13 @@ export function blockRoutes(app: FastifyInstance, db: Db, secret: string) {
     const t = (await db.query('SELECT 1 FROM users WHERE id=$1', [req.params.id])).rows[0];
     if (!t) return fail(reply, 404, 'not_found', 'User not found');
     await db.query('INSERT INTO blocks (blocker_id, blocked_user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [uid, req.params.id]);
-    // Blocking unfriends and drops any pending request between the pair.
-    await db.query('DELETE FROM friendships WHERE (requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1)', [uid, req.params.id]);
-    return { ok: true, data: {} };
+    // Blocking unfriends and drops any pending request between the pair. The app says so before the
+    // tap, and the response says it again so the screen can show what just happened instead of going
+    // quiet. Unblocking does not put the friendship back: the pair simply has none.
+    const had = (await db.query(
+      'DELETE FROM friendships WHERE (requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1) RETURNING status',
+      [uid, req.params.id])).rows;
+    return { ok: true, data: { friendshipEnded: had.some((r: any) => r.status === 'accepted') } };
   });
   app.delete<{ Params: { id: string } }>('/v1/blocks/:id', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;

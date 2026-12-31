@@ -51,6 +51,9 @@ async function chatGate(db: Db, uid: string, other: string): Promise<'ok' | 'not
   return f ? 'ok' : 'not_friends';
 }
 
+/** How long a sender may take a message back for both sides. */
+const DELETE_FOR_BOTH_MINUTES = 15;
+
 export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
   // One row per friend who has at least one message with me: their profile, the last text and its time.
   app.get('/v1/chats', async (req, reply) => {
@@ -153,6 +156,25 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     const id = (await db.query('INSERT INTO chat_messages (sender_id, recipient_id, text) VALUES ($1,$2,$3) RETURNING id', [uid, other, b.data.text])).rows[0].id;
     await noticeMessage(other);
     return { ok: true, data: { id: Number(id) } };
+  });
+
+  /**
+   * The sender takes a message back. Inside the window it disappears for both sides; after it, the
+   * sender can still clear it from their own view only.
+   */
+  app.delete<{ Params: { withId: string; mid: string } }>('/v1/chats/:withId/messages/:mid', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    const mid = Number(req.params.mid);
+    if (!UUID.test(other) || !Number.isInteger(mid)) return fail(reply, 400, 'invalid_request', 'Invalid message');
+    const m = (await db.query(
+      'SELECT id, sender_id, recipient_id, created_at FROM chat_messages WHERE id=$1', [mid])).rows[0];
+    if (!m || (m.sender_id !== uid && m.recipient_id !== uid)) return fail(reply, 404, 'not_found', 'Message not found');
+    if (m.sender_id !== uid) return fail(reply, 403, 'not_allowed', 'Only the sender can delete a message');
+    const age = Date.now() - new Date(m.created_at).getTime();
+    if (age > DELETE_FOR_BOTH_MINUTES * 60_000) return fail(reply, 403, 'too_late', 'Too late to delete it for both sides');
+    await db.query('DELETE FROM chat_messages WHERE id=$1', [mid]);
+    return { ok: true, data: { deletedForBoth: true } };
   });
 
   /** One generic notice per quiet window: the lock screen never carries the message itself. */

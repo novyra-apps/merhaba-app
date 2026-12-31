@@ -225,6 +225,9 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     }
     fun markNoticesRead(): Api<Boolean> = authed("POST", "/v1/me/notifications/read", JSONObject()) { true }
     /** Registers a push token. Used once Firebase is set up; harmless before that. */
+    /** How many people are in the app right now. A count only, no identities. */
+    fun onlineCount(): Api<Int> = authed("GET", "/v1/online") { o -> o.getJSONObject("data").getInt("online") }
+
     fun registerDevice(pushToken: String): Api<Boolean> = authed("PUT", "/v1/me/device", JSONObject().put("token", pushToken)) { true }
     fun endSession(id: String): Api<Boolean> = authed("POST", "/v1/sessions/$id/end") { true }
 

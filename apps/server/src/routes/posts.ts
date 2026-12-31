@@ -252,12 +252,27 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     if (!p) return fail(reply, 404, 'not_found', 'Post not found');
     // A closed post takes no new comments. The owner can still delete any that are there.
     if (p.comments_enabled === false) return fail(reply, 403, 'comments_closed', 'Comments are closed on this post');
-    await db.query('INSERT INTO post_comments (post_id, user_id, text) VALUES ($1,$2,$3)', [req.params.id, uid, b.data.text]);
+    const added = (await db.query(
+      'INSERT INTO post_comments (post_id, user_id, text) VALUES ($1,$2,$3) RETURNING id, created_at',
+      [req.params.id, uid, b.data.text])).rows[0];
     if (p.user_id !== uid) {
       const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
       await notify(db, p.user_id, 'post_comment', 'تعليق جديد', `${me.display_name} علّق على منشورك.`,
         { dedupeKey: 'post:' + req.params.id, windowMinutes: 10 });
     }
+    return { ok: true, data: { id: added.id, text: b.data.text, createdAt: new Date(added.created_at).toISOString() } };
+  });
+
+  /** The comment's author, or the post's owner, may delete it. */
+  app.delete<{ Params: { id: string; cid: string } }>('/v1/posts/:id/comments/:cid', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id) || !UUID.test(req.params.cid)) return fail(reply, 400, 'invalid_request', 'Invalid id');
+    const row = (await db.query(
+      `SELECT c.user_id, p.user_id AS post_owner FROM post_comments c JOIN posts p ON p.id=c.post_id
+       WHERE c.id=$1 AND c.post_id=$2`, [req.params.cid, req.params.id])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'Comment not found');
+    if (row.user_id !== uid && row.post_owner !== uid) return fail(reply, 403, 'not_allowed', 'Not yours to delete');
+    await db.query('DELETE FROM post_comments WHERE id=$1', [req.params.cid]);
     return { ok: true, data: {} };
   });
 

@@ -154,6 +154,17 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
      */
     val homeVisible: Boolean get() = screen == Screen.Home
 
+    /** People in the app right now, from /v1/online. Refreshed while the home screen is visible. */
+    var onlineCount by mutableStateOf(0); private set
+    private var onlineJob: Thread? = null
+    fun refreshOnline() {
+        val api = merhaba ?: return
+        Thread {
+            val r = api.onlineCount()
+            if (r is Api.Ok) mainHandler.post { onlineCount = r.value }
+        }.start()
+    }
+
     var ageChecked by mutableStateOf(false)
     var signInError by mutableStateOf<String?>(null)
 

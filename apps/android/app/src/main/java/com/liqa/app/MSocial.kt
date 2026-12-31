@@ -338,10 +338,27 @@ class MerhabaSocial(
             }, { Diag.event("thread_poll_fail:" + it.take(60)) })
         }
     }
+    /**
+     * Sends a message optimistically: it appears at once with a negative id, and is replaced by the
+     * server's own copy when the answer lands. A send that fails takes the bubble away and says so,
+     * so the thread never shows a message the other side did not get.
+     */
     fun send(text: String) {
         val u = threadWith ?: return
         if (text.isBlank()) return
-        bg({ it.sendMessage(u.id, text.trim()) }) { r -> handle(r, { Diag.event("send_ok"); refreshThread(force = true); refreshChats() }, { Diag.event("send_fail:" + it.take(60)) }) }
+        val body = text.trim()
+        val tempId = -System.nanoTime()
+        thread = thread + MMessage(tempId, true, body, java.time.Instant.now().toString())
+        bg({ it.sendMessage(u.id, body) }) { r ->
+            when (r) {
+                is Api.Ok -> { Diag.event("send_ok"); refreshThread(force = true); refreshChats() }
+                is Api.Err -> {
+                    Diag.event("send_fail:" + (r.error ?: "").take(60))
+                    thread = thread.filterNot { it.id == tempId }
+                    toast = "ما انبعتت الرسالة. جرّب مرة تانية."
+                }
+            }
+        }
     }
 
     /** True while a photo or video is uploading, so the picker cannot send two of them. */

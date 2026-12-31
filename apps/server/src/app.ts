@@ -196,6 +196,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
         retryIntervalMs: (cfg.QUEUE_RETRY_SECONDS ?? 5) * 1000,
       });
     liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
+    // How many people are in the app right now. A count only: no names, no ids, nothing to leak.
+    app.get('/v1/online', async () => ({ ok: true, data: { online: Math.max(0, rt.online()) } }));
     app.addHook('onClose', async () => { await rt.close(); });
   }
   return app;
