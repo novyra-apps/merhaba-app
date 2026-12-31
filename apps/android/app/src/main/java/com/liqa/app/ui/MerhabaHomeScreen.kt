@@ -236,7 +236,7 @@ private fun BlatAvatar(name: String, image: androidx.compose.ui.graphics.ImageBi
     ) {
         if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         // No photo yet: the tile's own person glyph, never a stray letter that reads as a broken image.
-        else Icon(Icons.Filled.Person, contentDescription = name, tint = t.primary, modifier = Modifier.size((size * 0.5).dp))
+        else Text(avatarInitial(name), color = t.primary, fontSize = (size * 0.42f).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.semantics { contentDescription = name })
     }
 }
 

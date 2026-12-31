@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { stripImageMetadata } from '../mediaSanitize.js';
 import { allowAction } from '../ratelimit.js';
 
 const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
@@ -18,7 +19,10 @@ const patch = z.object({
   genderVisible: z.boolean(),
   birthYear: z.number().int(),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  profileImage: z.string().url().max(500).refine((u) => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(h.hostname); } catch { return false; } }, 'Only Google profile photo URLs are accepted').nullable(),
+  profileImage: z.string().max(500).refine((u) => {
+    if (/^\/v1\/users\/[0-9a-f-]{36}\/photo\?v=\d+$/.test(u)) return true;      // a photo stored here
+    try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(h.hostname); } catch { return false; }
+  }, 'Only a Google profile photo URL or a stored avatar is accepted').nullable(),
 }).partial().strict();
 const prefs = z.object({
   preferredCountry: cc.nullable(),
@@ -27,7 +31,9 @@ const prefs = z.object({
   interests: z.array(z.string().trim().min(1).max(30)).max(10),
 }).partial().strict();
 
-const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, birth_date, profile_image, verification_status, created_at, coins, last_coin_claim';
+const COLS = 'id, display_name, bio, country, language, gender, gender_visible, birth_year, birth_date, profile_image, profile_image_version, verification_status, created_at, coins, last_coin_claim';
+/** An avatar uploaded here is capped and stripped like every other image; the pixels are never re-encoded. */
+const MAX_AVATAR = 2_000_000;
 const mine = (r: any) => ({ id: r.id, displayName: r.display_name, bio: r.bio, country: r.country, language: r.language, gender: r.gender, genderVisible: r.gender_visible, birthYear: r.birth_year, birthDate: r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null, profileImage: r.profile_image, verificationStatus: r.verification_status, createdAt: r.created_at, coins: r.coins ?? 50, lastCoinClaim: r.last_coin_claim ?? null });
 /** What another user may see: gender only when its owner made it visible. No birth year, email or exact age. */
 export const publicProfile = (r: any) => {
@@ -39,6 +45,35 @@ export const publicProfile = (r: any) => {
 };
 
 export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
+  /**
+   * A photo the person uploaded themselves. Stored here, not on a third-party host, and identified by
+   * a version so a new upload replaces the old one at every cache without a signed link.
+   */
+  app.post('/v1/me/photo', { bodyLimit: MAX_AVATAR + 32 * 1024 }, async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const buf = req.body as Buffer;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) return fail(reply, 400, 'invalid_request', 'Image body required');
+    if (buf.length > MAX_AVATAR) return fail(reply, 413, 'too_large', 'Photo is too large');
+    const mime = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : (buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png' : null);
+    if (!mime) return fail(reply, 400, 'unsupported_image', 'Only JPEG or PNG photos are accepted');
+    const stored = stripImageMetadata(buf).buffer;
+    const row = (await db.query(
+      `UPDATE users SET profile_image_data=$2, profile_image_mime=$3, profile_image_version=profile_image_version+1, updated_at=now()
+       WHERE id=$1 RETURNING profile_image_version`, [uid, stored, mime])).rows[0];
+    const path = '/v1/users/' + uid + '/photo?v=' + row.profile_image_version;
+    await db.query('UPDATE users SET profile_image=$2 WHERE id=$1', [uid, path]);
+    return { ok: true, data: { profileImage: path } };
+  });
+
+  /** The stored photo itself. Public like a name: the id is unguessable and the version busts caches. */
+  app.get<{ Params: { id: string } }>('/v1/users/:id/photo', async (req, reply) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const r = (await db.query("SELECT profile_image_data, profile_image_mime FROM users WHERE id=$1 AND account_status='active'", [req.params.id])).rows[0];
+    if (!r?.profile_image_data) return fail(reply, 404, 'no_photo', 'No photo');
+    const body = Buffer.isBuffer(r.profile_image_data) ? r.profile_image_data : Buffer.from(r.profile_image_data);
+    return reply.header('Cache-Control', 'public, max-age=86400').type(r.profile_image_mime || 'image/jpeg').send(body);
+  });
+
   app.get('/v1/me', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const r = (await db.query(`SELECT ${COLS} FROM users WHERE id=$1`, [uid])).rows[0];

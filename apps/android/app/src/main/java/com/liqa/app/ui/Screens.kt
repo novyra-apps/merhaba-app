@@ -269,7 +269,10 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
         activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Blocks screenshots and screen recording by this device inside the call.
         // It does not stop the other person from recording you by other means.
-        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        // The qa build allows them so a tester can show what went wrong.
+        if (!com.liqa.app.BuildConfig.ALLOW_SCREENSHOTS) {
+            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         vm.onCallUiReady(localRenderer, remoteRenderer)
         onDispose {
             vm.onCallUiGone()

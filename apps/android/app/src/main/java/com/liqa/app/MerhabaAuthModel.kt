@@ -178,6 +178,16 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         }
     }
 
+    /** Uploads a chosen photo, then reloads the profile so every screen shows the new one. */
+    fun uploadAvatar(image: ByteArray) {
+        safe("avatar") {
+            when (val r = api.uploadAvatar(image)) {
+                is Api.Ok -> onMain { state = state }        // recompose with the new profileImage
+                is Api.Err -> onMain { error = mMessage(r.error) }
+            }
+        }
+    }
+
     fun deleteAccount() {
         safe("delete") {
             when (val r = api.deleteMe()) {

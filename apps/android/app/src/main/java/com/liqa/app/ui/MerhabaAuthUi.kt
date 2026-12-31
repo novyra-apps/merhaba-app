@@ -14,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.withContext
+import com.liqa.app.loadProfilePhoto
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,7 +125,7 @@ private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
 
 /** Edit profile. Sends only what is valid; the server re-validates everything. */
 @Composable
-fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}, onSettings: (() -> Unit)? = null) {
+fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}, onSettings: (() -> Unit)? = null, onUploadPhoto: ((ByteArray) -> Unit)? = null) {
     var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString("، ") ?: "") }
     var name by remember { mutableStateOf(profile.displayName) }
     var bio by remember { mutableStateOf(profile.bio ?: "") }
@@ -133,6 +135,22 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
     var visible by remember { mutableStateOf(profile.genderVisible) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pickCountry by remember { mutableStateOf(false) }
+    // The photo comes from our server when one was uploaded, otherwise from Google.
+    val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) { loadProfilePhoto(profile.profileImage) }
+    }
+    var photoError by remember { mutableStateOf<String?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && onUploadPhoto != null) {
+            val bytes = try { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(2_000_001) } } catch (t: Throwable) { null }
+            when {
+                bytes == null || bytes.isEmpty() -> photoError = "ما قدرنا نقرأ الصورة."
+                bytes.size > 2_000_000 -> photoError = "الصورة كبيرة. الحد ٢ ميغا."
+                else -> { photoError = null; onUploadPhoto(bytes) }
+            }
+        }
+    }
     var pickLang by remember { mutableStateOf(false) }
     val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
     MerhabaCanvas {
@@ -156,8 +174,12 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
                             profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
                         }
                     }
-                    MerhabaRingAvatar(profile.displayName, null, 78)
+                    MerhabaRingAvatar(profile.displayName, photo, 78)
                 }
+            }
+            if (onUploadPhoto != null) {
+                TextButton(onClick = { pickPhoto.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("غيّر الصورة", color = MerhabaPrimary) }
+                photoError?.let { Text(it, color = MerhabaDanger, fontSize = 12.sp) }
             }
             Spacer(Modifier.height(4.dp))
             // The form lives on a cream card: text fields are transparent, so they need a light surface.

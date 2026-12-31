@@ -286,6 +286,12 @@ fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
 
 /** Avatar with a thin emerald-gold gradient ring. */
 @Composable
+/** The one letter an avatar shows when there is no photo: the first letter of the name, or "؟". */
+fun avatarInitial(name: String): String {
+    val first = name.trim().firstOrNull { it.isLetterOrDigit() }
+    return if (first == null) "؟" else first.uppercase()
+}
+
 fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick: (() -> Unit)? = null) {
     val t = com.liqa.app.ui.theme.Blat.t
     val shape = RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius)
@@ -295,7 +301,7 @@ fun MerhabaRingAvatar(name: String, image: ImageBitmap?, size: Int = 56, onClick
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) androidx.compose.foundation.Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else Icon(Icons.Filled.Person, contentDescription = name, tint = t.primary, modifier = Modifier.size((size * 0.5f).dp))
+        else Text(avatarInitial(name), color = t.primary, fontSize = (size * 0.42f).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.semantics { contentDescription = name })
     }
 }
 

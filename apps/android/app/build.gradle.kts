@@ -30,6 +30,10 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"merhaba-568d8\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"178428755630\"")
         buildConfigField("String", "DEFAULT_SIGNALING_URL", "\"wss://merhaba-server.onrender.com/ws\"")
+        // Screenshots are blocked inside a call in every shipping build. The qa build turns that off
+        // so testers can send a screenshot of what they saw; it is not BuildConfig.DEBUG, because the
+        // debug build carries a different signing key and Google sign-in refuses it.
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", "false")
     }
 
     // Compress the native libs inside the APK. ML Kit's translate engine adds a 16 MB .so and
@@ -80,6 +84,17 @@ android {
             applicationIdSuffix = ".pilot"
             versionNameSuffix = "-pilot"
             matchingFallbacks += listOf("debug")
+            if (liqaKs != null && liqaKsPassFile != null) {
+                signingConfig = signingConfigs.getByName("liqa")
+            }
+        }
+        // Test build: the release code and the release key, with screenshots allowed.
+        create("qa") {
+            initWith(getByName("release"))
+            manifestPlaceholders["cleartext"] = "false"
+            versionNameSuffix = "-qa"
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "ALLOW_SCREENSHOTS", "true")
             if (liqaKs != null && liqaKsPassFile != null) {
                 signingConfig = signingConfigs.getByName("liqa")
             }

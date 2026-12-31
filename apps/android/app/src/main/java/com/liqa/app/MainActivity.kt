@@ -292,7 +292,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         onRefresh = { social.loadMyPosts(profile.id) },
                     ) }
                 "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
-                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }) }
+                    com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }, { bytes -> model.uploadAvatar(bytes) }) }
                 "settings" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaSettingsScreen(social, { page = "profile" }, { page = "profile" }, onOpenProfile = { id -> openUser(id, "settings") },
                         onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null,

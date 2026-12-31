@@ -84,7 +84,47 @@ private fun uriBytes(c: android.content.Context, uri: android.net.Uri, cap: Int)
     } catch (t: Throwable) { null }
 }
 
-/** Video bubbles open in the phone's own player: the signed link is the permission, so no token is needed. */
+/**
+ * Plays a chat video inside the app. The signed link is the permission, so the player needs no token.
+ * VideoView is the phone's own decoder: nothing extra to download, and every format the device can
+ * play, the app can play.
+ */
+@Composable
+private fun InAppVideoDialog(url: String, onClose: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(android.graphics.Color.BLACK),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!failed) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        android.widget.VideoView(ctx).apply {
+                            setVideoURI(android.net.Uri.parse(url))
+                            setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                            setOnErrorListener { _, _, _ -> failed = true; true }
+                        }
+                    },
+                )
+            } else {
+                Text("ما قدرنا نشغّل الفيديو.", color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp)
+            }
+            Text(
+                "إغلاق",
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(android.graphics.Color.parseColor("#66000000")).padding(horizontal = 10.dp, vertical = 6.dp)
+                    .clickable { onClose() },
+            )
+        }
+    }
+}
+
+/** Video bubbles open in the app's own player; the signed link is the permission, so no token is needed. */
 private fun openMedia(c: android.content.Context, url: String?) {
     if (url == null) return
     try {
@@ -558,6 +598,7 @@ fun MerhabaThreadScreen(
             else pending = PendingMedia(jpg, false)
         }
     }
+    var playingVideo by remember { mutableStateOf<String?>(null) }
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val declared = uriSize(context, uri)
@@ -569,6 +610,7 @@ fun MerhabaThreadScreen(
             }
         }
     }
+    playingVideo?.let { url -> InAppVideoDialog(url) { playingVideo = null } }
     LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
@@ -638,7 +680,7 @@ fun MerhabaThreadScreen(
                                     // A gift is its own bubble: the emoji is the message.
                                     m.kind == "gift" -> GiftBubble(m.gift ?: "🎁", m.mine)
                                     m.kind == "image" || m.kind == "video" -> Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-                                        if (m.kind == "video") VideoBubble(m) { openMedia(context, social.absoluteMediaUrl(m.mediaUrl)) }
+                                        if (m.kind == "video") VideoBubble(m) { social.absoluteMediaUrl(m.mediaUrl)?.let { playingVideo = it } }
                                         else PhotoBubble(social.images["m:${m.id}"], social.imageErrors.containsKey("m:${m.id}"))
                                         if (m.text.isNotBlank()) Text(
                                             m.text, fontSize = 14.sp, lineHeight = 20.sp, color = ink,

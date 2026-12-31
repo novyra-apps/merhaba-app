@@ -200,6 +200,9 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         val d = o.optJSONObject("data"); if (d == null || d.isNull("id")) null else d.getString("id")
     }
     /** One JPEG of what the reporter saw. The server keeps the first one and refuses a second. */
+    /** Stores a photo on our own server and returns the path it can be loaded from. */
+    fun uploadAvatar(image: ByteArray): Api<String> =
+        authedBytes("POST", "/v1/me/photo", image, "application/octet-stream", emptyMap()) { o -> o.getJSONObject("data").getString("profileImage") }
     fun reportFrame(reportId: String, jpeg: ByteArray): Api<Boolean> =
         authedBytes("POST", "/v1/reports/" + java.net.URLEncoder.encode(reportId, "UTF-8") + "/frame", jpeg, "application/octet-stream", emptyMap()) { true }
     /** Sanctions and appeals work for suspended users: [token] is the signed-in access token, or the appeal token after a refused sign-in. */

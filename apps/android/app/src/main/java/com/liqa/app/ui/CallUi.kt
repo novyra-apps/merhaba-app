@@ -73,6 +73,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -106,15 +112,35 @@ fun callOverlayHint(phase: CallPhase, slow: Boolean): String? = when {
     else -> null
 }
 
-/** "Sara · 24 سنة · أنثى · 🇹🇷": the one-line identity shown on top of the call. Age and flag appear only when the server sent them. */
-fun peerHeadline(peer: PeerInfo, fallbackName: String): String {
+/**
+ * "Sara · 24 سنة · ♀ · 🇹🇷": the one-line identity shown on top of the call. Age and flag appear only
+ * when the server sent them, and a person who did not say their gender gets no mark at all.
+ *
+ * The mark is the symbol, not the word. The bundled Arabic fonts have no ♀/♂ glyph, so the symbol is
+ * drawn with the system font through [peerHeadlineText]; a screen reader still hears the word.
+ */
+fun peerHeadline(peer: PeerInfo, fallbackName: String, spoken: Boolean = false): String {
     val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
     val parts = mutableListOf<String>()
     if (peer.age > 0) parts += "${peer.age} سنة"
-    // A word, not the ♀/♂ glyph: the Arabic font has no such glyph and renders an empty box.
-    when (peer.gender) { "female" -> parts += "أنثى"; "male" -> parts += "ذكر" }
+    when (peer.gender) {
+        "female" -> parts += if (spoken) "أنثى" else "\u2640"
+        "male" -> parts += if (spoken) "ذكر" else "\u2642"
+    }
     flagEmoji(peer.country).takeIf { it.isNotEmpty() }?.let { parts += it }
     return if (parts.isEmpty()) name else name + " · " + parts.joinToString(" · ")
+}
+
+/** The headline with each gender mark set in the system font, which is the one that has the glyph. */
+fun peerHeadlineText(peer: PeerInfo, fallbackName: String): AnnotatedString {
+    val plain = peerHeadline(peer, fallbackName)
+    val mark = when (peer.gender) { "female" -> "\u2640"; "male" -> "\u2642"; else -> null } ?: return AnnotatedString(plain)
+    val at = plain.indexOf(mark)
+    if (at < 0) return AnnotatedString(plain)
+    return buildAnnotatedString {
+        append(plain)
+        addStyle(SpanStyle(fontFamily = FontFamily.Default), at, at + mark.length)
+    }
 }
 
 
@@ -265,7 +291,7 @@ private fun CallAvatar(name: String, image: ImageBitmap?, size: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Icon(Icons.Filled.Person, contentDescription = name, tint = p.onVideo, modifier = Modifier.size(size * 0.55f))
+        else Text(avatarInitial(name), color = p.onVideo, fontSize = size.value * 0.42f.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = name })
     }
 }
 
@@ -422,7 +448,9 @@ fun CallChrome(
                         CallAvatar(peer.name.ifBlank { peerName }, peerAvatar, size = 42.dp)
                         Column {
                             Text(
-                                text = peerHeadline(peer, peerName),
+                                text = peerHeadlineText(peer, peerName),
+                                // The symbol is silent to a screen reader; the word is what it should say.
+                                modifier = Modifier.semantics { contentDescription = peerHeadline(peer, peerName, spoken = true) },
                                 color = p.onVideo,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
