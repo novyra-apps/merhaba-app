@@ -50,7 +50,11 @@ const postRow = (r: any, uid: string, secret: string) => ({
   photoUrl: photoUrl(secret, r.post_id ?? r.id),
 });
 
-export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
+/**
+ * @param reviewPhotos when true, a new photo post is stored hidden and waits for a moderator; the
+ *        uploader sees it in their own list, everyone else does not. Off unless MEDIA_REVIEW is set.
+ */
+export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewPhotos = false) {
   // Publish a photo post. Body is the raw image (application/octet-stream), the caption rides in x-caption
   // (URL-encoded). The route limit is above the schema cap so the cap error wins over a generic 413.
   app.post('/v1/posts', { bodyLimit: MAX_IMAGE + 64 * 1024 }, async (req, reply) => {
@@ -76,8 +80,8 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string) {
     try {
       // Strip GPS, device and capture-time metadata before it becomes a public photo.
       const stored = stripImageMetadata(buf).buffer;
-      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key) VALUES ($1,$2,$3,$4,$5) RETURNING id', [uid, caption, stored, mime, idem])).rows[0].id;
-      return { ok: true, data: { id } };
+      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key, hidden) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [uid, caption, stored, mime, idem, reviewPhotos])).rows[0].id;
+      return { ok: true, data: { id, pendingReview: reviewPhotos || undefined } };
     } catch (e: any) {
       // Two requests racing on the same key: the unique index decides, and both get the same post.
       if (idem && String(e?.code) === '23505') {

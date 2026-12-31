@@ -160,7 +160,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     friendRoutes(app, deps.db, cfg.JWT_SECRET);
     matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
-    postRoutes(app, deps.db, cfg.JWT_SECRET);
+    postRoutes(app, deps.db, cfg.JWT_SECRET, cfg.MEDIA_REVIEW === 'true');
     chatRoutes(app, deps.db, cfg.JWT_SECRET);
     callRoutes(app, deps.db, cfg.JWT_SECRET);
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
