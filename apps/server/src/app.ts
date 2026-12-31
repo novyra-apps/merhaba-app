@@ -8,7 +8,6 @@ import { userRoutes } from './routes/users.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { reportRoutes } from './routes/reports.js';
 import { noticeRoutes } from './routes/notices.js';
-import { healthRoute } from './routes/health.js';
 import { fcmSender, setPushSender } from './notify.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminOpsRoutes } from './routes/adminOps.js';
@@ -146,7 +145,6 @@ export function buildApp(cfg: Config, deps?: Deps) {
     });
   }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
-  if (deps) healthRoute(app, deps.db);
   /**
    * What a deploy check needs: is it up, which commit, and which migrations are in this database.
    * Names and times only, never a secret, and cheap enough for a warm-up ping on a free instance.
