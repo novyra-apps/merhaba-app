@@ -23,6 +23,13 @@ function sniffMime(b: Buffer): string | null {
 const BLOCK_EXCLUSION =
   'NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_user_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_user_id=$1))';
 
+/**
+ * Who may see a post: its owner always, everyone when it is public, and accepted friends when it is
+ * friends-only. `$1` is the viewer.
+ */
+const VISIBLE_TO_ME =
+  "(p.user_id=$1 OR p.visibility='public' OR EXISTS (SELECT 1 FROM friendships f WHERE f.status='accepted' AND ((f.requester_id=$1 AND f.addressee_id=p.user_id) OR (f.requester_id=p.user_id AND f.addressee_id=$1))))";
+
 const PHOTO_TTL_SECONDS = 24 * 3600;
 
 /**
@@ -48,6 +55,8 @@ const postRow = (r: any, uid: string, secret: string) => ({
   comments: Number(r.comments),
   mine: r.user_id === uid,
   photoUrl: photoUrl(secret, r.post_id ?? r.id),
+  visibility: r.visibility ?? 'public',
+  commentsEnabled: r.comments_enabled !== false,
 });
 
 /**
@@ -108,12 +117,12 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     else if (country.length === 2) { params.push(country); where += ' AND u.country = $' + params.length; }
     if (gender === 'male' || gender === 'female') { params.push(gender); where += ' AND u.gender = $' + params.length; }
     const rows = (await db.query(
-      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
+      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, p.visibility, p.comments_enabled, u.${PCOLS.replace(/, /g, ', u.')},
               (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id) AS likes,
               (SELECT count(*) FROM post_comments c WHERE c.post_id=p.id) AS comments,
               EXISTS (SELECT 1 FROM post_likes l2 WHERE l2.post_id=p.id AND l2.user_id=$1) AS liked_by_me
        FROM posts p JOIN users u ON u.id=p.user_id
-       WHERE NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}${where}
+       WHERE NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION} AND ${VISIBLE_TO_ME}${where}
        ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE}`,
       params)).rows;
     return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
@@ -125,12 +134,12 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     const who = req.params.userId;
     if (!UUID.test(who)) return fail(reply, 400, 'invalid_request', 'Invalid user');
     const rows = (await db.query(
-      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, u.${PCOLS.replace(/, /g, ', u.')},
+      `SELECT p.id AS post_id, p.user_id, p.caption, p.created_at, p.visibility, p.comments_enabled, u.${PCOLS.replace(/, /g, ', u.')},
               (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id) AS likes,
               (SELECT count(*) FROM post_comments c WHERE c.post_id=p.id) AS comments,
               EXISTS (SELECT 1 FROM post_likes l2 WHERE l2.post_id=p.id AND l2.user_id=$1) AS liked_by_me
        FROM posts p JOIN users u ON u.id=p.user_id
-       WHERE p.user_id=$2 AND NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION}
+       WHERE p.user_id=$2 AND NOT p.hidden AND u.account_status='active' AND ${BLOCK_EXCLUSION} AND ${VISIBLE_TO_ME}
        ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE}`,
       [uid, who])).rows;
     return { ok: true, data: { posts: rows.map((r) => postRow(r, uid, secret)) } };
@@ -169,6 +178,27 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     } catch {
       return fail(reply, 500, 'photo_unavailable', 'Photo could not be read');
     }
+  });
+
+  /** The owner changes who sees a post, and whether it takes comments. Nothing else is editable. */
+  app.patch<{ Params: { id: string } }>('/v1/posts/:id', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const id = req.params.id;
+    if (!UUID.test(id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
+    const b = (req.body ?? {}) as { visibility?: unknown; commentsEnabled?: unknown };
+    const sets: string[] = []; const params: any[] = [id, uid];
+    if (b.visibility !== undefined) {
+      if (b.visibility !== 'public' && b.visibility !== 'friends') return fail(reply, 400, 'invalid_request', 'Invalid visibility');
+      params.push(b.visibility); sets.push('visibility=$' + params.length);
+    }
+    if (b.commentsEnabled !== undefined) {
+      if (typeof b.commentsEnabled !== 'boolean') return fail(reply, 400, 'invalid_request', 'Invalid commentsEnabled');
+      params.push(b.commentsEnabled); sets.push('comments_enabled=$' + params.length);
+    }
+    if (!sets.length) return fail(reply, 400, 'invalid_request', 'Nothing to change');
+    const r = await db.query(`UPDATE posts SET ${sets.join(', ')} WHERE id=$1 AND user_id=$2 RETURNING id, visibility, comments_enabled`, params);
+    if (!r.rows.length) return fail(reply, 404, 'not_found', 'Post not found');
+    return { ok: true, data: { id: r.rows[0].id, visibility: r.rows[0].visibility, commentsEnabled: r.rows[0].comments_enabled } };
   });
 
   app.delete<{ Params: { id: string } }>('/v1/posts/:id', async (req, reply) => {
@@ -218,8 +248,10 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
     const b = z.object({ text: z.string().trim().min(1).max(500) }).strict().safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Comment text must be 1-500 characters');
-    const p = (await db.query(`SELECT p.user_id FROM posts p WHERE p.id=$2 AND NOT p.hidden AND ${BLOCK_EXCLUSION}`, [uid, req.params.id])).rows[0];
+    const p = (await db.query(`SELECT p.user_id, p.comments_enabled FROM posts p WHERE p.id=$2 AND NOT p.hidden AND ${BLOCK_EXCLUSION}`, [uid, req.params.id])).rows[0];
     if (!p) return fail(reply, 404, 'not_found', 'Post not found');
+    // A closed post takes no new comments. The owner can still delete any that are there.
+    if (p.comments_enabled === false) return fail(reply, 403, 'comments_closed', 'Comments are closed on this post');
     await db.query('INSERT INTO post_comments (post_id, user_id, text) VALUES ($1,$2,$3)', [req.params.id, uid, b.data.text]);
     if (p.user_id !== uid) {
       const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
