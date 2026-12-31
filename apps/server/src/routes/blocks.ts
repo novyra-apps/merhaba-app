@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { allowAction } from '../ratelimit.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -8,6 +9,7 @@ export function blockRoutes(app: FastifyInstance, db: Db, secret: string) {
   // Blocking is one-way to set, two-way in effect: neither side is ever matched with the other again.
   app.post<{ Params: { id: string } }>('/v1/blocks/:id', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!allowAction(uid, 'block', 60)) return fail(reply, 429, 'rate_limited', 'Too many blocks. Try again later.');
     if (!UUID.test(req.params.id) || req.params.id === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
     const t = (await db.query('SELECT 1 FROM users WHERE id=$1', [req.params.id])).rows[0];
     if (!t) return fail(reply, 404, 'not_found', 'User not found');

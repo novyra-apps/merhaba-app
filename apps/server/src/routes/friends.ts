@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { allowAction } from '../ratelimit.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
@@ -18,6 +19,8 @@ export function friendRoutes(app: FastifyInstance, db: Db, secret: string) {
   // Send a friend request. If the other side already asked us, this accepts it instead (mutual interest = friends).
   app.post<{ Params: { id: string } }>('/v1/friends/:id', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    // Friend requests are the cheapest way to pester someone, so they carry their own ceiling.
+    if (!allowAction(uid, 'friend_request', 40)) return fail(reply, 429, 'rate_limited', 'Too many friend requests. Try again later.');
     const other = req.params.id;
     if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
     const t = (await db.query(`SELECT ${PCOLS}, friend_request_policy FROM users WHERE id=$1 AND account_status='active'`, [other])).rows[0];

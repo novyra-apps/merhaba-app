@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { allowAction } from '../ratelimit.js';
 
 const cc = z.string().regex(/^[A-Za-z]{2}$/).transform((s) => s.toUpperCase());
 /** Older Android builds formatted dates with the phone locale, producing Arabic-Indic digits. Normalize to ASCII before validating. */
@@ -122,6 +123,7 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
 
   app.put('/v1/me/privacy', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!allowAction(uid, 'privacy', 60)) return fail(reply, 429, 'rate_limited', 'Too many changes. Try again later.');
     const b = privacy.safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
