@@ -342,6 +342,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <table id="rList"><thead><tr><th>المرجع</th><th>الفئة</th><th>الحالة</th><th>الأولوية</th><th>التاريخ</th></tr></thead><tbody></tbody></table>
         <div id="rDetail" class="hide" style="margin-top:14px;border-top:2px dashed rgba(46,21,51,.3);padding-top:12px">
           <div id="rInfo"></div>
+          <div id="rTrail" class="k" style="margin-top:8px"></div>
           <textarea id="rNote" placeholder="سبب الإجراء (مطلوب عند الرفض أو الحظر)" rows="2" style="width:100%;margin-top:8px;font:inherit;padding:8px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)"></textarea>
           <div class="row" style="margin-top:8px">
             <button data-act="assign">تعيين لي</button>
@@ -528,7 +529,33 @@ async function openReport(id) {
     (d.session ? '<div class="k" style="margin-top:6px">جلسة: ' + esc(d.session.status) + ' · انتهت: ' + esc(d.session.endReason || '—') + '</div>' : '');
   $('#rNote').value = '';
   $('#rMsg').textContent = '';
+  loadTrail(id);
 }
+
+/** Who opened this report, what each moderator did, and every note they left, oldest first. */
+async function loadTrail(id) {
+  const box = $('#rTrail');
+  box.textContent = '…';
+  try {
+    const h = await api('/v1/admin/reports/' + id + '/history');
+    const rows = [];
+    for (const x of (h.audit || [])) rows.push({ at: x.at, who: x.by || '—', what: ACTION_LABEL[x.action] || x.action });
+    for (const x of (h.notes || [])) rows.push({ at: x.at, who: x.by || '—', what: 'ملاحظة: ' + x.note });
+    rows.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    box.innerHTML = rows.length
+      ? '<div style="margin-bottom:4px">سجل البلاغ:</div>' + rows.map((r) =>
+          '<div>' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + ' · ' + esc(r.who) + ' · ' + esc(r.what) + '</div>').join('')
+      : '';
+  } catch (e) { box.textContent = 'تعذّر تحميل السجل'; }
+}
+
+const ACTION_LABEL = {
+  report_viewed: 'فتح البلاغ',
+  report_assign: 'أسنده لنفسه (قيد المراجعة)',
+  report_resolve: 'عالجه',
+  report_reject: 'رفضه',
+  report_escalate: 'صعّده',
+};
 
 document.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
   if (!currentReport) return;

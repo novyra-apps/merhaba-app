@@ -52,6 +52,7 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                             "comment", "like" -> Icons.Filled.FavoriteBorder to MerhabaGold
                             "sanction", "warning" -> Icons.Filled.Warning to MaterialTheme.colorScheme.error
                             "appeal" -> Icons.Filled.Warning to MerhabaGold
+                            "report" -> Icons.Filled.CheckCircle to MerhabaPrimary
                             else -> Icons.Filled.Notifications to MerhabaPrimary
                         }
                         MerhabaCard {
@@ -97,6 +98,7 @@ private fun noticeTitle(n: MNotice): String = when (n.type) {
     "post_comment", "comment" -> "تعليق على منشورك"
     "sanction", "warning" -> "تنبيه على حسابك"
     "appeal" -> "قرار الاعتراض"
+    "report" -> "بلاغك انعالج"
     else -> n.title
 }
 

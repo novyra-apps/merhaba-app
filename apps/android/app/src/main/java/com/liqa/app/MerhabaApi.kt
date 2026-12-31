@@ -63,7 +63,7 @@ data class MCall(val id: String, val status: String, val mine: Boolean, val peer
 
 /** Server report categories. The call screen shows Arabic labels; this maps each to the category the server accepts. */
 fun reportCategory(label: String) = when (label) {
-    "محتوى مخالف" -> "inappropriate"; "تحرش أو إساءة" -> "harassment"; "قاصر" -> "underage"; "احتيال" -> "scam"; else -> "other"
+    "محتوى مخالف" -> "inappropriate"; "تحرش أو إساءة" -> "harassment"; "انتحال" -> "fake_identity"; "قاصر" -> "underage"; "احتيال" -> "scam"; else -> "other"
 }
 
 /**

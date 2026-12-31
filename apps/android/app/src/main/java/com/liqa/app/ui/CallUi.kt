@@ -90,7 +90,7 @@ import com.liqa.app.genderMark
 /** Seconds of "connecting" after which the call screen offers to skip to someone else. */
 const val SLOW_CALL_SECONDS = 15
 
-val ReportReasons = listOf("محتوى مخالف", "تحرش أو إساءة", "قاصر", "احتيال", "سبب آخر")
+val ReportReasons = listOf("محتوى مخالف", "تحرش أو إساءة", "انتحال", "قاصر", "احتيال", "سبب آخر")
 
 fun callOverlayTitle(phase: CallPhase, peerName: String): String? = when (phase) {
     CallPhase.Connected -> null
