@@ -149,7 +149,7 @@ class WebRtcClient(
     }
 
     @Synchronized
-    fun startLocalMedia(localRenderer: SurfaceViewRenderer) {
+    fun startLocalMedia(localRenderer: SurfaceViewRenderer, width: Int = 640, height: Int = 480) {
         val f = factory ?: return
         if (localVideoTrack != null) {
             // A previous call left the track alive: attach this call's renderer to it
@@ -170,7 +170,7 @@ class WebRtcClient(
         videoSource = f.createVideoSource(capturer.isScreencast)
         try { videoSource!!.setVideoProcessor(beautyProcessor) } catch (_: Exception) { cr("processor_unsupported") }
         capturer.initialize(surfaceTextureHelper, context, videoSource!!.capturerObserver)
-        cr("capture_start"); capturer.startCapture(640, 480, 24); cr("capture_started")
+        cr("capture_start"); capturer.startCapture(width, height, 24); cr("capture_started")
 
         localVideoTrack = f.createVideoTrack("liqa_video", videoSource).apply {
             addSink(localRenderer)

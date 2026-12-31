@@ -107,12 +107,11 @@ fun MerhabaHomeScreen(
                                     init(vm.webRtc.eglBase.eglBaseContext, null)
                                     setMirror(true)
                                     vm.webRtc.init()
-                                    vm.webRtc.startLocalMedia(this)
+                                    vm.webRtc.startLocalMedia(this, 1280, 720)
                                     vm.webRtc.attachLocalSink(this)
                                 }
                             },
-                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp)
-                                .size(104.dp).clip(RoundedCornerShape(20.dp)),
+                            modifier = Modifier.fillMaxSize(),
                             onRelease = { r -> vm.webRtc.detachLocalSink(r); r.release() },
                         )
                     }
@@ -143,8 +142,9 @@ fun MerhabaHomeContent(
         // The video canvas under everything: a test (or a phone with no camera permission) still
         // sees the real home, not whatever theme the host happened to paint behind it.
         Box(Modifier.fillMaxSize().background(t.video)) {
+            // The camera is the home screen's background; the chrome sits on a gradient scrim above it.
             selfPreview?.invoke()
-
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.chrome, Color.Transparent, t.chrome))))
             // Top-right (screen start in RTL): the person, their coins, and the menu.
             Row(Modifier.align(Alignment.TopStart).padding(BlatTokens.gapSm), verticalAlignment = Alignment.CenterVertically) {
                 Box {
