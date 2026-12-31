@@ -132,3 +132,17 @@ describe('the frame that came with a call report', () => {
     expect((await frame(stranger.token, created.id)).statusCode).toBe(404);
   });
 });
+
+describe('the deploy check', () => {
+  it('reports the migrations this database has, names and times only', async () => {
+    const r = await app.inject({ method: 'GET', url: '/health' });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.ok).toBe(true);
+    expect(typeof b.version).toBe('string');
+    expect(b.schema.count).toBeGreaterThanOrEqual(19);   // 0001-0018 plus 0020; there is no 0019
+    expect(b.schema.latest).toBe('0020_report_evidence.sql');
+    expect(b.schema.applied.every((x: any) => /^\d{4}_.*\.sql$/.test(x.name) && typeof x.appliedAt === 'string')).toBe(true);
+    expect(JSON.stringify(b)).not.toContain('postgres');
+  });
+});

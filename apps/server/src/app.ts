@@ -145,6 +145,26 @@ export function buildApp(cfg: Config, deps?: Deps) {
     });
   }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
+  /**
+   * What a deploy check needs: is it up, which commit, and which migrations are in this database.
+   * Names and times only, never a secret, and cheap enough for a warm-up ping on a free instance.
+   */
+  app.get('/health', async () => {
+    let applied: { name: string; appliedAt: string }[] = [];
+    try {
+      const rows = deps?.db ? (await deps.db.query('SELECT name, applied_at FROM schema_migrations ORDER BY name')).rows : [];
+      applied = rows.map((r: any) => ({ name: r.name, appliedAt: r.applied_at instanceof Date ? r.applied_at.toISOString() : String(r.applied_at) }));
+    } catch {
+      // A database that is not reachable yet is a state to report, not a crash: the caller sees zero.
+      applied = [];
+    }
+    return {
+      ok: true,
+      version: process.env.RENDER_GIT_COMMIT ?? process.env.GIT_SHA ?? process.env.COMMIT ?? 'unknown',
+      schema: { count: applied.length, latest: applied.length ? applied[applied.length - 1].name : null, applied },
+      time: new Date().toISOString(),
+    };
+  });
   if (deps) {
     if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
     let liveRef: { online: () => number; queued: () => number } | null = null;
