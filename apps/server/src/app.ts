@@ -4,9 +4,11 @@ import type { Db } from './db.js';
 import type { GoogleVerifier } from './google.js';
 import { authRoutes } from './routes/auth.js';
 import { profileRoutes } from './routes/profile.js';
+import { userRoutes } from './routes/users.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { reportRoutes } from './routes/reports.js';
 import { noticeRoutes } from './routes/notices.js';
+import { healthRoute } from './routes/health.js';
 import { fcmSender, setPushSender } from './notify.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminOpsRoutes } from './routes/adminOps.js';
@@ -120,23 +122,6 @@ export function buildApp(cfg: Config, deps?: Deps) {
       await deps.db.query("INSERT INTO dev_login_codes (code_hash, expires_at) VALUES ($1, now() + interval '1 hour')", [hashToken(code)]);
       return { ok: true, data: { code, expiresAt: new Date(Date.now() + 3_600_000).toISOString() } };
     });
-    // A second, separate test account, so two peers can be run at once and matched against each
-    // other. Same key as the code route, same @example.invalid address, nothing else touched.
-    app.post('/v1/dev/test-account', async (req, reply) => {
-      if (!mayMint(req)) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
-      const email = 'test-peer-b@example.invalid';
-      let u = (await deps.db.query('SELECT id FROM users WHERE email=$1', [email])).rows[0];
-      if (!u) {
-        u = (await deps.db.query(
-          "INSERT INTO users (auth_provider, provider_subject, email, display_name, age_declared_18, verification_status) VALUES ('google','dev-test-peer-b',$1,'Test Peer B',true,'unverified') RETURNING id",
-          [email])).rows[0];
-        await deps.db.query('INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [u.id]);
-      }
-      const refresh = newRefreshToken();
-      await deps.db.query('INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1,$2,$3, now() + interval \'7 days\')',
-        [u.id, hashToken(refresh), randomUUID()]);
-      return { ok: true, data: { userId: u.id, accessToken: await signAccess(cfg.JWT_SECRET as string, u.id), refreshToken: refresh, expiresIn: ACCESS_TTL_SECONDS } };
-    });
     app.post('/v1/dev/token', async (req, reply) => {
       const b = z.object({ secret: z.string().min(1).optional(), code: z.string().min(4).max(12).optional() }).safeParse(req.body);
       if (!b.success) return reply.status(400).send({ ok: false, error: { code: 'invalid_request', message: 'secret or code required' } });
@@ -161,6 +146,27 @@ export function buildApp(cfg: Config, deps?: Deps) {
     });
   }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
+  if (deps) healthRoute(app, deps.db);
+  /**
+   * What a deploy check needs: is it up, which commit, and which migrations are in this database.
+   * Names and times only, never a secret, and cheap enough for a warm-up ping on a free instance.
+   */
+  app.get('/health', async () => {
+    let applied: { name: string; appliedAt: string }[] = [];
+    try {
+      const rows = deps?.db ? (await deps.db.query('SELECT name, applied_at FROM schema_migrations ORDER BY name')).rows : [];
+      applied = rows.map((r: any) => ({ name: r.name, appliedAt: r.applied_at instanceof Date ? r.applied_at.toISOString() : String(r.applied_at) }));
+    } catch {
+      // A database that is not reachable yet is a state to report, not a crash: the caller sees zero.
+      applied = [];
+    }
+    return {
+      ok: true,
+      version: process.env.RENDER_GIT_COMMIT ?? process.env.GIT_SHA ?? process.env.COMMIT ?? 'unknown',
+      schema: { count: applied.length, latest: applied.length ? applied[applied.length - 1].name : null, applied },
+      time: new Date().toISOString(),
+    };
+  });
   if (deps) {
     if (!cfg.JWT_SECRET) throw new Error('JWT_SECRET is required to enable auth routes');
     let liveRef: { online: () => number; queued: () => number } | null = null;
@@ -171,15 +177,16 @@ export function buildApp(cfg: Config, deps?: Deps) {
     noticeRoutes(app, deps.db, cfg.JWT_SECRET);
     authRoutes(app, deps.db, deps.google, cfg.JWT_SECRET);
     profileRoutes(app, deps.db, cfg.JWT_SECRET);
+    userRoutes(app, deps.db, cfg.JWT_SECRET);
     sessionRoutes(app, deps.db, cfg.JWT_SECRET);
     blockRoutes(app, deps.db, cfg.JWT_SECRET);
     friendRoutes(app, deps.db, cfg.JWT_SECRET);
     matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
-    postRoutes(app, deps.db, cfg.JWT_SECRET);
+    postRoutes(app, deps.db, cfg.JWT_SECRET, cfg.MEDIA_REVIEW === 'true');
     chatRoutes(app, deps.db, cfg.JWT_SECRET);
     callRoutes(app, deps.db, cfg.JWT_SECRET);
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
-    coinRoutes(app, deps.db, cfg.JWT_SECRET);
+    coinRoutes(app, deps.db, cfg.JWT_SECRET, cfg.COIN_PURCHASE === 'true');
     inviteRoutes(app, deps.db, cfg.JWT_SECRET);
     legalRoutes(app);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
