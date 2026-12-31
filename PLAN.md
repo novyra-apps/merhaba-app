@@ -52,3 +52,24 @@ its check passes on the live server and, where it is visual, when a rendered ima
 - Do not touch WebRTC.
 - Do not send anything to Ahmad; everything goes through main.
 - Server deploys and migrations are the parent's call.
+
+## G. The tester's blockers (done, server side)
+
+- PNG posts accepted: `0024_media_mime_constraint.sql` rebuilds the mime check.
+- A new comment comes back whole (`id`, `createdAt`), and can be deleted by its author or the post owner.
+- A friend request can be declined (`POST /v1/friends/:id/decline`).
+- A sender can delete a message for both sides within 15 minutes.
+- A block reports whether it ended a friendship; unblocking does not restore it.
+- Messages appear optimistically and are removed if the send fails.
+
+## H. The next batch (Ahmad, in this order)
+
+1. **Camera filters:** none/soft/bright/warm/mono, applied in the call and mirrored to the other side; picker on the call screen.
+2. **Ringing screen:** full screen with name, photo, accept, decline; shows when the app is open, notification when closed (FCM, blocked on the API key).
+3. **Call history inside the conversation:** one line per call, missed/declined/completed, duration when completed, in/out arrow, time. Server data from `call_invites`, not local storage.
+4. **Full settings screen:** account (name, photo, bio), privacy (who sees me, who may message me), notifications, default filters, language, delete account, sign out, about + version.
+5. **The other person's profile** from a call or a conversation: name, age, country, photo, posts, add friend / report / block.
+6. **A real chat screen:** clear bubbles, a time on every message, read state, photo/video/voice, reply to a message, delete, smooth scroll, typing indicator if possible.
+7. **Shared media:** a tab or button in the conversation with every photo and video exchanged with that person.
+
+Each item ships with a test.
