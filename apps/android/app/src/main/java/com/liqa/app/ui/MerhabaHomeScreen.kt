@@ -70,13 +70,24 @@ fun MerhabaHomeScreen(
     }
     fun has() = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
     val cameraGranted = remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    // The preview follows the screen's real visibility, not just the page: a home screen behind the
+    // lock screen or another app must not hold the camera.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            resumed = e == androidx.lifecycle.Lifecycle.Event.ON_RESUME
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, profile.profileImage) { value = withContext(Dispatchers.IO) { loadProfilePhoto(profile.profileImage) } }
 
     BlatShamiTheme {
         val t = Blat.t
         Box(Modifier.fillMaxSize().background(t.video)) {
-            // No camera here. The front camera is opened by the call screen and nowhere else: a home
-            // screen that grabs it lights the lens and drains the battery for a preview nobody asked for.
+            // The canvas under the chrome, always.
             BlatCanvas(Modifier.fillMaxSize()) { Spacer(Modifier.fillMaxSize()) }
 
             MerhabaHomeContent(profile, vm.matchFilters, vm.conn, vm.statusMessage,
@@ -85,7 +96,27 @@ fun MerhabaHomeScreen(
                 onDismissNotice = { vm.dismissFailure(); vm.statusMessage = null },
                 onFilters = { showFilters = true }, avatar = photo, onProfile = onProfile, onSupport = onSupport,
                 unread = unread, onNotices = onNotices, onFriends = onFriends, onCoins = onCoins, onHistory = onHistory, onPhotoFilters = onPhotoFilters,
-                signOut = signOut, deleteAccount = deleteAccount)
+                signOut = signOut, deleteAccount = deleteAccount,
+                selfPreview = {
+                    // A small rounded tile, and only while this screen is really in front of the
+                    // person: no lens light and no battery behind another screen.
+                    if (cameraGranted.value && resumed) {
+                        AndroidView(
+                            factory = { ctx ->
+                                org.webrtc.SurfaceViewRenderer(ctx).apply {
+                                    init(vm.webRtc.eglBase.eglBaseContext, null)
+                                    setMirror(true)
+                                    vm.webRtc.init()
+                                    vm.webRtc.startLocalMedia(this)
+                                    vm.webRtc.attachLocalSink(this)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp)
+                                .size(104.dp).clip(RoundedCornerShape(20.dp)),
+                            onRelease = { r -> vm.webRtc.detachLocalSink(r); r.release() },
+                        )
+                    }
+                })
         }
     }
     if (showFilters) MatchFiltersDialog(vm.matchFilters, profile.country, { vm.updateFilters(it) }, { showFilters = false })
@@ -100,6 +131,7 @@ fun MerhabaHomeContent(
     avatar: androidx.compose.ui.graphics.ImageBitmap? = null, unread: Int = 0,
     onNotices: () -> Unit = {}, onFriends: () -> Unit = {},
     onCoins: () -> Unit = {}, onHistory: () -> Unit = {}, onPhotoFilters: () -> Unit = {},
+    selfPreview: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -111,6 +143,8 @@ fun MerhabaHomeContent(
         // The video canvas under everything: a test (or a phone with no camera permission) still
         // sees the real home, not whatever theme the host happened to paint behind it.
         Box(Modifier.fillMaxSize().background(t.video)) {
+            selfPreview?.invoke()
+
             // Top-right (screen start in RTL): the person, their coins, and the menu.
             Row(Modifier.align(Alignment.TopStart).padding(BlatTokens.gapSm), verticalAlignment = Alignment.CenterVertically) {
                 Box {

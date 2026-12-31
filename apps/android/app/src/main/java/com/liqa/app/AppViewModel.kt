@@ -148,6 +148,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         quietWithoutClient = merhaba != null,
     )
 
+    /**
+     * True while the home screen is the visible page and the app is in front. The home camera tile
+     * keys off this so the lens is never open behind another screen.
+     */
+    val homeVisible: Boolean get() = screen == Screen.Home
+
     var ageChecked by mutableStateOf(false)
     var signInError by mutableStateOf<String?>(null)
 
