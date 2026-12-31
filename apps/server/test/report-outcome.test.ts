@@ -94,3 +94,41 @@ describe('a report keeps its own history', () => {
     expect((await app.inject({ method: 'GET', url: `/v1/admin/reports/${id}/history`, headers: H(support) })).statusCode).toBe(403);
   });
 });
+
+describe('the frame that came with a call report', () => {
+  /** A one-pixel JPEG is enough: what is being tested is the route, not the encoder. */
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 0xff, 0xd9]);
+  const frame = (t: string, id: string, body = jpeg) =>
+    app.inject({ method: 'POST', url: `/v1/reports/${id}/frame`, headers: { ...H(t), 'content-type': 'application/octet-stream' }, payload: body });
+
+  it('is stored once, served to a moderator, and logged', async () => {
+    const a = await acct('ev_a'), b = await acct('ev_b');
+    const sid = await createSession(dbx, a.id, b.id);
+    await closeSession(dbx, sid, a.id, 'ended', 'x');
+    const created = (await app.inject({ method: 'POST', url: '/v1/reports', headers: H(a.token), payload: { sessionId: sid, category: 'harassment' } })).json().data;
+    expect(created.id).toBeTruthy();
+    expect((await frame(a.token, created.id)).statusCode).toBe(200);
+    // A second frame is refused: one report, one picture.
+    expect((await frame(a.token, created.id)).statusCode).toBe(409);
+
+    const mod = await moderator('mod4@x.io');
+    const detail = (await app.inject({ method: 'GET', url: `/v1/admin/reports/${created.id}`, headers: H(mod) })).json().data;
+    expect(detail.hasEvidence).toBe(true);
+    const img = await app.inject({ method: 'GET', url: `/v1/admin/reports/${created.id}/frame`, headers: H(mod) });
+    expect(img.statusCode).toBe(200);
+    expect(img.headers['content-type']).toContain('image/jpeg');
+    expect(img.rawPayload.equals(jpeg)).toBe(true);
+    const logged = (await db.query("SELECT 1 FROM audit_logs WHERE action='report_evidence_viewed' AND target_id=$1", [created.id])).rows;
+    expect(logged).toHaveLength(1);
+  });
+
+  it('refuses bytes that are not an image, and refuses a stranger', async () => {
+    const a = await acct('ev_c'), b = await acct('ev_d');
+    const sid = await createSession(dbx, a.id, b.id);
+    await closeSession(dbx, sid, a.id, 'ended', 'x');
+    const created = (await app.inject({ method: 'POST', url: '/v1/reports', headers: H(a.token), payload: { sessionId: sid, category: 'harassment' } })).json().data;
+    expect((await frame(a.token, created.id, Buffer.from('not an image'))).statusCode).toBe(400);
+    const stranger = await acct('ev_e');
+    expect((await frame(stranger.token, created.id)).statusCode).toBe(404);
+  });
+});

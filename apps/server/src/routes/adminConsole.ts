@@ -526,7 +526,8 @@ async function openReport(id) {
   $('#rInfo').innerHTML = '<div class="v" style="font-size:15px">' + esc(d.reference || id) + ' · ' + esc(d.category) + '</div>' +
     '<div class="k" style="margin-top:6px">المُبلَّغ عنه: <b>' + esc(d.reported && d.reported.displayName) + '</b> · بلاغات ضده: ' + esc(d.reportedHistory && d.reportedHistory.reportsAgainst) + ' · عقوبات سابقة: ' + esc(d.reportedHistory && d.reportedHistory.sanctions) + '</div>' +
     (d.description ? '<div style="margin-top:6px">' + esc(d.description) + '</div>' : '') +
-    (d.session ? '<div class="k" style="margin-top:6px">جلسة: ' + esc(d.session.status) + ' · انتهت: ' + esc(d.session.endReason || '—') + '</div>' : '');
+    (d.session ? '<div class="k" style="margin-top:6px">جلسة: ' + esc(d.session.status) + ' · انتهت: ' + esc(d.session.endReason || '—') + '</div>' : '') +
+    (d.hasEvidence ? '<div style="margin-top:8px"><div class="k">لقطة من المكالمة:</div><img alt="frame" style="max-width:320px;border:2px solid var(--ink);border-radius:12px;margin-top:4px" src="/v1/admin/reports/' + encodeURIComponent(id) + '/frame"></div>' : '<div class="k" style="margin-top:6px">بلا لقطة</div>');
   $('#rNote').value = '';
   $('#rMsg').textContent = '';
   loadTrail(id);

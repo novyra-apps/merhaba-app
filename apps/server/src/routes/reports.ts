@@ -14,6 +14,9 @@ const reportBody = z.object({
 }).strict().refine((b) => Boolean(b.sessionId) !== Boolean(b.targetUserId), { message: 'exactly one of sessionId or targetUserId' });
 const appealBody = z.object({ sanctionId: z.string().uuid(), reason: z.string().trim().min(1).max(2000) }).strict();
 const ref = () => 'R-' + randomBytes(5).toString('hex').toUpperCase();
+const UUID = /^[0-9a-f-]{36}$/i;
+/** One frame, small enough to be a thumbnail: the console shows it inline, so it must stay cheap. */
+const MAX_FRAME = 400_000;
 
 export function reportRoutes(app: FastifyInstance, db: Db, secret: string) {
   // Report the other person in a session you were in. Never reveals who else reported.
@@ -54,7 +57,29 @@ export function reportRoutes(app: FastifyInstance, db: Db, secret: string) {
       throw e;
     }
     await evaluateAutoSuspend(db, target);
-    return { ok: true, data: { reference } };
+    const created = (await db.query('SELECT id FROM reports WHERE reference=$1', [reference])).rows[0];
+    return { ok: true, data: { reference, id: created?.id ?? null } };
+  });
+
+  /**
+   * One frame from the call the reporter was in, sent right after the report. Small, one per report,
+   * and only for ten minutes: evidence, not a recording. The bytes are sniffed, never trusted.
+   */
+  app.post<{ Params: { id: string } }>('/v1/reports/:id/frame', { bodyLimit: MAX_FRAME + 32 * 1024 }, async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 404, 'not_found', 'Report not found');
+    const r = (await db.query("SELECT id, scope, created_at, evidence FROM reports WHERE id=$1 AND reporter_id=$2", [req.params.id, uid])).rows[0];
+    if (!r) return fail(reply, 404, 'not_found', 'Report not found');
+    if (r.scope !== 'session') return fail(reply, 400, 'invalid_request', 'Only a call report carries a frame');
+    if (r.evidence) return fail(reply, 409, 'evidence_exists', 'This report already has a frame');
+    if (Date.now() - new Date(r.created_at).getTime() > 10 * 60_000) return fail(reply, 410, 'too_late', 'The window for evidence has passed');
+    const buf = req.body as Buffer;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) return fail(reply, 400, 'invalid_request', 'Frame body required');
+    if (buf.length > MAX_FRAME) return fail(reply, 413, 'too_large', 'Frame is too large');
+    const mime = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : (buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png' : null);
+    if (!mime) return fail(reply, 400, 'unsupported_image', 'Only JPEG or PNG frames are accepted');
+    await db.query('UPDATE reports SET evidence=$2, evidence_mime=$3, evidence_at=now() WHERE id=$1', [r.id, buf, mime]);
+    return { ok: true, data: {} };
   });
 
   app.get('/v1/me/sanctions', async (req, reply) => {

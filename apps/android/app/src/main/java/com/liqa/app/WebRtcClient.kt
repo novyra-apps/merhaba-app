@@ -59,6 +59,8 @@ class WebRtcClient(
     private var videoSource: VideoSource? = null
 
     private var remoteVideoTrack: VideoTrack? = null
+    /** The last frame of the peer's video, for a report that needs to show what was on screen. */
+    val peerFrame = FrameGrabber()
     private var dataChannel: DataChannel? = null
     private var pendingCandidates = mutableListOf<IceCandidate>()
     private var remoteDescriptionSet = false
@@ -232,6 +234,7 @@ class WebRtcClient(
                 if (track is VideoTrack) {
                     remoteVideoTrack = track
                     track.addSink(remoteRenderer)
+                    try { track.addSink(peerFrame) } catch (_: Exception) {}
                     handler.onRemoteTrack()
                 }
             }

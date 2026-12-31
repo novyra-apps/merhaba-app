@@ -195,6 +195,13 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun currentSession(): Api<MSession?> = authed("GET", "/v1/sessions/current") { o -> o.optJSONObject("data")?.let { session(it) } }
     /** Reports the other person of session [sessionId]. The server derives who that is; the app never names a user id. */
     fun report(sessionId: String, category: String): Api<Boolean> = authed("POST", "/v1/reports", JSONObject().put("sessionId", sessionId).put("category", category)) { true }
+    /** Same report, but the id comes back so the caller can attach one frame of the call to it. */
+    fun reportWithId(sessionId: String, category: String): Api<String?> = authed("POST", "/v1/reports", JSONObject().put("sessionId", sessionId).put("category", category)) { o ->
+        val d = o.optJSONObject("data"); if (d == null || d.isNull("id")) null else d.getString("id")
+    }
+    /** One JPEG of what the reporter saw. The server keeps the first one and refuses a second. */
+    fun reportFrame(reportId: String, jpeg: ByteArray): Api<Boolean> =
+        authedBytes("POST", "/v1/reports/" + java.net.URLEncoder.encode(reportId, "UTF-8") + "/frame", jpeg, "application/octet-stream", emptyMap()) { true }
     /** Sanctions and appeals work for suspended users: [token] is the signed-in access token, or the appeal token after a refused sign-in. */
     fun sanctions(token: String? = appealToken): Api<List<MSanction>> {
         val r = if (token != null) call("GET", "/v1/me/sanctions", null, token) else return authed("GET", "/v1/me/sanctions") { sanctionList(it) }
