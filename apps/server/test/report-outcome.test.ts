@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
 import { migrate } from '../src/migrate.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -140,9 +141,12 @@ describe('the deploy check', () => {
     const b = r.json();
     expect(b.ok).toBe(true);
     expect(typeof b.version).toBe('string');
-    expect(b.schema.count).toBeGreaterThanOrEqual(19);   // 0001-0018 plus 0020; there is no 0019
-    expect(b.schema.latest).toBe('0020_report_evidence.sql');
+    // Whatever is on disk is what a fresh database gets, so the check never goes stale.
+    const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    expect(b.schema.count).toBe(files.length);
+    expect(b.schema.latest).toBe(files[files.length - 1]);
     expect(b.schema.applied.every((x: any) => /^\d{4}_.*\.sql$/.test(x.name) && typeof x.appliedAt === 'string')).toBe(true);
+    // Nothing secret in it.
     expect(JSON.stringify(b)).not.toContain('postgres');
   });
 });

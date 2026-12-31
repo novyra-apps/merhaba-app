@@ -12,7 +12,23 @@ export const GIFT_PRICES: Record<string, number> = { '❤️': 5, '🌹': 10, '�
 
 const spendBody = z.object({ gift: z.string().min(1).max(8) }).strict();
 
-export function coinRoutes(app: FastifyInstance, db: Db, secret: string) {
+/**
+ * Packs are server-authoritative, like gift prices: the app never sends a price, only a pack id.
+ * Prices are in minor units (kuruş) so no rounding ever touches them.
+ */
+export const COIN_PACKS = [
+  { id: 'pack_small', coins: 100, amountMinor: 1999, currency: 'TRY' },
+  { id: 'pack_medium', coins: 350, amountMinor: 5999, currency: 'TRY' },
+  { id: 'pack_large', coins: 900, amountMinor: 13999, currency: 'TRY' },
+] as const;
+
+const purchaseBody = z.object({ packId: z.string().min(1).max(40) }).strict();
+
+/**
+ * @param purchasesOn when false (the default) the purchase routes answer `purchases_disabled` and
+ *        the pack list is empty, so a client cannot start something no store can finish.
+ */
+export function coinRoutes(app: FastifyInstance, db: Db, secret: string, purchasesOn = false) {
   app.get('/v1/coins', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const r = (await db.query('SELECT coins, last_coin_claim FROM users WHERE id=$1', [uid])).rows[0];
@@ -35,6 +51,46 @@ export function coinRoutes(app: FastifyInstance, db: Db, secret: string) {
     }
     await db.query('INSERT INTO coin_ledger (user_id, delta, reason) VALUES ($1, $2, $3)', [uid, DAILY_CLAIM_AMOUNT, 'daily_claim']);
     return { ok: true, data: { coins: claimed.coins, claimed: DAILY_CLAIM_AMOUNT } };
+  });
+
+  /** What could be bought, and whether buying is open at all. */
+  app.get('/v1/coins/packs', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    return { ok: true, data: { enabled: purchasesOn, packs: purchasesOn ? COIN_PACKS : [] } };
+  });
+
+  /** Starts a purchase: a pending row, nothing charged. Coins move only when a store settles it. */
+  app.post('/v1/coins/purchases', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!purchasesOn) return fail(reply, 403, 'purchases_disabled', 'Coin purchases are not available yet');
+    const b = purchaseBody.safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', 'packId is required');
+    const pack = COIN_PACKS.find((p) => p.id === b.data.packId);
+    if (!pack) return fail(reply, 400, 'unknown_pack', 'Unknown coin pack');
+    const row = (await db.query(
+      `INSERT INTO coin_purchases (user_id, pack_id, coins, amount_minor, currency) VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, status, coins, amount_minor, currency, created_at`,
+      [uid, pack.id, pack.coins, pack.amountMinor, pack.currency])).rows[0];
+    return { ok: true, data: { id: row.id, status: row.status, coins: row.coins, amountMinor: row.amount_minor, currency: row.currency, createdAt: row.created_at } };
+  });
+
+  /** The user changed their mind before paying: only a pending row can be cancelled. */
+  app.post<{ Params: { id: string } }>('/v1/coins/purchases/:id/cancel', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!purchasesOn) return fail(reply, 403, 'purchases_disabled', 'Coin purchases are not available yet');
+    const row = (await db.query(
+      "UPDATE coin_purchases SET status='cancelled', settled_at=now() WHERE id=$1 AND user_id=$2 AND status='pending' RETURNING id",
+      [req.params.id, uid])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'No pending purchase with that id');
+    return { ok: true, data: {} };
+  });
+
+  /** What this account has tried to buy, newest first. */
+  app.get('/v1/coins/purchases', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const rows = (await db.query(
+      'SELECT id, pack_id, coins, amount_minor, currency, status, created_at FROM coin_purchases WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [uid])).rows;
+    return { ok: true, data: { enabled: purchasesOn, items: rows.map((r) => ({ id: r.id, packId: r.pack_id, coins: r.coins, amountMinor: r.amount_minor, currency: r.currency, status: r.status, createdAt: r.created_at })) } };
   });
 
   app.post('/v1/coins/spend', async (req, reply) => {

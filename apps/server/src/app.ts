@@ -184,7 +184,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     chatRoutes(app, deps.db, cfg.JWT_SECRET);
     callRoutes(app, deps.db, cfg.JWT_SECRET);
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);
-    coinRoutes(app, deps.db, cfg.JWT_SECRET);
+    coinRoutes(app, deps.db, cfg.JWT_SECRET, cfg.COIN_PURCHASE === 'true');
     inviteRoutes(app, deps.db, cfg.JWT_SECRET);
     legalRoutes(app);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);

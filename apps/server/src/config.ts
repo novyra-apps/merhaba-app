@@ -34,6 +34,11 @@ const schema = z.object({
    * moderator releases it in the admin console.
    */
   MEDIA_REVIEW: z.enum(['true', 'false']).default('false'),
+  /**
+   * Coin purchases. Off by default: no store is wired yet, so the routes that would start a purchase
+   * answer "not available" and the app keeps saying the same. Turning it on only opens the scaffolding.
+   */
+  COIN_PURCHASE: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
