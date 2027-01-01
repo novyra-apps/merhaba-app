@@ -36,8 +36,8 @@ export async function notify(db: Db, userId: string, type: string, title: string
       if (recent) return;
     }
     if (!opts.pushOnly) {
-      await db.query('INSERT INTO notifications (user_id, notification_type, title, message, dedupe_key) VALUES ($1,$2,$3,$4,$5)',
-        [userId, type, title, message, opts.dedupeKey ?? null]);
+      await db.query('INSERT INTO notifications (user_id, notification_type, title, message, dedupe_key, data) VALUES ($1,$2,$3,$4,$5,$6)',
+        [userId, type, title, message, opts.dedupeKey ?? null, opts.data ? JSON.stringify(opts.data) : null]);
     }
     if (!sender) return;
     const toks = (await db.query('SELECT token FROM device_tokens WHERE user_id=$1', [userId])).rows;

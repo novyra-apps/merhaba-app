@@ -182,7 +182,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     const id = (await db.query(
       'INSERT INTO chat_messages (sender_id, recipient_id, text, reply_to_id) VALUES ($1,$2,$3,$4) RETURNING id',
       [uid, other, b.data.text, replyTo])).rows[0].id;
-    await noticeMessage(other);
+    await noticeMessage(other, uid);
     return { ok: true, data: { id: Number(id) } };
   });
 
@@ -286,9 +286,9 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
   });
 
   /** One generic notice per quiet window: the lock screen never carries the message itself. */
-  async function noticeMessage(other: string) {
+  async function noticeMessage(other: string, from: string) {
     await notify(db, other, 'message', 'رسالة جديدة', 'وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها.',
-      { dedupeKey: 'chat', windowMinutes: MESSAGE_NOTICE_MINUTES });
+      { dedupeKey: 'chat', windowMinutes: MESSAGE_NOTICE_MINUTES, data: { peerId: from } });
   }
 
   /**
@@ -319,7 +319,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
       `INSERT INTO chat_messages (sender_id, recipient_id, text, kind, media_mime, media_size, media)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
       [uid, other, caption, kind.kind, kind.mime, stored.length, stored])).rows[0].id;
-    await noticeMessage(other);
+    await noticeMessage(other, uid);
     return { ok: true, data: { id: Number(id), kind: kind.kind } };
   });
 
@@ -369,7 +369,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     const id = (await db.query(
       "INSERT INTO chat_messages (sender_id, recipient_id, text, kind, gift) VALUES ($1,$2,'',$3,$4) RETURNING id",
       [uid, other, 'gift', b.data.gift])).rows[0].id;
-    await noticeMessage(other);
+    await noticeMessage(other, uid);
     return { ok: true, data: { id: Number(id), coins: spent.coins, price } };
   });
 }

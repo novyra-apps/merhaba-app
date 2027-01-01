@@ -10,8 +10,8 @@ export function noticeRoutes(app: FastifyInstance, db: Db, secret: string) {
   // Restricted users can still read their notices: the sanction notice is how they learn why.
   app.get('/v1/me/notifications', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret, true); if (!uid) return;
-    const rows = (await db.query('SELECT id, notification_type, title, message, read_at, created_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [uid])).rows;
-    return { ok: true, data: { unread: rows.filter((r) => !r.read_at).length, items: rows.map((r) => ({ id: r.id, type: r.notification_type, title: r.title, message: r.message, read: !!r.read_at, createdAt: r.created_at })) } };
+    const rows = (await db.query('SELECT id, notification_type, title, message, read_at, created_at, data FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [uid])).rows;
+    return { ok: true, data: { unread: rows.filter((r) => !r.read_at).length, items: rows.map((r) => ({ id: r.id, type: r.notification_type, title: r.title, message: r.message, read: !!r.read_at, createdAt: r.created_at, data: r.data ?? null })) } };
   });
   app.post('/v1/me/notifications/read', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret, true); if (!uid) return;

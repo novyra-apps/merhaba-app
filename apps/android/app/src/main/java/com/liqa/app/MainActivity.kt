@@ -339,7 +339,19 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                             } catch (_: Throwable) {}
                         }.start()
                     }, onBack = { page = "home" },
-                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null) }
+                        onAppeal = if (notices?.any { it.type == "sanction" || it.type == "warning" } == true) ({ page = "appeal" }) else null,
+                        // A notice opens what it is about: the conversation, or the feed the post is in.
+                        onOpen = { n ->
+                            val peer = n.peerId
+                            when {
+                                peer != null -> {
+                                    social.openThread(MPeer(peer, "", null, null, null, null, null)); page = "thread"
+                                }
+                                n.postId != null -> page = "posts"
+                                n.type == "friend_request" || n.type == "friend_accepted" || n.type == "invite_claimed" -> page = "friends"
+                                else -> Unit
+                            }
+                        }) }
                 "friends" -> { androidx.activity.compose.BackHandler { page = "messages" }
                     val api = MerhabaSession.api(ctx)
                     val act: (MPeer, Boolean) -> Unit = { p, accept ->

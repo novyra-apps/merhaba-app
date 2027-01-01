@@ -1,6 +1,7 @@
 package com.liqa.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +25,12 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 
 /** Account notices, split into app activity and system tabs. Shown only inside the app, so nothing sensitive reaches the lock screen. */
 @Composable
-fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null, initialTab: Int = 0) {
+fun MerhabaNoticesScreen(
+    items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null,
+    initialTab: Int = 0,
+    /** Tapping a notice opens the thing it is about. */
+    onOpen: (MNotice) -> Unit = {},
+) {
     var tab by remember { mutableStateOf(initialTab) }
     MerhabaScreen(Str.s(R.string.merhabahomescr_005), onBack = onBack) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -58,7 +64,10 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                             else -> Icons.Filled.Notifications to MerhabaPrimary
                         }
                         MerhabaCard {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onOpen(n) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Box(Modifier.size(42.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                                     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                                 }
