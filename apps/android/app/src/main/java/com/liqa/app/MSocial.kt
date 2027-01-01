@@ -70,13 +70,28 @@ class MerhabaSocial(
     val translations = mutableStateMapOf<Long, String>()
     /** Messages being translated right now, so the button can say so instead of looking dead. */
     val translating = mutableStateMapOf<Long, Boolean>()
-    /** Translate incoming messages of the open conversation as they arrive. */
-    var autoTranslate by mutableStateOf(false); private set
+    /** Translate incoming messages of the open conversation as they arrive. On by default, and remembered. */
+    var autoTranslate by mutableStateOf(appCtx?.let { LocalStore(it).autoTranslate } ?: true); private set
 
-    /** Turns auto-translation on or off for the open conversation, and catches up on what is already there. */
+    /** Turns auto-translation on or off, remembers the choice, and catches up on what is already there. */
     fun toggleAutoTranslate() {
         autoTranslate = !autoTranslate
+        appCtx?.let { LocalStore(it).autoTranslate = autoTranslate }
         if (autoTranslate) thread.filter { !it.mine }.forEach { translateMessage(it) }
+    }
+
+    // ---- shared media (every photo and video exchanged with the open conversation)
+    var sharedMedia by mutableStateOf<List<MChatMedia>>(emptyList()); private set
+    var sharedMediaState by mutableStateOf<Load>(Load.Idle); private set
+
+    /** Reads the media list for the open conversation, newest first. */
+    fun loadSharedMedia() {
+        val u = threadWith ?: return
+        sharedMediaState = Load.Busy
+        Diag.event("shared_media_open")
+        bg({ it.chatMedia(u.id) }) { r ->
+            handle(r, { sharedMedia = it; sharedMediaState = Load.Ready }, { sharedMediaState = Load.Failed(it) })
+        }
     }
 
     /** The language the app is set to: the target of every translation. */

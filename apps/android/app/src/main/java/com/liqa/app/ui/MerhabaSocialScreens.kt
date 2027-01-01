@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -631,6 +634,8 @@ fun MerhabaThreadScreen(
         }
     }
     var playingVideo by remember { mutableStateOf<String?>(null) }
+    // The shared media sheet: every photo and video exchanged in this conversation.
+    var mediaOpen by remember { mutableStateOf(false) }
     // The message a long press picked, waiting for "for everyone" or "for me".
     var deleteTarget by remember { mutableStateOf<com.liqa.app.MMessage?>(null) }
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -657,7 +662,7 @@ fun MerhabaThreadScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink)
                 }
-                ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { onOpenProfile(with) })
+                ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { mediaOpen = true; social.loadSharedMedia() })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
@@ -666,20 +671,6 @@ fun MerhabaThreadScreen(
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
                 IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = "مكالمة", tint = bt.ink) }
-                IconButton(onClick = { social.toggleAutoTranslate() }) {
-                    Icon(
-                        if (social.autoTranslate) Icons.Filled.Check else MIcons.Translate,
-                        contentDescription = "ترجمة تلقائية",
-                        tint = if (social.autoTranslate) bt.primary else bt.ink.copy(alpha = 0.7f),
-                    )
-                }
-            }
-            if (social.autoTranslate) {
-                Text(
-                    "الترجمة بتنزّل اللغة مرة وحدة على الواي فاي، وبعدها بتشتغل بلا إنترنت.",
-                    fontSize = 11.sp, color = bt.muted,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -801,6 +792,14 @@ fun MerhabaThreadScreen(
                         DropdownMenuItem(text = { Text("صورة") }, onClick = { attachOpen = false; pickImage.launch("image/*") })
                         DropdownMenuItem(text = { Text("فيديو قصير") }, onClick = { attachOpen = false; pickVideo.launch("video/*") })
                         DropdownMenuItem(text = { Text("هدية") }, onClick = { attachOpen = false; giftOpen = true })
+                        HorizontalDivider()
+                        // Auto-translation is on by default and remembered; the switch lives here so the
+                        // header stays clean. The original always stays under the translation.
+                        DropdownMenuItem(
+                            text = { Text("الترجمة التلقائية") },
+                            trailingIcon = { if (social.autoTranslate) Icon(Icons.Filled.Check, contentDescription = null, tint = bt.primary) },
+                            onClick = { attachOpen = false; social.toggleAutoTranslate() },
+                        )
                     }
                 }
                 Spacer(Modifier.width(6.dp))
@@ -829,6 +828,7 @@ fun MerhabaThreadScreen(
     }
 
     if (giftOpen) GiftDialog(onPick = { e -> giftOpen = false; social.sendGiftInChat(e) }, onDismiss = { giftOpen = false })
+    if (mediaOpen) SharedMediaScreen(social, with, onClose = { mediaOpen = false })
 
     // Caption step after picking a photo or a video, exactly like publishing a post.
     pending?.let { pm ->
@@ -916,5 +916,77 @@ private fun GiftBubble(emoji: String, mine: Boolean) {
     ) {
         Text(emoji, fontSize = 44.sp)
         Text(if (mine) "أرسلت هدية" else "وصلتك هدية", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.75f))
+    }
+}
+
+/**
+ * Every photo and video exchanged with one person, newest first. Opened by tapping their picture in
+ * the conversation header. The list is the server's, so a photo deleted for me is not in it.
+ */
+@Composable
+fun SharedMediaScreen(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
+    val bt = Blat.t
+    var openVideo by remember { mutableStateOf<String?>(null) }
+    var openImage by remember { mutableStateOf<String?>(null) }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BlatShamiTheme {
+            BlatCanvas(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink) }
+                        Column(Modifier.weight(1f)) {
+                            Text("الوسائط المشتركة", style = MaterialTheme.typography.titleMedium, color = bt.ink)
+                            Text(with.displayName, fontSize = 12.sp, color = bt.muted)
+                        }
+                        Text("${social.sharedMedia.size}", fontSize = 13.sp, color = bt.muted)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    when (val st = social.sharedMediaState) {
+                        Load.Busy, Load.Idle -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = bt.primary)
+                        }
+                        is Load.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(st.message, color = bt.muted, fontSize = 14.sp)
+                        }
+                        Load.Ready -> if (social.sharedMedia.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("ما في صور أو فيديوهات بهالمحادثة بعد.", color = bt.muted, fontSize = 15.sp)
+                            }
+                        } else LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            gridItems(social.sharedMedia, key = { it.id }) { m ->
+                                if (m.kind == "image") LaunchedEffect(m.id, m.url) { social.loadChatMedia(m.id, m.url) }
+                                val img = social.images["m:${m.id}"]
+                                Box(
+                                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(bt.card2)
+                                        .clickable {
+                                            if (m.kind == "video") openVideo = m.url else if (img != null) openImage = "m:${m.id}"
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (img != null) Image(img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else if (m.kind == "video") Icon(Icons.Filled.PlayArrow, contentDescription = "فيديو", tint = bt.ink, modifier = Modifier.size(28.dp))
+                                    else CircularProgressIndicator(color = bt.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    openVideo?.let { url -> InAppVideoDialog(url) { openVideo = null } }
+    openImage?.let { key ->
+        val img = social.images[key]
+        if (img != null) androidx.compose.ui.window.Dialog(onDismissRequest = { openImage = null }) {
+            Image(img, contentDescription = null, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+        }
     }
 }

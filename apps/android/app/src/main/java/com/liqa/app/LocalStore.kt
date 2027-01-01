@@ -65,6 +65,11 @@ class LocalStore(context: Context) {
         get() = prefs.getString("beauty_filter", "NONE") ?: "NONE"
         set(v) = prefs.edit().putString("beauty_filter", v).apply()
 
+    /** Auto-translation of incoming chat messages: on until the user turns it off, and remembered. */
+    var autoTranslate: Boolean
+        get() = prefs.getBoolean("auto_translate", true)
+        set(v) = prefs.edit().putBoolean("auto_translate", v).apply()
+
     var serverUrl: String
         get() = prefs.getString("server_url", "") ?: ""
         set(v) = prefs.edit().putString("server_url", v).apply()
