@@ -124,9 +124,26 @@ export function buildApp(cfg: Config, deps?: Deps) {
       // One live code at a time: minting a new one spends the old, so a message that went astray can
       // never leave a second way in.
       await deps.db.query('UPDATE dev_login_codes SET used_at=now() WHERE used_at IS NULL');
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      // A code for the second test account carries a B in front, so the token route knows whose
+      // session it is without a schema change. Both are still one code, six digits, one hour.
+      const forB = String(req.headers['x-dev-account'] || '').toLowerCase() === 'b';
+      const code = (forB ? 'B' : '') + String(randomInt(0, 1_000_000)).padStart(6, '0');
       await deps.db.query("INSERT INTO dev_login_codes (code_hash, expires_at) VALUES ($1, now() + interval '1 hour')", [hashToken(code)]);
       return { ok: true, data: { code, expiresAt: new Date(Date.now() + 3_600_000).toISOString() } };
+    });
+    // The second test account, so two peers can be run at once. Same key, same @example.invalid
+    // address; the row is created once and reused after that.
+    app.post('/v1/dev/test-account', async (req, reply) => {
+      if (!mayMint(req)) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
+      const email = 'test-peer-b@example.invalid';
+      let u = (await deps.db.query('SELECT id FROM users WHERE email=$1', [email])).rows[0];
+      if (!u) {
+        u = (await deps.db.query(
+          "INSERT INTO users (auth_provider, provider_subject, email, display_name, age_declared_18, verification_status) VALUES ('google','dev-test-peer-b',$1,'Test Peer B',true,'unverified') RETURNING id",
+          [email])).rows[0];
+        await deps.db.query('INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [u.id]);
+      }
+      return { ok: true, data: { userId: u.id } };
     });
     app.post('/v1/dev/token', async (req, reply) => {
       const b = z.object({ secret: z.string().min(1).optional(), code: z.string().min(4).max(12).optional() }).safeParse(req.body);
@@ -143,12 +160,16 @@ export function buildApp(cfg: Config, deps?: Deps) {
         allowed = !!spent;
       }
       if (!allowed) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
-      const u = (await deps.db.query("SELECT id FROM users WHERE id=$1 AND account_status='active'", [devUser])).rows[0];
+      const wantsB = Boolean(b.data.code && b.data.code.trim().toUpperCase().startsWith('B'));
+      const target = wantsB
+        ? (await deps.db.query("SELECT id FROM users WHERE email='test-peer-b@example.invalid' AND account_status='active'")).rows[0]?.id
+        : devUser;
+      const u = target ? (await deps.db.query('SELECT id FROM users WHERE id=$1 AND account_status=\'active\'', [target])).rows[0] : null;
       if (!u) return reply.status(404).send({ ok: false, error: { code: 'not_found', message: 'Test account missing' } });
       const refresh = newRefreshToken();
       await deps.db.query('INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1,$2,$3, now() + interval \'7 days\')',
-        [devUser, hashToken(refresh), randomUUID()]);
-      return { ok: true, data: { accessToken: await signAccess(cfg.JWT_SECRET as string, devUser), refreshToken: refresh, expiresIn: ACCESS_TTL_SECONDS } };
+        [u.id, hashToken(refresh), randomUUID()]);
+      return { ok: true, data: { accessToken: await signAccess(cfg.JWT_SECRET as string, u.id), refreshToken: refresh, expiresIn: ACCESS_TTL_SECONDS } };
     });
   }
   app.get('/v1/health', async () => ({ ok: true, data: { status: 'up', time: new Date().toISOString() } }));
