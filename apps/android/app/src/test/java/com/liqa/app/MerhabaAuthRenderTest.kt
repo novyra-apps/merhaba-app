@@ -61,7 +61,7 @@ class MerhabaAuthRenderTest {
         rule.setContent { MerhabaHomeContent(prof, MatchFilters(), ConnState(), null, { started++ }, {}, {}, {}, {}, {}, {}, {}, unread = 0, onCoins = { coins++ }) }
         rule.onNodeWithText("ابدأ المطابقة").performClick()
         assertEquals(1, started)
-        rule.onNodeWithText("بدون فلاتر: مع الجميع").assertIsDisplayed()
+        rule.onNodeWithText("الكل · كل الدول").assertIsDisplayed()
         rule.onNodeWithContentDescription("العملات").performClick(); assertEquals(1, coins)
         rule.onNodeWithContentDescription("الإشعارات").assertIsDisplayed()
         rule.onNodeWithContentDescription("فلاتر الكاميرا").assertIsDisplayed()

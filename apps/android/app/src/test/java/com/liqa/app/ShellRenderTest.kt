@@ -70,7 +70,9 @@ class ShellRenderTest {
             PostsContent(posts, Load.Ready, mapOf("p:p1p1p1p1p1p1p1p1" to pic(0xFF7C5CFF.toInt()), "p:p2p2p2p2p2p2p2p2" to pic(0xFF00A99D.toInt())), emptySet(), {}, {}, {}, { friend++ }, {}, {}, {}, {}, {})
         }
         rule.onNodeWithText("Sara").assertIsDisplayed()
-        rule.onNodeWithText("أنثى · 25 سنة · تركيا").assertIsDisplayed()
+        // The country name comes from the platform in the app's language, so the test builds the same
+        // string the app does instead of hard-coding one locale's word for Turkey.
+        rule.onNodeWithText("أنثى · 25 سنة · " + com.liqa.app.ui.countryName("TR")).assertIsDisplayed()
         rule.onNodeWithText("غروب جميل").assertIsDisplayed()
         rule.onAllNodesWithText("إضافة صديق")[0].performClick(); assertEquals(1, friend)
         shot("posts")
