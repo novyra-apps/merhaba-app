@@ -39,6 +39,9 @@ data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val out
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
+/** A post of mine that is held for review, and when it goes out by itself. */
+data class MPendingPost(val id: String, val caption: String, val publishesAt: String?)
+
 /** A published post, and whether it is waiting for a moderator before anyone else sees it. */
 data class PostCreated(val id: String, val pendingReview: Boolean)
 
@@ -343,6 +346,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             PostCreated(d.getString("id"), d.optBoolean("pendingReview", false))
         }
     }
+    /** My own posts that are waiting for review, newest first. */
+    fun pendingPosts(): Api<List<MPendingPost>> = authed("GET", "/v1/posts/mine/pending") { o ->
+        val arr = o.getJSONObject("data").getJSONArray("posts")
+        (0 until arr.length()).map { i ->
+            val p = arr.getJSONObject(i)
+            MPendingPost(p.getString("id"), p.optString("caption"), p.optString("publishesAt").takeIf { it.isNotBlank() && it != "null" })
+        }
+    }
+
     /** Photo bytes of a post, or null on 404/network. */
     fun postPhoto(id: String): ByteArray? = postPhotoWithCode(id).second
 

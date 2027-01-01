@@ -193,7 +193,7 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
     const reason = typeof (req.body as any)?.reason === 'string' ? (req.body as any).reason.trim().slice(0, 500) : '';
     if (!reason) return fail(reply, 400, 'reason_required', 'سبب الإخفاء مطلوب');
-    const r = (await db.query('UPDATE posts SET hidden=true WHERE id=$1 RETURNING id, user_id', [req.params.id])).rows[0];
+    const r = (await db.query("UPDATE posts SET hidden=true, hold_reason='manual', held_until=NULL WHERE id=$1 RETURNING id, user_id", [req.params.id])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'Not found');
     await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
       [admin, 'post_hidden', 'post', r.id, JSON.stringify({ reason }), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
@@ -204,7 +204,7 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
   app.post<{ Params: { id: string } }>('/v1/admin/posts/:id/release', async (req, reply) => {
     const admin = await authed(req, reply); if (!admin) return;
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
-    const r = (await db.query('UPDATE posts SET hidden=false WHERE id=$1 RETURNING id, user_id', [req.params.id])).rows[0];
+    const r = (await db.query('UPDATE posts SET hidden=false, hold_reason=NULL, held_until=NULL WHERE id=$1 RETURNING id, user_id', [req.params.id])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'Not found');
     await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
       [admin, 'post_released', 'post', r.id, JSON.stringify({}), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);

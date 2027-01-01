@@ -5,6 +5,7 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { stripImageMetadata } from '../mediaSanitize.js';
 import { blockIfUnsafe } from '../contentFilter.js';
+import { HOLD_HOURS } from '../reviewQueue.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
@@ -105,8 +106,11 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
       // Strip GPS, device and capture-time metadata before it becomes a public photo.
       const stored = stripImageMetadata(buf).buffer;
       const hold = reviewPhotos || (reviewNewAccounts && await needsReview(db, uid));
-      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key, hidden) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [uid, caption, stored, mime, idem, hold])).rows[0].id;
-      return { ok: true, data: { id, pendingReview: hold || undefined } };
+      const id = (await db.query(
+        `INSERT INTO posts (user_id, caption, image, image_mime, idem_key, hidden, hold_reason, held_until)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        [uid, caption, stored, mime, idem, hold, hold ? 'new_account' : null, hold ? new Date(Date.now() + HOLD_HOURS * 3600_000) : null])).rows[0].id;
+      return { ok: true, data: { id, pendingReview: hold || undefined, publishesAt: hold ? new Date(Date.now() + HOLD_HOURS * 3600_000).toISOString() : undefined } };
     } catch (e: any) {
       // Two requests racing on the same key: the unique index decides, and both get the same post.
       if (idem && String(e?.code) === '23505') {
@@ -162,6 +166,18 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
   });
 
   // The photo bytes of a visible post. No-store from the global hook is overridden with a short private cache.
+  /** The author's own posts that are waiting: the queue is theirs to see, not a silent hole. */
+  app.get('/v1/posts/mine/pending', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const rows = (await db.query(
+      `SELECT id, caption, created_at, hold_reason, held_until FROM posts
+        WHERE user_id=$1 AND hidden ORDER BY created_at DESC LIMIT 50`, [uid])).rows;
+    return { ok: true, data: { posts: rows.map((r) => ({
+      id: r.id, caption: r.caption, createdAt: r.created_at,
+      reason: r.hold_reason, publishesAt: r.held_until,
+    })) } };
+  });
+
   app.get<{ Params: { id: string }; Querystring: { exp?: string; sig?: string } }>('/v1/posts/:id/photo', async (req, reply) => {
     const id = req.params.id;
     if (!UUID.test(id)) return fail(reply, 400, 'invalid_request', 'Invalid post');

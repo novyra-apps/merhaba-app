@@ -16,6 +16,7 @@ import { blockRoutes } from './routes/blocks.js';
 import { friendRoutes } from './routes/friends.js';
 import { matchHistoryRoutes } from './routes/matchHistory.js';
 import { postRoutes } from './routes/posts.js';
+import { startReviewSweeper } from './reviewQueue.js';
 import { chatRoutes } from './routes/chats.js';
 import { callRoutes } from './routes/calls.js';
 import { crashReportRoutes } from './routes/crashReports.js';
@@ -36,6 +37,7 @@ export interface Deps { db: Db; google: GoogleVerifier }
 const SHARED_IP_FACTOR = 20;
 
 export function buildApp(cfg: Config, deps?: Deps) {
+  // A held post publishes itself when its hold runs out, even if nobody opens the console.
   const app = Fastify({
     logger: cfg.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie'] },
     trustProxy: cfg.TRUST_PROXY === 'true',
@@ -211,6 +213,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     friendRoutes(app, deps.db, cfg.JWT_SECRET);
     matchHistoryRoutes(app, deps.db, cfg.JWT_SECRET);
     postRoutes(app, deps.db, cfg.JWT_SECRET, cfg.MEDIA_REVIEW === 'true', cfg.REVIEW_NEW_ACCOUNTS === 'true');
+    if (cfg.REVIEW_NEW_ACCOUNTS === 'true') startReviewSweeper(deps.db);
     chatRoutes(app, deps.db, cfg.JWT_SECRET);
     callRoutes(app, deps.db, cfg.JWT_SECRET);
     crashReportRoutes(app, deps.db, cfg.JWT_SECRET);

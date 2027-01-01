@@ -681,4 +681,9 @@
     <string name="blocked_phone">ما بينفع ننشر أرقام هواتف أو بيانات تواصل.</string>
     <string name="blocked_contact">ما بينفع تطلب من الطرف التاني يكمل معك برّا التطبيق.</string>
     <string name="post_pending_review">منشورك راح للمراجعة، وبينشر بعد ما نشوفه.</string>
+    <string name="pending_title">منشوراتك قيد المراجعة</string>
+    <string name="pending_no_caption">منشور بلا نص</string>
+    <string name="pending_soon">بينشر خلال دقايق</string>
+    <string name="pending_minutes">بينشر بعد %1$d دقيقة</string>
+    <string name="pending_hours">بينشر بعد %1$d ساعة</string>
 </resources>

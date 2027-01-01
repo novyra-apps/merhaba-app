@@ -301,6 +301,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                 "profile" -> { androidx.activity.compose.BackHandler { page = "home" }
                     LaunchedEffect(profile.id, profile.displayName) {
                         social.loadMyPosts(profile.id)
+                        social.loadPendingPosts()
                         profile.profileImage?.let { social.loadAvatar(profile.id, it) }
                     }
                     com.liqa.app.ui.MerhabaMyProfileScreen(
@@ -314,6 +315,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         onPost = { page = "posts" },
                         onRefresh = { social.loadMyPosts(profile.id) },
                         onAddPhoto = { page = "posts" },
+                        pending = social.pendingPosts,
                     ) }
                 "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }, { bytes -> model.uploadAvatar(bytes) }) }

@@ -245,6 +245,13 @@ class MerhabaSocial(
         }, { Diag.event("my_posts_fail:" + it.take(40)) })
     }
 
+    /** My posts that are waiting for a moderator, so the profile can say what is happening to them. */
+    var pendingPosts by mutableStateOf<List<MPendingPost>>(emptyList()); private set
+
+    fun loadPendingPosts() = bg({ it.pendingPosts() }) { r ->
+        handle(r, { pendingPosts = it }, { Diag.event("pending_fail:" + it.take(40)) })
+    }
+
     fun toggleLike(p: MPost) = bg({ it.likePost(p.id, !p.likedByMe) }) { r ->
         handle(r, { n -> posts = posts.map { if (it.id == p.id) it.copy(likes = n, likedByMe = !p.likedByMe) else it } })
     }

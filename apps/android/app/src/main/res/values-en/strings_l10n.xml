@@ -681,4 +681,9 @@
     <string name="blocked_phone">Phone numbers and contact details are not allowed.</string>
     <string name="blocked_contact">Asking the other person to continue outside the app is not allowed.</string>
     <string name="post_pending_review">Your post is being reviewed and will appear once we look at it.</string>
+    <string name="pending_title">Your posts under review</string>
+    <string name="pending_no_caption">A post without a caption</string>
+    <string name="pending_soon">Publishing within minutes</string>
+    <string name="pending_minutes">Publishing in %1$d minutes</string>
+    <string name="pending_hours">Publishing in %1$d hours</string>
 </resources>

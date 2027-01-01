@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.genderWord
 import com.liqa.app.MPost
+import com.liqa.app.MPendingPost
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
@@ -53,6 +54,8 @@ fun MerhabaMyProfileScreen(
     onRefresh: () -> Unit,
     /** Opens the place where a new photo is published. */
     onAddPhoto: () -> Unit = {},
+    /** Posts waiting for a moderator, with the time each one goes out by itself. */
+    pending: List<MPendingPost> = emptyList(),
 ) {
     MerhabaScreen(Str.s(R.string.merhabamyprofi_001)) {
         // Hero profile card
@@ -91,6 +94,20 @@ fun MerhabaMyProfileScreen(
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MerhabaActionButton(Str.s(R.string.merhabaauthui_028), Icons.Filled.Settings, Modifier.weight(1f), primary = false, onClick = onSettings)
+        }
+        if (pending.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            MerhabaCard(container = MerhabaCard) {
+                Text(Str.s(R.string.pending_title), style = com.liqa.app.ui.theme.BlatType.section, color = MerhabaInk)
+                Spacer(Modifier.height(6.dp))
+                pending.forEach { p ->
+                    Text(
+                        (p.caption.ifBlank { Str.s(R.string.pending_no_caption) }) + " · " + pendingWhen(p.publishesAt),
+                        fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -186,3 +203,14 @@ private fun MerhabaActionButton(label: String, icon: androidx.compose.ui.graphic
 /** Arabic counts: 3–10 take the plural, 11 and up go back to the singular, 1 and 2 have their own form. */
 internal fun arabicCount(n: Int, one: String, two: String, many: String): String =
     if (n == 1) one else if (n == 2) two else if (n in 3..10) many else one
+
+/** "بينشر بعد ٣ ساعات" reads better than a timestamp, and falls back to the clock when it is close. */
+private fun pendingWhen(publishesAt: String?): String {
+    val at = publishesAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() } ?: return Str.s(R.string.pending_soon)
+    val mins = java.time.Duration.between(java.time.Instant.now(), at).toMinutes()
+    return when {
+        mins <= 0 -> Str.s(R.string.pending_soon)
+        mins < 60 -> Str.f(R.string.pending_minutes, mins)
+        else -> Str.f(R.string.pending_hours, mins / 60)
+    }
+}
