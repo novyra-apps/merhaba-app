@@ -51,6 +51,8 @@ class SignalingClient(private val listener: Listener) {
         fun onCallCancelled(callId: String) {}
         /** My join arrived and the other side is not here yet. */
         fun onCallWaiting() {}
+        /** The other person is typing to me right now. Nothing is stored; it is a live hint only. */
+        fun onPeerTyping(withId: String) {}
     }
 
     private val client = OkHttpClient.Builder()
@@ -121,6 +123,7 @@ class SignalingClient(private val listener: Listener) {
                         "call_no_answer" -> listener.onCallNoAnswer(msg.optString("callId", ""))
                         "call_cancelled" -> listener.onCallCancelled(msg.optString("callId", ""))
                         "call_waiting" -> listener.onCallWaiting()
+                        "peer_typing" -> listener.onPeerTyping(msg.optString("withId", ""))
                         "error" -> listener.onError(msg.optString("message", "error"))
                     }
                 } catch (e: Exception) {
@@ -167,6 +170,8 @@ class SignalingClient(private val listener: Listener) {
     fun connected(room: String) = send(JSONObject().put("type", "connected").put("room", room).put("session", room))
     /** I accepted (or I am the caller and they did): ask the server to put us in one room. */
     fun joinCall(callId: String) = send(JSONObject().put("type", "join").put("callId", callId))
+    /** Tells the other phone I am typing. Sent at most a few times a minute; nothing is stored. */
+    fun typing(toId: String) = send(JSONObject().put("type", "typing").put("toId", toId))
     fun next() = send(JSONObject().put("type", "next"))
     fun leave() = send(JSONObject().put("type", "leave"))
 

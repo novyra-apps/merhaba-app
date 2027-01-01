@@ -667,14 +667,15 @@ fun MerhabaThreadScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012), tint = bt.ink)
                 }
-                ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { mediaOpen = true; social.loadSharedMedia() })
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { Str.s(R.string.push_023) },
                         fontSize = 12.sp, color = bt.muted)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
+                Spacer(Modifier.width(8.dp))
+                ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { mediaOpen = true; social.loadSharedMedia() })
+                Spacer(Modifier.width(4.dp))
                 IconButton(onClick = { callsOpen = true; social.loadCallLog() }) {
                     Icon(MIcons.History, contentDescription = Str.s(R.string.callhistory_title), tint = bt.ink)
                 }
@@ -769,10 +770,8 @@ fun MerhabaThreadScreen(
                                             color = bt.muted,
                                             modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                                         )
-                                        else -> TextButton(
-                                            onClick = { social.translateMessage(m) },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        ) { Text(Str.s(R.string.merhabasocials_054), fontSize = 11.sp, color = bt.primary, fontWeight = FontWeight.Bold) }
+                                        // No button: translation arrives on its own under the original.
+                                        else -> Unit
                                     }
                                 }
                                 // ✓ sent, ✓✓ the other side has read up to this message.

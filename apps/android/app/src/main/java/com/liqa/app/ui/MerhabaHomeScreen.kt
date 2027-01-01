@@ -160,7 +160,7 @@ fun MerhabaHomeContent(
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
             )
             // Top-right (screen start in RTL): the person, their coins, and the menu.
-            Row(Modifier.align(Alignment.TopStart).padding(BlatTokens.gapSm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.TopStart).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     BlatAvatar(profile.displayName, avatar, size = 46, onClick = onProfile)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -169,7 +169,7 @@ fun MerhabaHomeContent(
                         DropdownMenuItem(text = { Text(Str.s(R.string.merhabaauthui_030), color = t.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
-                Spacer(Modifier.width(BlatTokens.gapSm))
+                Spacer(Modifier.width(14.dp))
                 // The name sits on the feed, so it carries the on-video tokens and a shadow.
                 Column(Modifier.widthIn(max = 120.dp)) {
                     Text(
@@ -196,7 +196,7 @@ fun MerhabaHomeContent(
             }
 
             // Top-left (screen end in RTL): notifications, camera filters, match history.
-            Column(Modifier.align(Alignment.TopEnd).padding(BlatTokens.gapSm), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.align(Alignment.TopEnd).padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BlatSquareButton(onClick = onNotices) {
                     BadgedBox(badge = { if (unread > 0) Badge(containerColor = t.danger, contentColor = t.onPrimary) { Text(if (unread > 9) "9+" else unread.toString()) } }) {
                         Icon(Icons.Filled.Notifications, contentDescription = Str.s(R.string.merhabahomescr_005), tint = t.primary, modifier = Modifier.size(19.dp))

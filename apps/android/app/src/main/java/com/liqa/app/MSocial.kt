@@ -405,6 +405,19 @@ class MerhabaSocial(
      * server's own copy when the answer lands. A send that fails takes the bubble away and says so,
      * so the thread never shows a message the other side did not get.
      */
+    // ---- typing hint: a live signal, never stored
+    /** When the other person last typed, as a clock reading. 0 means nobody is typing. */
+    var peerTypingAt by mutableStateOf(0L); private set
+    /** Wired by the view model: opens the live socket for a conversation, closes it, sends a hint. */
+    var onThreadOpen: ((String) -> Unit)? = null
+    var onThreadClose: (() -> Unit)? = null
+    var onTypingSent: ((String) -> Unit)? = null
+
+    fun peerTyping() { peerTypingAt = System.currentTimeMillis() }
+
+    /** True while the other person typed in the last four seconds. */
+    fun peerIsTyping(now: Long = System.currentTimeMillis()): Boolean = peerTypingAt > 0 && now - peerTypingAt < 4_000
+
     /** The message the composer is answering, if any. Cleared on send or when the user cancels it. */
     var replyTarget by mutableStateOf<MMessage?>(null); private set
 

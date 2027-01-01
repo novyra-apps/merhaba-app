@@ -356,6 +356,19 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           unqueue(me);
           return enqueue(me);
         }
+        case 'typing': {
+          // A typing hint is never stored: it only reaches the other phone while both are in the app,
+          // and only between friends.
+          const to = String(msg.toId ?? '');
+          if (!/^[0-9a-f-]{36}$/i.test(to) || to === me.userId) return;
+          const friend = (await db.query(
+            "SELECT 1 FROM friendships WHERE status='accepted' AND ((requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1))",
+            [me.userId, to])).rows[0];
+          if (!friend) return;
+          const peer = byUser.get(to);
+          if (peer) send(peer.ws, { type: 'peer_typing', withId: me.userId });
+          return;
+        }
         case 'leave': { await endSession(me, 'user_left'); unqueue(me); return; }
         case 'join': {
           const callId = String(msg.callId ?? '');
