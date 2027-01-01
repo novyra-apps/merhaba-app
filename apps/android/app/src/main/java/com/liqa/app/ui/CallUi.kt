@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -437,7 +438,23 @@ fun CallChrome(
     onToggleFilters: (() -> Unit)? = null,
     onFilter: (com.liqa.app.MFilter) -> Unit = {},
 ) {
-    Box(Modifier.fillMaxSize()) {
+    // The moment we found someone: 400ms of reveal (a touch of scale and brightness), and only then
+    // does the name chip slide in. The screen arrives instead of snapping.
+    val found = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        found.animateTo(1f, androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    val nameIn = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(400)
+        nameIn.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val v = found.value
+        scaleX = 0.96f + 0.04f * v
+        scaleY = 0.96f + 0.04f * v
+        alpha = 0.85f + 0.15f * v
+    }) {
     // The call is drawn over video: the palette supplies the chrome, the scrim and the on-video text.
     BlatShamiTheme {
     val p = Blat.t
@@ -501,7 +518,12 @@ fun CallChrome(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.clickable(onClick = onProfile)
+                        modifier = Modifier
+                            .graphicsLayer {
+                                translationY = (1f - nameIn.value) * 16.dp.toPx()
+                                alpha = nameIn.value
+                            }
+                            .clickable(onClick = onProfile)
                     ) {
                         CallAvatar(peer.name.ifBlank { peerName }, peerAvatar, size = 42.dp)
                         Column {
