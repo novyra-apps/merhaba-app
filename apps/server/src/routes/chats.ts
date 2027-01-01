@@ -97,8 +97,9 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
     const after = /^\d+$/.test(req.query.after ?? '') ? BigInt(req.query.after!) : 0n;
     const rows = (await db.query(
-      `SELECT id, sender_id, text, created_at, kind, gift, media_mime, media_size FROM chat_messages
+      `SELECT id, sender_id, text, created_at, kind, gift, media_mime, media_size, deleted_at FROM chat_messages m
        WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) AND id > $3
+         AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.message_id = m.id AND h.user_id=$1)
        ORDER BY id ASC LIMIT 200`,
       [uid, other, after])).rows;
     // How far the other side has read, and whether they are in the app, in one query.
@@ -109,14 +110,19 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     return {
       ok: true,
       data: {
-        messages: rows.map((r) => ({
-          id: Number(r.id), mine: r.sender_id === uid, text: r.text, at: new Date(r.created_at).toISOString(),
-          kind: r.kind ?? 'text',
-          gift: r.gift ?? null,
-          mediaMime: r.media_mime ?? null,
-          mediaSize: r.media_size ?? null,
-          mediaUrl: r.media_size ? mediaUrl(secret, String(r.id)) : null,   // signed, loads like any image
-        })),
+        messages: rows.map((r) => {
+          // A tombstone keeps its place and its time, and nothing else.
+          const gone = !!r.deleted_at;
+          return {
+            id: Number(r.id), mine: r.sender_id === uid, text: gone ? '' : r.text, at: new Date(r.created_at).toISOString(),
+            kind: gone ? 'deleted' : (r.kind ?? 'text'),
+            gift: gone ? null : (r.gift ?? null),
+            mediaMime: gone ? null : (r.media_mime ?? null),
+            mediaSize: gone ? null : (r.media_size ?? null),
+            mediaUrl: !gone && r.media_size ? mediaUrl(secret, String(r.id)) : null,   // signed, loads like any image
+            deleted: gone,
+          };
+        }),
         peerLastReadId: Number(peer?.last_read_id ?? 0),   // read receipts: what the double tick keys on
         peerOnline: isOnline(other),
         peerLastSeenAt: peer?.last_seen_at ? new Date(peer.last_seen_at).toISOString() : null,
@@ -162,19 +168,58 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
    * The sender takes a message back. Inside the window it disappears for both sides; after it, the
    * sender can still clear it from their own view only.
    */
-  app.delete<{ Params: { withId: string; mid: string } }>('/v1/chats/:withId/messages/:mid', async (req, reply) => {
+  app.delete<{ Params: { withId: string; mid: string }; Querystring: { scope?: string } }>('/v1/chats/:withId/messages/:mid', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const other = req.params.withId;
     const mid = Number(req.params.mid);
     if (!UUID.test(other) || !Number.isInteger(mid)) return fail(reply, 400, 'invalid_request', 'Invalid message');
+    const scope = req.query.scope === 'me' ? 'me' : 'all';
     const m = (await db.query(
-      'SELECT id, sender_id, recipient_id, created_at FROM chat_messages WHERE id=$1', [mid])).rows[0];
+      'SELECT id, sender_id, recipient_id, created_at, deleted_at FROM chat_messages WHERE id=$1', [mid])).rows[0];
     if (!m || (m.sender_id !== uid && m.recipient_id !== uid)) return fail(reply, 404, 'not_found', 'Message not found');
-    if (m.sender_id !== uid) return fail(reply, 403, 'not_allowed', 'Only the sender can delete a message');
+
+    // Delete for me: only my side stops seeing it. No window, because it changes nothing for the other
+    // person, and the media stays for them.
+    if (scope === 'me') {
+      await db.query(
+        'INSERT INTO chat_message_hides (message_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [mid, uid]);
+      return { ok: true, data: { deletedForMe: true } };
+    }
+
+    // Delete for everyone: the sender takes it back inside the window. The row stays as a tombstone and
+    // the media bytes go with it, so nothing is left to fetch on either side.
+    if (m.sender_id !== uid) return fail(reply, 403, 'not_allowed', 'Only the sender can delete a message for both sides');
+    if (m.deleted_at) return { ok: true, data: { deletedForBoth: true } };
     const age = Date.now() - new Date(m.created_at).getTime();
     if (age > DELETE_FOR_BOTH_MINUTES * 60_000) return fail(reply, 403, 'too_late', 'Too late to delete it for both sides');
-    await db.query('DELETE FROM chat_messages WHERE id=$1', [mid]);
+    await db.query(
+      `UPDATE chat_messages SET text='', kind='deleted', gift=NULL, media=NULL, media_mime=NULL, media_size=NULL,
+         deleted_at=now(), deleted_by=$2 WHERE id=$1`, [mid, uid]);
     return { ok: true, data: { deletedForBoth: true } };
+  });
+
+  /** Every photo and video exchanged with one person, newest first: the shared media screen. */
+  app.get<{ Params: { withId: string } }>('/v1/chats/:withId/media', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const rows = (await db.query(
+      `SELECT id, sender_id, kind, media_mime, media_size, created_at FROM chat_messages m
+       WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))
+         AND kind IN ('image','video') AND deleted_at IS NULL AND media_size IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.message_id = m.id AND h.user_id=$1)
+       ORDER BY id DESC LIMIT 200`,
+      [uid, other])).rows;
+    return {
+      ok: true,
+      data: {
+        media: rows.map((r) => ({
+          id: Number(r.id), mine: r.sender_id === uid, kind: r.kind,
+          mime: r.media_mime, size: r.media_size, at: new Date(r.created_at).toISOString(),
+          url: mediaUrl(secret, String(r.id)),
+        })),
+      },
+    };
   });
 
   /** One generic notice per quiet window: the lock screen never carries the message itself. */
