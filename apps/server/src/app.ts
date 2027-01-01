@@ -102,15 +102,22 @@ export function buildApp(cfg: Config, deps?: Deps) {
     // database to get one. Two ways in: the owner's DEV_TOKEN_SECRET, or a key whose sha256 is the
     // constant below. The key itself is never in this repo, so publishing the repo reveals nothing
     // that can be used to mint a code.
-    const devCodeKeySha = cfg.DEV_CODE_KEY_SHA256 ?? '4ae2546584a7e6ca30073a63048b4cbf07c15b400253bdc85834e35931c6ddb8';
+    // Two keys may mint: the first one, and the one kept in the vault so another agent can pull it
+    // without ever seeing it in a chat. Either can be retired by dropping it from this list.
+    const devCodeKeyShas = cfg.DEV_CODE_KEY_SHA256
+      ? [cfg.DEV_CODE_KEY_SHA256]
+      : ['4ae2546584a7e6ca30073a63048b4cbf07c15b400253bdc85834e35931c6ddb8',
+         '41664fe75f1be2d9aa5e5b4690a5b1684ff06fc7c7daa8f6a5119f0d1e96426a'];
     const mayMint = (req: { headers: Record<string, unknown> }) => {
       const secret = req.headers['x-dev-secret'];
       if (typeof secret === 'string' && secret.length > 0 && secret === cfg.DEV_TOKEN_SECRET) return true;
       const key = req.headers['x-dev-key'];
       if (typeof key !== 'string' || key.length === 0) return false;
       const got = Buffer.from(hashToken(key), 'hex');
-      const want = Buffer.from(devCodeKeySha, 'hex');
-      return got.length === want.length && timingSafeEqual(got, want);
+      return devCodeKeyShas.some((sha) => {
+        const want = Buffer.from(sha, 'hex');
+        return got.length === want.length && timingSafeEqual(got, want);
+      });
     };
     app.post('/v1/dev/code', async (req, reply) => {
       if (!mayMint(req)) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
@@ -196,8 +203,6 @@ export function buildApp(cfg: Config, deps?: Deps) {
         retryIntervalMs: (cfg.QUEUE_RETRY_SECONDS ?? 5) * 1000,
       });
     liveRef = { online: () => rt.online(), queued: () => rt.queueSize() };
-    // How many people are in the app right now. A count only: no names, no ids, nothing to leak.
-    app.get('/v1/online', async () => ({ ok: true, data: { online: Math.max(0, rt.online()) } }));
     app.addHook('onClose', async () => { await rt.close(); });
   }
   return app;
