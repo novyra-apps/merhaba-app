@@ -637,6 +637,10 @@ class MerhabaSocial(
     /** Test/preview seeding only. */
     internal fun seedThreadForPreview(u: MPeer, msgs: List<MMessage>) { threadWith = u; thread = msgs }
     /** Test/preview seeding only. */
+    internal fun seedCommentsForPreview(p: MPost, list: List<MComment>, replyTo: MComment? = null) {
+        commentsFor = p; comments = list; commentReplyTo = replyTo
+    }
+    /** Test/preview seeding only. */
     internal fun seedPostsForPreview(list: List<MPost>, imgs: Map<String, ImageBitmap> = emptyMap()) {
         posts = list; postsState = Load.Ready; images.putAll(imgs)
     }

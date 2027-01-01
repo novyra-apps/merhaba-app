@@ -423,9 +423,20 @@ private fun CommentsSheet(
     onLike: (MComment) -> Unit = {}, onReply: (MComment) -> Unit = {}, replyTo: MComment? = null,
     onCancelReply: () -> Unit = {},
 ) {
-    var text by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        CommentsSheetBody(comments, onSend, onLike, onReply, replyTo, onCancelReply)
+    }
+}
+
+/** The sheet content alone, without the bottom-sheet chrome, so a render test can look at it. */
+@Composable
+internal fun CommentsSheetBody(
+    comments: List<MComment>, onSend: (String) -> Unit,
+    onLike: (MComment) -> Unit = {}, onReply: (MComment) -> Unit = {}, replyTo: MComment? = null,
+    onCancelReply: () -> Unit = {},
+) {
+    var text by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(Str.s(R.string.merhabasocials_031), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             LazyColumn(Modifier.heightIn(max = 320.dp).weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -504,7 +515,6 @@ private fun CommentsSheet(
                 }
             }
         }
-    }
 }
 
 /** Messages tab: real chats with friends, plus the friends/requests tab. */
