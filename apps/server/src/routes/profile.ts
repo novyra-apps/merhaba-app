@@ -1,5 +1,6 @@
 import { DELETION_GRACE_DAYS } from '../accountDeletion.js';
 import { moderationEvents } from '../moderation.js';
+import { blockIfUnsafe } from '../contentFilter.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -89,6 +90,8 @@ export function profileRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!b.success) return fail(reply, 400, 'invalid_request', b.error.issues[0]?.message ?? 'invalid');
     const d = b.data;
     if (d.birthYear !== undefined && (d.birthYear > new Date().getUTCFullYear() - 18 || d.birthYear < 1900)) return fail(reply, 400, 'under_age', 'Birth year must make you 18 or older');
+    if (d.displayName !== undefined && await blockIfUnsafe(db, req, reply, uid, d.displayName, 'name')) return;
+    if (d.bio !== undefined && d.bio !== null && await blockIfUnsafe(db, req, reply, uid, d.bio, 'bio')) return;
     // Who somebody is, is set once: birth date, gender, country and language are frozen after the first
     // save. Re-sending the same value is allowed, so a later save of other fields never breaks.
     {

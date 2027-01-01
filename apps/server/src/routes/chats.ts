@@ -8,6 +8,7 @@ import { notify } from '../notify.js';
 import { isOnline } from '../presence.js';
 import { GIFT_PRICES } from './coins.js';
 import { stripImageMetadata } from '../mediaSanitize.js';
+import { blockIfUnsafe } from '../contentFilter.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 /** Media caps. Video is deliberately small: it is stored in the database, like post photos. */
@@ -166,6 +167,7 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     const b = z.object({ text: z.string().trim().min(1).max(500), replyTo: z.number().int().positive().optional() })
       .strict().safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Message text must be 1-500 characters');
+    if (await blockIfUnsafe(db, req, reply, uid, b.data.text, 'message')) return;
     const gate = await chatGate(db, uid, other);
     if (gate === 'not_found') return fail(reply, 404, 'not_found', 'User not found');
     if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');

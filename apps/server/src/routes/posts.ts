@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { stripImageMetadata } from '../mediaSanitize.js';
+import { blockIfUnsafe } from '../contentFilter.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
 
@@ -78,6 +79,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     if (typeof h === 'string' && h) {
       try { caption = decodeURIComponent(h).slice(0, 500); } catch { return fail(reply, 400, 'invalid_request', 'Bad caption encoding'); }
     }
+    if (await blockIfUnsafe(db, req, reply, uid, caption, 'post')) return;
     // The client sends one key per publish attempt, so a double tap or a retry after a timeout
     // lands on the same row instead of a second post.
     const idemRaw = req.headers['x-idempotency-key'];
@@ -257,6 +259,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     const b = z.object({ text: z.string().trim().min(1).max(500), replyTo: z.string().uuid().optional() })
       .strict().safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Comment text must be 1-500 characters');
+    if (await blockIfUnsafe(db, req, reply, uid, b.data.text, 'comment')) return;
     const p = (await db.query(`SELECT p.user_id, p.comments_enabled FROM posts p WHERE p.id=$2 AND NOT p.hidden AND ${BLOCK_EXCLUSION}`, [uid, req.params.id])).rows[0];
     if (!p) return fail(reply, 404, 'not_found', 'Post not found');
     // A closed post takes no new comments. The owner can still delete any that are there.
