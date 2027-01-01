@@ -219,7 +219,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
       const ins = await db.query('INSERT INTO post_likes (post_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING post_id', [id, uid]);
       if (ins.rows.length > 0 && p.user_id !== uid) {
         const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-        await notify(db, p.user_id, 'post_like', 'إعجاب جديد', `${me.display_name} أعجبه منشورك.`, { dedupeKey: 'post:' + id, windowMinutes: 10, data: { postId: String(p.id) } });
+        await notify(db, p.user_id, 'post_like', 'إعجاب جديد', `${me.display_name} أعجبه منشورك.`, { dedupeKey: 'post:' + id, windowMinutes: 10, data: { postId: String(id) } });
       }
     } else {
       await db.query('DELETE FROM post_likes WHERE post_id=$1 AND user_id=$2', [id, uid]);
@@ -256,7 +256,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
       [req.params.id, uid, b.data.text])).rows[0];
     if (p.user_id !== uid) {
       const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-      await notify(db, p.user_id, 'post_comment', 'تعليق جديد', `${me.display_name} علّق على منشورك.`, { dedupeKey: 'post:' + req.params.id, windowMinutes: 10, data: { postId: String(p.id) } });
+      await notify(db, p.user_id, 'post_comment', 'تعليق جديد', `${me.display_name} علّق على منشورك.`, { dedupeKey: 'post:' + req.params.id, windowMinutes: 10, data: { postId: String(req.params.id) } });
     }
     return { ok: true, data: { id: added.id, text: b.data.text, createdAt: new Date(added.created_at).toISOString() } };
   });
