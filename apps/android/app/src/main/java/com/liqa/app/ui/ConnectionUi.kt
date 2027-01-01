@@ -45,19 +45,22 @@ import com.liqa.app.ConnPhase
 import com.liqa.app.ConnState
 
 /** Title and hint shown while a search is in progress, by connection phase. */
-fun searchTitle(s: ConnState): String = when (s.phase) {
-    ConnPhase.Connecting -> "جارِ الاتصال بالخادم..."
-    ConnPhase.Waking -> "الخادم يستيقظ..."
-    ConnPhase.Searching, ConnPhase.Queued -> "ندور على شخص مناسب..."
+fun searchTitle(s: ConnState): String = when {
+    s.reconnecting -> "نعيد الاتصال بالخادم..."
+    s.phase == ConnPhase.Connecting -> "جارِ الاتصال بالخادم..."
+    s.phase == ConnPhase.Waking -> "الخادم يستيقظ..."
+    s.phase == ConnPhase.Searching || s.phase == ConnPhase.Queued -> "ندور على شخص مناسب..."
     else -> "لحظة..."
 }
 
-fun searchHint(s: ConnState): String = when (s.phase) {
-    ConnPhase.Waking ->
+fun searchHint(s: ConnState): String = when {
+    s.reconnecting ->
+        "انقطع الاتصال. نعيد المحاولة لحالنا (محاولة ${s.reconnectAttempt}) — ما تحتاج تعمل شي."
+    s.phase == ConnPhase.Waking ->
         "الخادم التجريبي المجاني ينام عند عدم الاستخدام، وقد يحتاج حتى دقيقة ليستيقظ. نعيد المحاولة تلقائياً (${s.attempt} من ${s.maxAttempts})."
-    ConnPhase.Connecting -> "نتصل بالخادم..."
-    ConnPhase.Queued -> "بانتظار شخص آخر متصل الآن. اترك الشاشة مفتوحة."
-    ConnPhase.Searching -> "تم الاتصال. نبحث عن طرف مناسب."
+    s.phase == ConnPhase.Connecting -> "نتصل بالخادم..."
+    s.phase == ConnPhase.Queued -> "بانتظار شخص آخر متصل الآن. اترك الشاشة مفتوحة."
+    s.phase == ConnPhase.Searching -> "تم الاتصال. نبحث عن طرف مناسب."
     else -> ""
 }
 

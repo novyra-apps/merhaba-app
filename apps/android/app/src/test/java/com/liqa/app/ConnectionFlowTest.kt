@@ -86,9 +86,64 @@ class ConnectionFlowTest {
         assertEquals(msgs.size, msgs.toSet().size)
     }
 
-    @Test fun dropWhileQueuedIsAFailureNotAStaleLabel() {
-        flow.start(); flow.onReady(); flow.onQueued(); flow.onClosed()
-        assertEquals(ConnPhase.Failed, flow.state.phase); assertNotNull(flow.state.failure)
+    @Test fun dropWhileQueuedHealsItselfAndRejoinsTheQueue() {
+        flow.start(); flow.onReady(); flow.onQueued()
+        flow.onClosed()
+        assertEquals(ConnPhase.Queued, flow.state.phase)
+        assertTrue(flow.state.reconnecting)
+        assertEquals(1, flow.state.reconnectAttempt)
+        sched.advance(1_000)
+        assertEquals(2, connects)
+        flow.onReady()
+        assertEquals(ConnPhase.Searching, flow.state.phase)
+        assertFalse(flow.state.reconnecting)
+        assertFalse(flow.resumingCall)
+    }
+
+    @Test fun dropWhileSearchingBacksOffOneTwoFourEight() {
+        flow.start(); flow.onReady()
+        val gaps = mutableListOf<Long>()
+        repeat(4) {
+            flow.onClosed()
+            val before = connects
+            var waited = 0L
+            while (connects == before && waited < 20_000) { sched.advance(500); waited += 500 }
+            gaps += waited
+            assertEquals(ConnPhase.Searching, flow.state.phase)
+            assertTrue(flow.state.reconnecting)
+        }
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L), gaps)
+    }
+
+    @Test fun dropWhileSearchingStopsAfterTheLadderWithARetryableFailure() {
+        flow.start(); flow.onReady()
+        repeat(11) { flow.onClosed(); sched.advance(20_000) }
+        assertEquals(ConnPhase.Failed, flow.state.phase)
+        assertTrue(flow.state.failure!!.retryable)
+        val connectsAtGiveUp = connects
+        sched.advance(120_000)
+        assertEquals(connectsAtGiveUp, connects)
+    }
+
+    @Test fun dropDuringACallIsHealedWithoutLeavingTheCall() {
+        flow.start(); flow.onReady(); flow.onQueued(); flow.onMatched()
+        flow.onClosed()
+        assertEquals(ConnPhase.Matched, flow.state.phase)
+        assertTrue(flow.state.reconnecting)
+        sched.advance(1_000)
+        assertEquals(2, connects)
+        flow.onReady()
+        assertEquals(ConnPhase.Matched, flow.state.phase)
+        assertTrue(flow.resumingCall)
+        assertFalse(flow.state.reconnecting)
+    }
+
+    @Test fun aCallWhoseSignalingNeverCameBackStaysUpAndSaysSo() {
+        flow.start(); flow.onReady(); flow.onQueued(); flow.onMatched()
+        repeat(11) { flow.onClosed(); sched.advance(20_000) }
+        assertEquals(ConnPhase.Matched, flow.state.phase)
+        assertTrue(flow.state.signalingDown)
+        assertFalse(flow.state.reconnecting)
     }
 
     @Test fun cancelStopsPendingRetry() {
@@ -97,9 +152,11 @@ class ConnectionFlowTest {
         assertEquals(1, connects); assertEquals(ConnPhase.Idle, flow.state.phase)
     }
 
-    @Test fun lateCallbacksAfterMatchOrFailureAreIgnored() {
-        flow.start(); flow.onReady(); flow.onQueued(); flow.onMatched()
+    @Test fun lateCallbacksAfterFailureAreIgnored() {
+        flow.start()
+        repeat(4) { flow.onError("connection_failed"); sched.advance(10_000) }
+        assertEquals(ConnPhase.Failed, flow.state.phase)
         flow.onClosed(); flow.onError("connection_failed")
-        assertEquals(ConnPhase.Matched, flow.state.phase)
+        assertEquals(ConnPhase.Failed, flow.state.phase)
     }
 }

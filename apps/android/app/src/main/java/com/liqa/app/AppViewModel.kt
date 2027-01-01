@@ -284,6 +284,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         disconnect = { signaling.disconnect() },
         onState = { st ->
             conn = st
+            noticeForHealing(st)
             if (st.phase == ConnPhase.Failed && screen == Screen.Searching) screen = Screen.Home
             // A friend call that cannot reach the server must not leave a ringing screen up forever.
             if (st.phase == ConnPhase.Failed && screen == Screen.Ringing) {
@@ -295,6 +296,18 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private var room: String? = null
     private var initiator = false
+
+    // The call screen keeps one notice line: a healed socket during a call says so once, and the
+    // line goes away when the socket is back. A call whose signaling never came back says that too.
+    private var healingNotice = false
+    private fun noticeForHealing(st: ConnState) {
+        if (st.phase != ConnPhase.Matched) { healingNotice = false; return }
+        when {
+            st.signalingDown -> { healingNotice = false; setStatus("انقطع الاتصال بالخادم. المكالمة تكمل إذا كان الصوت والصورة شغالين.", 8000L) }
+            st.reconnecting && !healingNotice -> { healingNotice = true; setStatus("جارٍ إعادة الاتصال بالخادم…", 0L) }
+            !st.reconnecting && healingNotice -> { healingNotice = false; setStatus(null, 0L) }
+        }
+    }
     private var uiReady = false
     // Call views, kept so a second match ("next") can rebuild the peer connection.
     private var localView: SurfaceViewRenderer? = null
@@ -313,6 +326,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             // The pilot server database can be wiped on restart, so re-send the
             // blocks kept on this device on every connection (idempotent).
             store.blockedSubs().forEach { signaling.block(it) }
+            // A healed socket during a call must not put us back in the queue.
+            if (flow.resumingCall) return
             // A friend call asks the server for a room instead of the queue.
             val join = joinCallId
             val invite = inviteTo
@@ -428,7 +443,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onError(message: String) {
             // Never surface raw exceptions or server codes to the user.
-            if (flow.state.phase != ConnPhase.Idle && flow.state.phase != ConnPhase.Matched) {
+            // During a call a transport error is the socket healing, so the flow owns it too.
+            if (flow.state.phase != ConnPhase.Idle && flow.state.phase != ConnPhase.Failed) {
                 flow.onError(message)
                 return
             }

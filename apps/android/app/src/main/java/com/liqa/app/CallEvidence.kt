@@ -36,7 +36,7 @@ class FrameGrabber : VideoSink {
                 var out = 0
                 for (row in 0 until h) {                       // Y: stride may exceed width
                     val base = row * src.strideY
-                    val buf = src.data
+                    val buf = src.getDataY()
                     buf.position(base)
                     buf.get(nv21, out, w)
                     out += w
@@ -44,11 +44,12 @@ class FrameGrabber : VideoSink {
                 for (row in 0 until h / 2) {                   // interleaved V and U
                     val baseV = row * src.strideV
                     val baseU = row * src.strideU
-                    val buf = src.data
+                    val bufV = src.getDataV()
+                    val bufU = src.getDataU()
                     var o = w * h + row * w
                     for (col in 0 until w / 2) {
-                        buf.position(baseV + col); nv21[o++] = buf.get()
-                        buf.position(baseU + col); nv21[o++] = buf.get()
+                        bufV.position(baseV + col); nv21[o++] = bufV.get()
+                        bufU.position(baseU + col); nv21[o++] = bufU.get()
                     }
                 }
                 yuv = nv21
