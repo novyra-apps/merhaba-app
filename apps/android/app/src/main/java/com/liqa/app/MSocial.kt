@@ -29,6 +29,27 @@ internal fun mergeThread(existing: List<MMessage>, incoming: List<MMessage>): Li
 internal fun shouldTranslate(m: MMessage, translated: Set<Long>, inFlight: Set<Long>): Boolean =
     !m.mine && m.kind == "text" && m.text.isNotBlank() && m.id !in translated && m.id !in inFlight
 
+/**
+ * The words for one call in the history: direction, then what happened. Pure apart from the string
+ * table, so the mapping is unit-tested.
+ */
+internal fun callDirectionText(mine: Boolean): String =
+    Str.s(if (mine) R.string.callhistory_outgoing else R.string.callhistory_incoming)
+
+internal fun callStatusText(status: String): String = when (status) {
+    "completed" -> Str.s(R.string.callhistory_completed)
+    "declined" -> Str.s(R.string.callhistory_declined)
+    "cancelled" -> Str.s(R.string.callhistory_cancelled)
+    else -> Str.s(R.string.callhistory_missed)
+}
+
+/** 65 -> "1:05", 8 -> "0:08". Pure. */
+internal fun callDurationText(seconds: Int): String {
+    val s = if (seconds < 0) 0 else seconds
+    // Latin digits, like every other number in the app, whatever the phone language is.
+    return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
+}
+
 /** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
 internal fun chatPreview(last: String, kind: String): String = when {
     last.isNotBlank() -> last
@@ -83,6 +104,15 @@ class MerhabaSocial(
     // ---- shared media (every photo and video exchanged with the open conversation)
     var sharedMedia by mutableStateOf<List<MChatMedia>>(emptyList()); private set
     var sharedMediaState by mutableStateOf<Load>(Load.Idle); private set
+
+    // ---- call history for the open conversation
+    var callLog by mutableStateOf<List<MCallLog>>(emptyList()); private set
+
+    /** Reads the calls exchanged with the open conversation, newest first. */
+    fun loadCallLog() {
+        val u = threadWith ?: return
+        bg({ it.chatCalls(u.id) }) { r -> handle(r, { callLog = it }, { Diag.event("call_log_fail:" + it.take(40)) }) }
+    }
 
     /** Reads the media list for the open conversation, newest first. */
     fun loadSharedMedia() {
@@ -321,7 +351,7 @@ class MerhabaSocial(
     }
 
     fun openThread(u: MPeer) {
-        Diag.event("thread_open"); threadWith = u; thread = emptyList()
+        Diag.event("thread_open"); threadWith = u; thread = emptyList(); callLog = emptyList()
         translations.clear(); translating.clear()
         refreshThread()
     }
@@ -347,7 +377,7 @@ class MerhabaSocial(
         }
     }
 
-    fun closeThread() { threadWith = null; thread = emptyList(); peerLastReadId = 0; peerOnline = false; peerLastSeenAt = null }
+    fun closeThread() { threadWith = null; thread = emptyList(); callLog = emptyList(); peerLastReadId = 0; peerOnline = false; peerLastSeenAt = null }
     /** One poll at a time is enough: a burst of them all ask for the same window. */
     private var lastPollAt = 0L
 

@@ -605,4 +605,12 @@
     <string name="socialscreens_009">Publish to posts</string>
     <string name="theme_001">Star album</string>
     <string name="blatshami_001">Find a partner</string>
+    <string name="callhistory_title">Call history</string>
+    <string name="callhistory_outgoing">Outgoing call</string>
+    <string name="callhistory_incoming">Incoming call</string>
+    <string name="callhistory_missed">Missed</string>
+    <string name="callhistory_declined">Declined</string>
+    <string name="callhistory_cancelled">Cancelled</string>
+    <string name="callhistory_completed">Ended</string>
+    <string name="callhistory_empty">No calls in this conversation yet.</string>
 </resources>

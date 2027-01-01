@@ -198,6 +198,47 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     return { ok: true, data: { deletedForBoth: true } };
   });
 
+  /**
+   * The calls between me and one friend, newest first: the call history inside the conversation.
+   * An invite is the ring; the session that followed it carries the duration. They are not linked by
+   * a column, so the session is matched by the pair and by starting within three minutes of the ring.
+   */
+  app.get<{ Params: { withId: string } }>('/v1/chats/:withId/calls', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    const other = req.params.withId;
+    if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
+    const rows = (await db.query(
+      `SELECT ci.id, ci.caller_id, ci.status, ci.created_at, s.started_at, s.ended_at
+         FROM call_invites ci
+         LEFT JOIN LATERAL (
+           SELECT started_at, ended_at FROM sessions
+            WHERE ((participant_one_id=ci.caller_id AND participant_two_id=ci.callee_id)
+                OR (participant_one_id=ci.callee_id AND participant_two_id=ci.caller_id))
+              AND started_at >= ci.created_at
+              AND started_at <= ci.created_at + interval '3 minutes'
+            ORDER BY started_at LIMIT 1
+         ) s ON true
+        WHERE (ci.caller_id=$1 AND ci.callee_id=$2) OR (ci.caller_id=$2 AND ci.callee_id=$1)
+        ORDER BY ci.created_at DESC LIMIT 100`,
+      [uid, other])).rows;
+    return {
+      ok: true,
+      data: {
+        calls: rows.map((r: any) => {
+          const status = r.started_at
+            ? 'completed'
+            : r.status === 'declined' ? 'declined'
+            : r.status === 'cancelled' ? 'cancelled'
+            : 'missed';
+          const durationSeconds = r.started_at && r.ended_at
+            ? Math.max(0, Math.round((new Date(r.ended_at).getTime() - new Date(r.started_at).getTime()) / 1000))
+            : 0;
+          return { id: r.id, mine: r.caller_id === uid, status, at: new Date(r.created_at).toISOString(), durationSeconds };
+        }),
+      },
+    };
+  });
+
   /** Every photo and video exchanged with one person, newest first: the shared media screen. */
   app.get<{ Params: { withId: string } }>('/v1/chats/:withId/media', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;

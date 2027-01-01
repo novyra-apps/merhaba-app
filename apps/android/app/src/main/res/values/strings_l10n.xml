@@ -605,4 +605,12 @@
     <string name="socialscreens_009">نشر في المنشورات</string>
     <string name="theme_001">ألبوم النجوم</string>
     <string name="blatshami_001">ابحث عن شريك</string>
+    <string name="callhistory_title">سجل المكالمات</string>
+    <string name="callhistory_outgoing">مكالمة صادرة</string>
+    <string name="callhistory_incoming">مكالمة واردة</string>
+    <string name="callhistory_missed">لم تُرد</string>
+    <string name="callhistory_declined">مرفوضة</string>
+    <string name="callhistory_cancelled">ملغاة</string>
+    <string name="callhistory_completed">انتهت</string>
+    <string name="callhistory_empty">ما في مكالمات بهالمحادثة بعد.</string>
 </resources>

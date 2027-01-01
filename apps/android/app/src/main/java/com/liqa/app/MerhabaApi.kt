@@ -60,6 +60,12 @@ data class MMessage(
 )
 /** One photo or video in a conversation, for the shared media screen. */
 data class MChatMedia(val id: Long, val mine: Boolean, val kind: String, val mime: String?, val size: Int, val at: String, val url: String)
+/**
+ * One call between me and a friend, for the history inside the conversation. [mine] says I rang;
+ * [status] is completed, missed, declined or cancelled; [durationSeconds] is 0 unless it completed.
+ */
+data class MCallLog(val id: String, val mine: Boolean, val status: String, val at: String, val durationSeconds: Int = 0)
+
 /** One poll of a conversation: the messages, how far the other side has read, and their presence. */
 data class MThread(val messages: List<MMessage>, val peerLastReadId: Long = 0, val peerOnline: Boolean = false, val peerLastSeenAt: String? = null)
 /** A friend call invite: ringing, accepted, declined, expired or cancelled. */
@@ -390,6 +396,15 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             val x = a.getJSONObject(i)
             MChatMedia(x.getLong("id"), x.getBoolean("mine"), x.getString("kind"), s(x, "mime"),
                 x.optInt("size", 0), x.getString("at"), x.getString("url"))
+        }
+    }
+
+    /** The calls between me and one friend, newest first: the call history inside the conversation. */
+    fun chatCalls(withId: String): Api<List<MCallLog>> = authed("GET", "/v1/chats/$withId/calls") { o ->
+        val a = o.getJSONObject("data").getJSONArray("calls")
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MCallLog(x.getString("id"), x.getBoolean("mine"), x.getString("status"), x.getString("at"), x.optInt("durationSeconds", 0))
         }
     }
 

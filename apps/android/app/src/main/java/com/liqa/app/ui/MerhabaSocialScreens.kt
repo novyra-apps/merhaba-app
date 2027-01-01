@@ -638,6 +638,8 @@ fun MerhabaThreadScreen(
     var playingVideo by remember { mutableStateOf<String?>(null) }
     // The shared media sheet: every photo and video exchanged in this conversation.
     var mediaOpen by remember { mutableStateOf(false) }
+    // The call history sheet: every call between the two of us.
+    var callsOpen by remember { mutableStateOf(false) }
     // The message a long press picked, waiting for "for everyone" or "for me".
     var deleteTarget by remember { mutableStateOf<com.liqa.app.MMessage?>(null) }
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -653,6 +655,7 @@ fun MerhabaThreadScreen(
     }
     playingVideo?.let { url -> InAppVideoDialog(url) { playingVideo = null } }
     LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
+    LaunchedEffect(with.id) { social.loadCallLog() }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
     BlatShamiTheme {
@@ -671,6 +674,9 @@ fun MerhabaThreadScreen(
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { Str.s(R.string.push_023) },
                         fontSize = 12.sp, color = bt.muted)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
+                }
+                IconButton(onClick = { callsOpen = true; social.loadCallLog() }) {
+                    Icon(MIcons.History, contentDescription = Str.s(R.string.callhistory_title), tint = bt.ink)
                 }
                 IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = Str.s(R.string.merhabasocials_043), tint = bt.ink) }
             }
@@ -831,6 +837,7 @@ fun MerhabaThreadScreen(
 
     if (giftOpen) GiftDialog(onPick = { e -> giftOpen = false; social.sendGiftInChat(e) }, onDismiss = { giftOpen = false })
     if (mediaOpen) SharedMediaScreen(social, with, onClose = { mediaOpen = false })
+    if (callsOpen) CallHistorySheet(social, with, onClose = { callsOpen = false })
 
     // Caption step after picking a photo or a video, exactly like publishing a post.
     pending?.let { pm ->
@@ -989,6 +996,66 @@ fun SharedMediaScreen(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
         val img = social.images[key]
         if (img != null) androidx.compose.ui.window.Dialog(onDismissRequest = { openImage = null }) {
             Image(img, contentDescription = null, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+        }
+    }
+}
+
+
+/**
+ * The calls between the two of us, newest first: direction, what happened, how long it lasted and
+ * when. Opened from the conversation header, so the history sits where the conversation is.
+ */
+@Composable
+fun CallHistorySheet(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
+    val bt = Blat.t
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BlatShamiTheme {
+            BlatCanvas(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink) }
+                        Column(Modifier.weight(1f)) {
+                            Text(Str.s(R.string.callhistory_title), style = MaterialTheme.typography.titleMedium, color = bt.ink)
+                            Text(with.displayName, fontSize = 12.sp, color = bt.muted)
+                        }
+                        Text("${social.callLog.size}", fontSize = 13.sp, color = bt.muted)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (social.callLog.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(Str.s(R.string.callhistory_empty), color = bt.muted, fontSize = 15.sp)
+                        }
+                    } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(social.callLog, key = { it.id }) { c ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bt.card2)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Call,
+                                    contentDescription = null,
+                                    tint = if (c.status == "completed") bt.primary else bt.muted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(callDirectionText(c.mine), fontSize = 14.sp, color = bt.ink)
+                                    Text(
+                                        callStatusText(c.status) +
+                                            if (c.durationSeconds > 0) " · " + callDurationText(c.durationSeconds) else "",
+                                        fontSize = 12.sp, color = bt.muted,
+                                    )
+                                }
+                                Text(fmtClock(c.at), fontSize = 11.sp, color = bt.muted)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

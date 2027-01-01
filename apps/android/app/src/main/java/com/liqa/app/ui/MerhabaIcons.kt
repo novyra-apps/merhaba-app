@@ -182,4 +182,18 @@ object MIcons {
             moveTo(4f, 12.5f); lineToRelative(5.5f, 5.5f); lineTo(20f, 6f)
         }.build()
     }
+
+    /** A clock: the call history inside a conversation. */
+    val History: ImageVector by lazy {
+        builder().path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 3.2f)
+            curveTo(7.1f, 3.2f, 3.2f, 7.1f, 3.2f, 12f)
+            curveTo(3.2f, 16.9f, 7.1f, 20.8f, 12f, 20.8f)
+            curveTo(16.9f, 20.8f, 20.8f, 16.9f, 20.8f, 12f)
+            curveTo(20.8f, 7.1f, 16.9f, 3.2f, 12f, 3.2f)
+            close()
+        }.path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 7f); lineTo(12f, 12.3f); lineTo(15.6f, 14.4f)
+        }.build()
+    }
 }
