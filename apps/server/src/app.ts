@@ -121,9 +121,11 @@ export function buildApp(cfg: Config, deps?: Deps) {
     };
     app.post('/v1/dev/code', async (req, reply) => {
       if (!mayMint(req)) return reply.status(401).send({ ok: false, error: { code: 'unauthorized', message: 'Not allowed' } });
-      // One live code at a time: minting a new one spends the old, so a message that went astray can
-      // never leave a second way in.
-      await deps.db.query('UPDATE dev_login_codes SET used_at=now() WHERE used_at IS NULL');
+      // Two codes may be live at once, one per test account: minting keeps the newest old one and
+      // spends the rest, so a message that went astray can never leave a third way in.
+      await deps.db.query(`UPDATE dev_login_codes SET used_at=now() WHERE used_at IS NULL AND expires_at > now()
+        AND id NOT IN (SELECT id FROM dev_login_codes WHERE used_at IS NULL AND expires_at > now()
+                       ORDER BY created_at DESC LIMIT 1)`);
       // A code for the second test account carries a B in front, so the token route knows whose
       // session it is without a schema change. Both are still one code, six digits, one hour.
       const forB = String(req.headers['x-dev-account'] || '').toLowerCase() === 'b';
