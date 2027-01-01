@@ -83,7 +83,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("خطوة ${step + 1} من ${steps.size}: ${steps[step]}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text(Str.f(R.string.fmt_step_of, step + 1, steps.size, steps[step]), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             Spacer(Modifier.height(18.dp))
 
             when (step) {
@@ -111,7 +111,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     }
                     if (day != null && month != null && year != null) {
                         Spacer(Modifier.height(12.dp))
-                        Text("عمرك: ${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - year!!} سنة", color = MerhabaPrimary, fontWeight = FontWeight.Bold)
+                        Text(Str.f(R.string.fmt_your_age, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - year!!), color = MerhabaPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
                 2 -> {
@@ -179,7 +179,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                         Spacer(Modifier.height(6.dp))
                     }
                     Text(
-                        if (interests.size < MIN_INTERESTS) "باقي ${MIN_INTERESTS - interests.size} على الأقل." else "اخترت ${interests.size}.",
+                        if (interests.size < MIN_INTERESTS) Str.f(R.string.fmt_interests_left, MIN_INTERESTS - interests.size) else Str.f(R.string.fmt_interests_picked, interests.size),
                         fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     )
                 }

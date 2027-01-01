@@ -135,7 +135,7 @@ private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
 /** Edit profile. Sends only what is valid; the server re-validates everything. */
 @Composable
 fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, onSave: (JSONObject) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: (() -> Unit)? = null, onInterests: (List<String>) -> Unit = {}, onSettings: (() -> Unit)? = null, onUploadPhoto: ((ByteArray) -> Unit)? = null) {
-    var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString("، ") ?: "") }
+    var interests by remember { mutableStateOf(profile.prefs?.interests?.joinToString(Str.s(R.string.list_sep)) ?: "") }
     var name by remember { mutableStateOf(profile.displayName) }
     var bio by remember { mutableStateOf(profile.bio ?: "") }
     var country by remember { mutableStateOf(profile.country ?: "") }
@@ -186,7 +186,7 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaPrimary) }
                         profile.gender?.let { MerhabaBadge(genderName(it), MerhabaCard) }
-                        profile.birthYear?.let { y -> (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - y).takeIf { it in 18..120 }?.let { MerhabaBadge("$it سنة", MerhabaCard) } }
+                        profile.birthYear?.let { y -> (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - y).takeIf { it in 18..120 }?.let { MerhabaBadge(Str.f(R.string.fmt_years, it), MerhabaCard) } }
                     }
                 }
             }

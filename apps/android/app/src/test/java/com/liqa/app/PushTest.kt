@@ -2,7 +2,12 @@ package com.liqa.app
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class PushTest {
     @Test fun pushIsOffWithoutAnApiKey() { assertFalse(Push.configured("")); assertFalse(Push.configured("  ")); assertTrue(Push.configured("k")) }
     @Test fun channelMatchesTheServer() {

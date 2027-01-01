@@ -93,7 +93,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val r = m.claimDaily()
             mainHandler.post {
                 when (r) {
-                    is Api.Ok -> { coins = r.value.coins; store.coins = r.value.coins; statusMessage = "انضافت ${r.value.dailyAmount} عملة لرصيدك." }
+                    is Api.Ok -> { coins = r.value.coins; store.coins = r.value.coins; statusMessage = Str.f(R.string.fmt_coins_added, r.value.dailyAmount) }
                     is Api.Err -> statusMessage = if (r.status == 429 || r.error == "claim_too_early") Str.s(R.string.appviewmodel_009) else Str.s(R.string.appviewmodel_010)
                 }
                 coinsClaiming = false

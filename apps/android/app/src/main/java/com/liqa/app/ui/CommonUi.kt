@@ -27,8 +27,8 @@ import com.liqa.app.Str
 import com.liqa.app.R
 
 fun genderName(g: String) = when (g) { "male" -> Str.s(R.string.peerinfo_001); "female" -> Str.s(R.string.peerinfo_002); else -> Str.s(R.string.commonui_001) }
-fun countryName(code: String?) = if (code.isNullOrBlank()) Str.s(R.string.commonui_002) else java.util.Locale("", code).getDisplayCountry(java.util.Locale("ar")).ifBlank { code }
-fun userLine(u: PublicUser) = listOf(genderName(u.gender), if (u.age > 0) "${u.age} سنة" else null, countryName(u.country)).filterNotNull().joinToString(" · ")
+fun countryName(code: String?) = if (code.isNullOrBlank()) Str.s(R.string.commonui_002) else java.util.Locale("", code).getDisplayCountry(Str.locale()).ifBlank { code }
+fun userLine(u: PublicUser) = listOf(genderName(u.gender), if (u.age > 0) Str.f(R.string.fmt_years, u.age) else null, countryName(u.country)).filterNotNull().joinToString(" · ")
 
 @Composable
 fun Avatar(name: String, image: ImageBitmap?, size: Dp = 44.dp) {

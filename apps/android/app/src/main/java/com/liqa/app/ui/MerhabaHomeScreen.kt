@@ -263,7 +263,7 @@ private fun OnlineBadge(online: Int, t: com.liqa.app.ui.theme.BlatPalette) {
     ) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF39D353).copy(alpha = alpha)))
         Spacer(Modifier.width(7.dp))
-        Text("$online متصل الآن", style = BlatType.small, color = Color.White)
+        Text(Str.f(R.string.fmt_online_now, online), style = BlatType.small, color = Color.White)
     }
 }
 

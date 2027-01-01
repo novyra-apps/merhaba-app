@@ -41,7 +41,7 @@ fun MerhabaFriendsScreen(
                 Spacer(Modifier.height(12.dp))
                 val requests = data.incoming.size + data.outgoing.size
                 MerhabaSubTabs(
-                    listOf("الأصدقاء (${data.friends.size})", "الطلبات ($requests)"),
+                    listOf(Str.f(R.string.fmt_friends_tab, data.friends.size), Str.f(R.string.fmt_requests_tab, requests)),
                     tab,
                 ) { tab = it }
                 Spacer(Modifier.height(12.dp))
@@ -64,7 +64,7 @@ fun MerhabaFriendsScreen(
                                 Str.s(R.string.merhabafriends_008))
                         }
                         if (data.incoming.isNotEmpty()) {
-                            item { MerhabaSectionTitle("واردة (${data.incoming.size})") }
+                            item { MerhabaSectionTitle(Str.f(R.string.fmt_incoming, data.incoming.size)) }
                             items(data.incoming) { p ->
                                 FriendCard(p, badge = null, onOpen = { onOpenProfile(p) }) {
                                     IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = Str.s(R.string.push_025), tint = MerhabaPrimary) }
@@ -73,7 +73,7 @@ fun MerhabaFriendsScreen(
                             }
                         }
                         if (data.outgoing.isNotEmpty()) {
-                            item { MerhabaSectionTitle("مرسلة (${data.outgoing.size})") }
+                            item { MerhabaSectionTitle(Str.f(R.string.fmt_outgoing, data.outgoing.size)) }
                             items(data.outgoing) { p ->
                                 FriendCard(p, badge = { MerhabaBadge(Str.s(R.string.merhabafriends_009), MerhabaMuted) }, onOpen = { onOpenProfile(p) }) {
                                     TextButton(onClick = { onRemove(p) }) { Text(Str.s(R.string.callui_050), color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -2,8 +2,13 @@ package com.liqa.app
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The words and the chat list line of the notification batch. Pure logic, no device. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class NoticeBatchTest {
     @Test fun everyNoticeTypeHasItsOwnArabicText() {
         assertEquals("رسالة جديدة", Push.textFor("message").first)

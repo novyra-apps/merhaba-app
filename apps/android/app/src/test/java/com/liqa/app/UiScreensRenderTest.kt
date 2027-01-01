@@ -42,7 +42,7 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class UiScreensRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

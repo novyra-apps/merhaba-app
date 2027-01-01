@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Layout/behaviour with fixture data on Robolectric. Not a phone. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class MerhabaAuthRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

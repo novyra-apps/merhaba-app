@@ -67,9 +67,9 @@ fun filterSummary(f: MatchFilters): String {
     if (f.gender != "any") parts += genderLabel(f.gender)
     if (f.region != "world") parts += regionLabel(f.region)
     if (f.localOnly) parts += Str.s(R.string.matchingui_004)
-    if (f.countriesInclude.isNotEmpty()) parts += "دول مفضلة: ${f.countriesInclude.size}"
-    if (f.countriesExclude.isNotEmpty()) parts += "دول مستبعدة: ${f.countriesExclude.size}"
-    if (f.languages.isNotEmpty()) parts += Str.s(R.string.matchingui_005) + f.languages.joinToString("، ") { LocaleInference.languageName(it) }
+    if (f.countriesInclude.isNotEmpty()) parts += Str.f(R.string.fmt_country_picks, f.countriesInclude.size)
+    if (f.countriesExclude.isNotEmpty()) parts += Str.f(R.string.fmt_country_skips, f.countriesExclude.size)
+    if (f.languages.isNotEmpty()) parts += Str.s(R.string.matchingui_005) + f.languages.joinToString(Str.s(R.string.list_sep)) { LocaleInference.languageName(it) }
     return parts.joinToString(" · ")
 }
 

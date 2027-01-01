@@ -104,7 +104,7 @@ fun HomeScreen(vm: AppViewModel) {
                     text = { Text(Str.s(R.string.merhabasocials_019)) },
                     confirmButton = { TextButton(onClick = { social.reportPost(p, "user_report"); reportTarget = null }) { Text(Str.s(R.string.callui_018)) } },
                     dismissButton = { TextButton(onClick = { reportTarget = null }) { Text(Str.s(R.string.callui_050)) } }) }
-                blockTarget?.let { p -> AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text("حظر ${p.owner?.displayName ?: "المستخدم"}؟") },
+                blockTarget?.let { p -> AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text(Str.f(R.string.fmt_block_ask, p.owner?.displayName ?: Str.s(R.string.fmt_user_word))) },
                     text = { Text(Str.s(R.string.merhabasocials_020)) },
                     confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text(Str.s(R.string.callui_046)) } },
                     dismissButton = { TextButton(onClick = { blockTarget = null }) { Text(Str.s(R.string.callui_050)) } }) }

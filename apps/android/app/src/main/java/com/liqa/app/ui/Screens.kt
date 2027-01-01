@@ -420,7 +420,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
         AlertDialog(
             onDismissRequest = { vm.rejectIncomingFriendRequest() },
             title = { Text(Str.s(R.string.screens_011)) },
-            text = { Text("أرسل لك ${vm.peerName.ifBlank { "الطرف الآخر" }} طلب صداقة. هل توافق؟") },
+            text = { Text(Str.f(R.string.fmt_friend_request, vm.peerName.ifBlank { Str.s(R.string.fmt_other_side) })) },
             confirmButton = { TextButton(onClick = { vm.acceptIncomingFriendRequest() }) { Text(Str.s(R.string.push_025)) } },
             dismissButton = { TextButton(onClick = { vm.rejectIncomingFriendRequest() }) { Text(Str.s(R.string.declinecallrec_001)) } }
         )

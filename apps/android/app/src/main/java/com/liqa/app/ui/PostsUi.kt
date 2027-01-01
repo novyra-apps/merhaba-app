@@ -85,7 +85,7 @@ fun PostCard(
                     if (p.mine) DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_026)) }, onClick = { menu = false; onDelete(p) })
                     else {
                         DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_027)) }, onClick = { menu = false; onReport(p) })
-                        DropdownMenuItem(text = { Text("حظر ${o?.displayName ?: "المستخدم"}") }, onClick = { menu = false; onBlock(p) })
+                        DropdownMenuItem(text = { Text(Str.f(R.string.fmt_block, o?.displayName ?: Str.s(R.string.fmt_user_word))) }, onClick = { menu = false; onBlock(p) })
                     }
                 }
             }
@@ -110,7 +110,7 @@ fun PostCard(
                 Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, Str.s(R.string.merhabasocials_028), tint = if (p.likedByMe) LiqaAccent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp)); Text("${p.likes}")
             }
-            TextButton(onClick = { onComments(p) }) { Text("${p.comments} تعليق") }
+            TextButton(onClick = { onComments(p) }) { Text(Str.f(R.string.fmt_comments_count, p.comments)) }
         }
     }
 }

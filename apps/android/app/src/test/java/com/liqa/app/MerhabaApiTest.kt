@@ -7,9 +7,14 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.util.concurrent.Executor
 
 /** MerhabaApi and MerhabaAuthModel against a scripted local HTTP server that follows docs/API-phase03.md. Not the real server, not a phone. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class MerhabaApiTest {
     private val log = java.util.Collections.synchronizedList(mutableListOf<String>())
     private var accessOk = "A1"            // the only access token the fake accepts

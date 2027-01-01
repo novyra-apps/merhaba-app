@@ -218,8 +218,8 @@ fun relTime(iso: String): String {
     val m = (System.currentTimeMillis() - t) / 60000
     return when {
         m < 1 -> Str.s(R.string.merhabakit_001)
-        m < 60 -> "قبل $m د"
-        m < 60 * 24 -> "قبل ${m / 60} س"
+        m < 60 -> Str.f(R.string.fmt_before_min, m)
+        m < 60 * 24 -> Str.f(R.string.fmt_before_hour, m / 60)
         m < 60 * 48 -> Str.s(R.string.merhabakit_002)
         else -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(t))
     }
@@ -288,10 +288,10 @@ fun MerhabaIconTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
     }
 }
 
-/** The one letter an avatar shows when there is no photo: the first letter of the name, or "؟". */
+/** The one letter an avatar shows when there is no photo: the first letter of the name, or Str.s(R.string.word_qmark). */
 fun avatarInitial(name: String): String {
     val first = name.trim().firstOrNull { it.isLetterOrDigit() }
-    return if (first == null) "؟" else first.uppercase()
+    return if (first == null) Str.s(R.string.word_qmark) else first.uppercase()
 }
 
 /** Avatar with a thin emerald-gold gradient ring. */

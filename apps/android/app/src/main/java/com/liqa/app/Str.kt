@@ -17,4 +17,7 @@ object Str {
     fun s(@StringRes id: Int): String = ctx?.getString(id) ?: ""
 
     fun f(@StringRes id: Int, vararg args: Any): String = ctx?.getString(id, *args) ?: ""
+
+    /** The language the app is showing, so a name from the platform (a country, a language) matches it. */
+    fun locale(): java.util.Locale = ctx?.resources?.configuration?.locales?.get(0) ?: java.util.Locale("ar")
 }

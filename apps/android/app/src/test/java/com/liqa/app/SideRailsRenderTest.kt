@@ -26,7 +26,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w393dp-h669dp-xxhdpi")
+@Config(sdk = [33], qualifiers = "ar-rEG-w393dp-h669dp-xxhdpi")
 class SideRailsRenderTest {
     @get:Rule val rule = createComposeRule()
 

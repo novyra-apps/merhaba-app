@@ -3,7 +3,12 @@ package com.liqa.app
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class MerhabaSignalingTest {
     @Test fun parsesMerhabaMatched() {
         val m = SignalingClient.Matched.parse(JSONObject("""{"type":"matched","session":"s-1","initiator":true,"peer":{"id":"u-2","displayName":"Sara","country":"DE","gender":null}}"""))

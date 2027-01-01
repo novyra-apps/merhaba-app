@@ -108,7 +108,7 @@ val ReportReasons = listOf(Str.s(R.string.merhabaapi_001), Str.s(R.string.merhab
 fun callOverlayTitle(phase: CallPhase, peerName: String): String? = when (phase) {
     CallPhase.Connected -> null
     CallPhase.PeerLeft -> Str.s(R.string.callui_002)
-    CallPhase.Connecting -> "جارِ الاتصال بـ ${peerName.ifBlank { "الطرف الآخر" }}..."
+    CallPhase.Connecting -> Str.f(R.string.fmt_calling, peerName.ifBlank { Str.s(R.string.fmt_other_side) })
     CallPhase.Idle -> Str.s(R.string.callui_003)
 }
 
@@ -129,7 +129,7 @@ fun callOverlayHint(phase: CallPhase, slow: Boolean): String? = when {
 fun peerHeadline(peer: PeerInfo, fallbackName: String, spoken: Boolean = false): String {
     val name = peer.name.ifBlank { fallbackName.ifBlank { Str.s(R.string.appviewmodel_016) } }
     val parts = mutableListOf<String>()
-    if (peer.age > 0) parts += "${peer.age} سنة"
+    if (peer.age > 0) parts += Str.f(R.string.fmt_years, peer.age)
     when (peer.gender) {
         "female" -> parts += if (spoken) Str.s(R.string.peerinfo_002) else "\u2640"
         "male" -> parts += if (spoken) Str.s(R.string.peerinfo_001) else "\u2642"
@@ -841,7 +841,7 @@ fun PeerProfileCard(
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 peer.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
-                if (peer.age > 0) MerhabaBadge("${peer.age} سنة", MerhabaCard)
+                if (peer.age > 0) MerhabaBadge(Str.f(R.string.fmt_years, peer.age), MerhabaCard)
                 peer.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
             }
             if (peer.interests.isNotEmpty()) {
@@ -895,7 +895,7 @@ fun MoreDialog(peerName: String, onReport: () -> Unit, onBlock: () -> Unit, onDi
 fun ReportDialog(peerName: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إبلاغ عن ${peerName.ifBlank { "هذا الشخص" }}") },
+        title = { Text(Str.f(R.string.fmt_report_person, peerName.ifBlank { Str.s(R.string.fmt_this_person) })) },
         text = {
             Column {
                 Text(
@@ -919,7 +919,7 @@ fun ReportDialog(peerName: String, onPick: (String) -> Unit, onDismiss: () -> Un
 fun BlockDialog(peerName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("حظر ${peerName.ifBlank { "هذا الشخص" }}؟") },
+        title = { Text(Str.f(R.string.fmt_block_ask, peerName.ifBlank { Str.s(R.string.fmt_this_person) })) },
         text = {
             Text(
                 Str.s(R.string.callui_051),

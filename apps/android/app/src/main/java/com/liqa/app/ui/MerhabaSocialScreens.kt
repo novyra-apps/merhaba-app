@@ -143,7 +143,7 @@ private fun openMedia(c: android.content.Context, url: String?) {
 
 private fun sizeLabel(bytes: Int): String = if (bytes >= 1_000_000) {
     String.format(java.util.Locale.ROOT, Str.s(R.string.merhabasocials_003), bytes / 1_000_000.0)
-} else "${bytes / 1024} كيلو"
+} else Str.f(R.string.fmt_media_kb, bytes / 1024)
 
 private fun peerLine(p: MPeer): String =
     listOfNotNull(genderWord(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { Str.s(R.string.merhabasocials_004) }
@@ -312,7 +312,7 @@ fun MerhabaPostsScreen(
             dismissButton = { TextButton(onClick = { reportTarget = null }) { Text(Str.s(R.string.callui_050)) } })
     }
     blockTarget?.let { p ->
-        AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text("حظر ${p.owner?.displayName ?: "المستخدم"}؟") },
+        AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text(Str.f(R.string.fmt_block_ask, p.owner?.displayName ?: Str.s(R.string.fmt_user_word))) },
             text = { Text(Str.s(R.string.merhabasocials_020)) },
             confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text(Str.s(R.string.callui_046)) } },
             dismissButton = { TextButton(onClick = { blockTarget = null }) { Text(Str.s(R.string.callui_050)) } })
@@ -369,7 +369,7 @@ private fun PostCard(
                     }
                     else {
                         DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_027)) }, onClick = { menu = false; onReport() })
-                        DropdownMenuItem(text = { Text("حظر ${o?.displayName ?: "المستخدم"}") }, onClick = { menu = false; onBlock() })
+                        DropdownMenuItem(text = { Text(Str.f(R.string.fmt_block, o?.displayName ?: Str.s(R.string.fmt_user_word))) }, onClick = { menu = false; onBlock() })
                     }
                 }
             }
@@ -638,9 +638,9 @@ fun lastSeenLabel(iso: String?, now: Long = System.currentTimeMillis()): String 
     val mins = ((now - t) / 60_000L).coerceAtLeast(0)
     return when {
         mins < 1 -> Str.s(R.string.merhabasocials_046)
-        mins < 60 -> "آخر ظهور قبل $mins د"
-        mins < 1440 -> "آخر ظهور قبل ${mins / 60} س"
-        else -> "آخر ظهور قبل ${mins / 1440} ي"
+        mins < 60 -> Str.f(R.string.fmt_lastseen_min, mins)
+        mins < 1440 -> Str.f(R.string.fmt_lastseen_hour, mins / 60)
+        else -> Str.f(R.string.fmt_lastseen_day, mins / 1440)
     }
 }
 
@@ -1105,7 +1105,7 @@ fun CallHistorySheet(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
             BlatCanvas(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink) }
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.word_back), tint = bt.ink) }
                         Column(Modifier.weight(1f)) {
                             Text(Str.s(R.string.callhistory_title), style = MaterialTheme.typography.titleMedium, color = bt.ink)
                             Text(with.displayName, fontSize = 12.sp, color = bt.muted)

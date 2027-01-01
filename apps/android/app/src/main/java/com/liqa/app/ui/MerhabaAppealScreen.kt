@@ -25,8 +25,8 @@ fun MerhabaAppealScreen(state: MState.Restricted, error: String?, onAppeal: (san
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
             if (s != null) {
-                Text("السبب: ${s.reason}")
-                if (s.expiresAt != null) Text("ينتهي: ${s.expiresAt.take(16).replace('T', ' ')}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.f(R.string.fmt_appeal_reason, s.reason))
+                if (s.expiresAt != null) Text(Str.f(R.string.fmt_appeal_expires, s.expiresAt.take(16).replace('T', ' ')), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else Text(Str.s(R.string.merhabaappeals_002))
         }
         Spacer(Modifier.height(16.dp))

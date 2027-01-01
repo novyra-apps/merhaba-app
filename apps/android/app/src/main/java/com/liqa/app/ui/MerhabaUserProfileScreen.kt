@@ -117,7 +117,7 @@ fun MerhabaUserProfileScreen(
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             v.gender?.let { g -> genderWord(g).takeIf { it.isNotEmpty() }?.let { MerhabaBadge(it, MerhabaPrimary) } }
-                            v.age?.takeIf { it > 0 }?.let { MerhabaBadge("$it سنة", MerhabaCard) }
+                            v.age?.takeIf { it > 0 }?.let { MerhabaBadge(Str.f(R.string.fmt_years, it), MerhabaCard) }
                             v.country?.takeIf { it.isNotBlank() }?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
                         }
                         if (!v.bio.isNullOrBlank()) {
@@ -131,7 +131,7 @@ fun MerhabaUserProfileScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             listOfNotNull(
-                                "${v.postsCount} منشور",
+                                Str.f(R.string.fmt_posts_count, v.postsCount),
                                 v.joinedAt?.take(10)?.let { Str.s(R.string.merhabauserpro_002) + it },
                             ).joinToString(" · "),
                             fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.6f),
@@ -216,7 +216,7 @@ fun MerhabaUserProfileScreen(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                MerhabaSectionTitle("منشوراته (${v.postsCount})")
+                MerhabaSectionTitle(Str.f(R.string.fmt_his_posts, v.postsCount))
                 Spacer(Modifier.height(8.dp))
 
                 val posts = initialPosts ?: social.profilePosts
@@ -266,7 +266,7 @@ fun MerhabaUserProfileScreen(
     if (confirmBlock && v != null) {
         AlertDialog(
             onDismissRequest = { confirmBlock = false },
-            title = { Text("حظر ${v.displayName.ifBlank { "هذا الشخص" }}؟") },
+            title = { Text(Str.f(R.string.fmt_block_ask, v.displayName.ifBlank { Str.s(R.string.fmt_this_person) })) },
             text = { Text(Str.s(R.string.merhabauserpro_009)) },
             confirmButton = {
                 TextButton(onClick = {

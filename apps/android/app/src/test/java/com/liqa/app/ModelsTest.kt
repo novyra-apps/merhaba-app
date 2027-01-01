@@ -2,8 +2,13 @@ package com.liqa.app
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.util.Locale
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class ModelsTest {
     private val now = AgeRules.Ymd(2026, 11, 28)
     @Test fun ageBoundaries() {

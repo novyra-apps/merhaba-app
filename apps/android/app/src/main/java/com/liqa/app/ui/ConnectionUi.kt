@@ -57,9 +57,9 @@ fun searchTitle(s: ConnState): String = when {
 
 fun searchHint(s: ConnState): String = when {
     s.reconnecting ->
-        "انقطع الاتصال. نعيد المحاولة لحالنا (محاولة ${s.reconnectAttempt}) — ما تحتاج تعمل شي."
+        Str.f(R.string.fmt_reconnecting, s.reconnectAttempt)
     s.phase == ConnPhase.Waking ->
-        "الخادم التجريبي المجاني ينام عند عدم الاستخدام، وقد يحتاج حتى دقيقة ليستيقظ. نعيد المحاولة تلقائياً (${s.attempt} من ${s.maxAttempts})."
+        Str.f(R.string.fmt_waking, s.attempt, s.maxAttempts)
     s.phase == ConnPhase.Connecting -> Str.s(R.string.connectionui_006)
     s.phase == ConnPhase.Queued -> Str.s(R.string.connectionui_007)
     s.phase == ConnPhase.Searching -> Str.s(R.string.connectionui_008)

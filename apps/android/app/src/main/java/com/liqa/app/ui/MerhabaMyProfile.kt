@@ -70,7 +70,7 @@ fun MerhabaMyProfileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     profile.country?.let { MerhabaBadge(flagEmoji(it) + " " + countryName(it), MerhabaCard) }
                     profile.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
-                    profile.birthYear?.let { MerhabaBadge("${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it} سنة", MerhabaCard) }
+                    profile.birthYear?.let { MerhabaBadge(Str.f(R.string.fmt_years, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it), MerhabaCard) }
                 }
                 profile.bio?.takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(10.dp))

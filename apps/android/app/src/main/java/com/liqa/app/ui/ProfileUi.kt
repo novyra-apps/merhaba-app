@@ -42,7 +42,7 @@ fun ProfileForm(
     var month by remember { mutableStateOf(b?.m?.toString() ?: "") }
     var year by remember { mutableStateOf(b?.y?.toString() ?: "") }
     var gender by remember { mutableStateOf(initialGender.takeIf { it == "male" || it == "female" } ?: "") }
-    var interests by remember { mutableStateOf(initialInterests.joinToString("، ")) }
+    var interests by remember { mutableStateOf(initialInterests.joinToString(Str.s(R.string.list_sep))) }
     var country by remember { mutableStateOf(initialCountry) }
     var countrySource by remember { mutableStateOf(initialCountrySource) }
     var language by remember { mutableStateOf(initialLanguage) }
@@ -86,7 +86,7 @@ fun ProfileForm(
 
         if (error != null) Text(error, color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
         Button(
-            onClick = { onSubmit(name.trim(), birth, gender, interests.split("،", ",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(12), country, countrySource, language, languageSource) },
+            onClick = { onSubmit(name.trim(), birth, gender, interests.split(Str.s(R.string.list_sep_nospace), ",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(12), country, countrySource, language, languageSource) },
             enabled = ready, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
         ) { Text(if (saving) Str.s(R.string.profileui_008) else submitLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
     }
@@ -119,12 +119,12 @@ fun ProfileView(
             TextButton(onClick = onPickPhoto) { Text(Str.s(R.string.profileui_009)) }
             Text(me?.displayName ?: localName, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             if (me != null) {
-                Text("${genderName(me.gender)} · ${me.age} سنة · ${countryName(me.country)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.f(R.string.fmt_profile_line, genderName(me.gender), Str.f(R.string.fmt_years, me.age), countryName(me.country)), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SectionCard {
                     Text(Str.s(R.string.merhabaauthui_025), fontWeight = FontWeight.SemiBold)
-                    Text(if (me.interests.isEmpty()) Str.s(R.string.profileui_010) else me.interests.joinToString("، "), fontSize = 14.sp)
+                    Text(if (me.interests.isEmpty()) Str.s(R.string.profileui_010) else me.interests.joinToString(Str.s(R.string.list_sep)), fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("البلد: ${countryName(me.country)}", fontSize = 14.sp); InferredNote(me.countrySource)
+                    Text(Str.f(R.string.fmt_country_line, countryName(me.country)), fontSize = 14.sp); InferredNote(me.countrySource)
                     Spacer(Modifier.height(4.dp))
                     Text(Str.s(R.string.profileui_006) + (me.language?.let { LocaleInference.languageName(it) } ?: Str.s(R.string.profileui_007)), fontSize = 14.sp); InferredNote(me.languageSource)
                 }
@@ -191,10 +191,10 @@ fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBi
 fun noticeText(n: Notice): String {
     val who = n.actor?.displayName ?: Str.s(R.string.merhabasocials_004)
     return when (n.kind) {
-        "friend_request" -> "$who أرسل لك طلب صداقة"
-        "friend_accepted" -> "$who قبل طلب الصداقة"
-        "like" -> "$who أعجبه منشورك"
-        "comment" -> "$who علّق على منشورك"
+        "friend_request" -> Str.f(R.string.fmt_notice_friend_request, who)
+        "friend_accepted" -> Str.f(R.string.fmt_notice_friend_accept, who)
+        "like" -> Str.f(R.string.fmt_notice_like, who)
+        "comment" -> Str.f(R.string.fmt_notice_comment, who)
         else -> Str.s(R.string.profileui_023)
     }
 }
