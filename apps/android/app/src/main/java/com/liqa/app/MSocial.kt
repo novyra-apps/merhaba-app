@@ -405,13 +405,25 @@ class MerhabaSocial(
      * server's own copy when the answer lands. A send that fails takes the bubble away and says so,
      * so the thread never shows a message the other side did not get.
      */
+    /** The message the composer is answering, if any. Cleared on send or when the user cancels it. */
+    var replyTarget by mutableStateOf<MMessage?>(null); private set
+
+    fun startReply(m: MMessage) { replyTarget = m }
+
+    fun cancelReply() { replyTarget = null }
+
     fun send(text: String) {
         val u = threadWith ?: return
         if (text.isBlank()) return
         val body = text.trim()
+        val quoted = replyTarget
         val tempId = -System.nanoTime()
-        thread = thread + MMessage(tempId, true, body, java.time.Instant.now().toString())
-        bg({ it.sendMessage(u.id, body) }) { r ->
+        thread = thread + MMessage(
+            tempId, true, body, java.time.Instant.now().toString(),
+            replyToId = quoted?.id, replyText = quoted?.text, replyMine = quoted?.mine ?: false, replyKind = quoted?.kind,
+        )
+        replyTarget = null
+        bg({ it.sendMessage(u.id, body, quoted?.id) }) { r ->
             when (r) {
                 is Api.Ok -> { Diag.event("send_ok"); refreshThread(force = true); refreshChats() }
                 is Api.Err -> {

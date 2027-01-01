@@ -613,4 +613,8 @@
     <string name="callhistory_cancelled">ملغاة</string>
     <string name="callhistory_completed">انتهت</string>
     <string name="callhistory_empty">ما في مكالمات بهالمحادثة بعد.</string>
+    <string name="chatreply_reply">رد</string>
+    <string name="chatreply_you">أنت</string>
+    <string name="chatreply_deleted">رسالة محذوفة</string>
+    <string name="chatreply_cancel">إلغاء الرد</string>
 </resources>

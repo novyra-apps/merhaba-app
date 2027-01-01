@@ -57,6 +57,11 @@ data class MMessage(
     val mediaUrl: String? = null, val mediaMime: String? = null, val mediaSize: Int? = null,
     /** Taken back by its sender: the line stays, the words and the media are gone. */
     val deleted: Boolean = false,
+    /** The message this one answers, if it is a reply: id, whose it is, and the words to quote. */
+    val replyToId: Long? = null,
+    val replyText: String? = null,
+    val replyMine: Boolean = false,
+    val replyKind: String? = null,
 )
 /** One photo or video in a conversation, for the shared media screen. */
 data class MChatMedia(val id: Long, val mine: Boolean, val kind: String, val mime: String?, val size: Int, val at: String, val url: String)
@@ -374,16 +379,23 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         MThread(
             (0 until a.length()).map { i ->
                 val x = a.getJSONObject(i)
+                val q = x.optJSONObject("replyTo")
                 MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at"),
                     x.optString("kind").ifBlank { "text" }, s(x, "gift"), s(x, "mediaUrl"), s(x, "mediaMime"),
-                    if (x.isNull("mediaSize")) null else x.optInt("mediaSize"), x.optBoolean("deleted", false))
+                    if (x.isNull("mediaSize")) null else x.optInt("mediaSize"), x.optBoolean("deleted", false),
+                    q?.optLong("id"), if (q == null) null else q.optString("text"),
+                    q?.optBoolean("mine", false) ?: false, if (q == null) null else q.optString("kind"))
             },
             d.optLong("peerLastReadId", 0),
             d.optBoolean("peerOnline", false),
             s(d, "peerLastSeenAt"),
         )
     }
-    fun sendMessage(withId: String, text: String): Api<Boolean> = authed("POST", "/v1/chats/$withId/messages", JSONObject().put("text", text)) { true }
+    fun sendMessage(withId: String, text: String, replyTo: Long? = null): Api<Boolean> {
+        val body = JSONObject().put("text", text)
+        if (replyTo != null) body.put("replyTo", replyTo)
+        return authed("POST", "/v1/chats/$withId/messages", body) { true }
+    }
 
     /** Deletes a message for both sides (the sender, inside the window) or only for me. */
     fun deleteMessage(withId: String, mid: Long, forEveryone: Boolean): Api<Boolean> =

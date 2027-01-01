@@ -97,10 +97,13 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
     const after = /^\d+$/.test(req.query.after ?? '') ? BigInt(req.query.after!) : 0n;
     const rows = (await db.query(
-      `SELECT id, sender_id, text, created_at, kind, gift, media_mime, media_size, deleted_at FROM chat_messages m
-       WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) AND id > $3
-         AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.message_id = m.id AND h.user_id=$1)
-       ORDER BY id ASC LIMIT 200`,
+      `SELECT m.id, m.sender_id, m.text, m.created_at, m.kind, m.gift, m.media_mime, m.media_size,
+              m.deleted_at, m.reply_to_id, r.sender_id AS r_sender, r.text AS r_text, r.kind AS r_kind, r.deleted_at AS r_deleted
+         FROM chat_messages m
+         LEFT JOIN chat_messages r ON r.id = m.reply_to_id
+        WHERE ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) AND m.id > $3
+          AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.message_id = m.id AND h.user_id=$1)
+        ORDER BY m.id ASC LIMIT 200`,
       [uid, other, after])).rows;
     // How far the other side has read, and whether they are in the app, in one query.
     const peer = (await db.query(
@@ -121,6 +124,13 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
             mediaSize: gone ? null : (r.media_size ?? null),
             mediaUrl: !gone && r.media_size ? mediaUrl(secret, String(r.id)) : null,   // signed, loads like any image
             deleted: gone,
+            // The line this one answers: its own words, or the fact that it was taken back.
+            replyTo: r.reply_to_id ? {
+              id: Number(r.reply_to_id),
+              mine: r.r_sender === uid,
+              text: r.r_deleted ? '' : (r.r_text ?? ''),
+              kind: r.r_deleted ? 'deleted' : (r.r_kind ?? 'text'),
+            } : null,
           };
         }),
         peerLastReadId: Number(peer?.last_read_id ?? 0),   // read receipts: what the double tick keys on
@@ -153,13 +163,25 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const other = req.params.withId;
     if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
-    const b = z.object({ text: z.string().trim().min(1).max(500) }).strict().safeParse(req.body);
+    const b = z.object({ text: z.string().trim().min(1).max(500), replyTo: z.number().int().positive().optional() })
+      .strict().safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Message text must be 1-500 characters');
     const gate = await chatGate(db, uid, other);
     if (gate === 'not_found') return fail(reply, 404, 'not_found', 'User not found');
     if (gate === 'blocked') return fail(reply, 403, 'blocked', 'Messaging is not allowed');
     if (gate === 'not_friends') return fail(reply, 403, 'not_friends', 'Messaging is for friends only');
-    const id = (await db.query('INSERT INTO chat_messages (sender_id, recipient_id, text) VALUES ($1,$2,$3) RETURNING id', [uid, other, b.data.text])).rows[0].id;
+    // A reply must point at a message of this same conversation, never at someone else's thread.
+    let replyTo: number | null = null;
+    if (b.data.replyTo) {
+      const target = (await db.query(
+        'SELECT id FROM chat_messages WHERE id=$1 AND ((sender_id=$2 AND recipient_id=$3) OR (sender_id=$3 AND recipient_id=$2))',
+        [b.data.replyTo, uid, other])).rows[0];
+      if (!target) return fail(reply, 400, 'invalid_request', 'That message is not in this conversation');
+      replyTo = Number(target.id);
+    }
+    const id = (await db.query(
+      'INSERT INTO chat_messages (sender_id, recipient_id, text, reply_to_id) VALUES ($1,$2,$3,$4) RETURNING id',
+      [uid, other, b.data.text, replyTo])).rows[0].id;
     await noticeMessage(other);
     return { ok: true, data: { id: Number(id) } };
   });

@@ -716,6 +716,24 @@ fun MerhabaThreadScreen(
                                     topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
                                     bottomStart = 16.dp, bottomEnd = 16.dp)
                                 val ink = if (m.mine) bt.onPrimary else bt.ink
+                                // The line this message answers, quoted above it and trimmed to one line.
+                                if (m.replyToId != null) {
+                                    val quoted = if (m.replyKind == "deleted") Str.s(R.string.chatreply_deleted)
+                                                 else (m.replyText ?: "").replace("\n", " ")
+                                    Box(
+                                        Modifier.widthIn(max = 250.dp).padding(bottom = 4.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (m.mine) bt.onPrimary.copy(alpha = 0.16f) else bt.card)
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    ) {
+                                        Text(
+                                            (if (m.replyMine) Str.s(R.string.chatreply_you) + ": " else "") + quoted,
+                                            fontSize = 12.sp, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            color = if (m.mine) bt.onPrimary else bt.muted,
+                                        )
+                                    }
+                                }
                                 when {
                                     // A gift is its own bubble: the emoji is the message.
                                     m.kind == "gift" -> GiftBubble(m.gift ?: "🎁", m.mine)
@@ -775,6 +793,9 @@ fun MerhabaThreadScreen(
                     title = { Text(Str.s(R.string.merhabasocials_055), fontSize = 16.sp) },
                     text = {
                         Column {
+                            TextButton(onClick = { deleteTarget = null; social.startReply(target) }) {
+                                Text(Str.s(R.string.chatreply_reply), color = bt.ink)
+                            }
                             // Only the sender can take it back from the other side, and only inside the window.
                             if (target.mine) TextButton(onClick = { deleteTarget = null; social.deleteMessage(target, forEveryone = true) }) {
                                 Text(Str.s(R.string.merhabasocials_056), color = bt.ink)
@@ -786,6 +807,26 @@ fun MerhabaThreadScreen(
                     },
                     confirmButton = { TextButton(onClick = { deleteTarget = null }) { Text(Str.s(R.string.callui_050)) } },
                 )
+            }
+            // What the next message answers, shown above the composer until it is sent or dropped.
+            social.replyTarget?.let { quoted ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(10.dp))
+                        .background(bt.card2).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(Str.s(R.string.chatreply_reply), fontSize = 11.sp, color = bt.primary, fontWeight = FontWeight.Bold)
+                        Text(
+                            (quoted.text.ifBlank { if (quoted.kind == "deleted") Str.s(R.string.chatreply_deleted) else "" }).replace("\n", " "),
+                            fontSize = 12.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = bt.muted,
+                        )
+                    }
+                    IconButton(onClick = { social.cancelReply() }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = Str.s(R.string.chatreply_cancel), tint = bt.muted, modifier = Modifier.size(16.dp))
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 // One attach button for everything a message can carry besides text.

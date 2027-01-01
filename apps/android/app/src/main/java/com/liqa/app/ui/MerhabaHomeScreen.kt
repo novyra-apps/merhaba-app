@@ -153,6 +153,12 @@ fun MerhabaHomeContent(
             // The camera is the home screen's background; the chrome sits on a gradient scrim above it.
             selfPreview?.invoke()
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.chrome, Color.Transparent, t.chrome))))
+            // A camera frame can be almost white: the top strip gets its own darker scrim so the name
+            // and the line under it are readable whatever the phone is pointed at.
+            Box(
+                Modifier.fillMaxWidth().height(150.dp).align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
+            )
             // Top-right (screen start in RTL): the person, their coins, and the menu.
             Row(Modifier.align(Alignment.TopStart).padding(BlatTokens.gapSm), verticalAlignment = Alignment.CenterVertically) {
                 Box {
@@ -197,15 +203,14 @@ fun MerhabaHomeContent(
                     }
                 }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onPhotoFilters) { Icon(MIcons.Cam, contentDescription = Str.s(R.string.merhabahomescr_006), tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onPhotoFilters) { Icon(MIcons.Sparkle, contentDescription = Str.s(R.string.merhabahomescr_006), tint = t.primary, modifier = Modifier.size(19.dp)) }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.DateRange, contentDescription = Str.s(R.string.merhabahomescr_007), tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onHistory) { Icon(MIcons.History, contentDescription = Str.s(R.string.merhabahomescr_007), tint = t.primary, modifier = Modifier.size(19.dp)) }
             }
 
             // Centre: the live count and the connection notice. The start action itself moved down to
             // the thumb, and the face stays uncovered.
             Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                OnlineBadge(online, t)
                 if (statusMessage != null) {
                     Spacer(Modifier.height(14.dp))
                     BlatCard(Modifier.padding(bottom = 14.dp)) {
@@ -218,9 +223,11 @@ fun MerhabaHomeContent(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp).padding(bottom = BlatTokens.pad),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    filterChips(filters, profile).forEach { (label, on) -> BlatFilterChip(label, on, onFilters) }
-                }
+                // One chip instead of three: it shows what the filters are and opens the sheet that
+                // holds all of them.
+                OnlineBadge(online, t)
+                Spacer(Modifier.height(8.dp))
+                BlatFilterChip(filterSummary(filters, profile), filtersActive(filters), onFilters)
                 Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(BlatTokens.radius))
@@ -258,6 +265,23 @@ private fun OnlineBadge(online: Int, t: com.liqa.app.ui.theme.BlatPalette) {
         Spacer(Modifier.width(7.dp))
         Text("$online متصل الآن", style = BlatType.small, color = Color.White)
     }
+}
+
+/** True when any filter is narrower than "everyone". */
+private fun filtersActive(f: MatchFilters): Boolean =
+    f.gender != "any" || f.localOnly || f.countriesInclude.isNotEmpty() || f.countriesExclude.isNotEmpty() || f.languages.isNotEmpty()
+
+/** The one chip's words: the filter state in a line, so the sheet is not needed to know it. */
+private fun filterSummary(f: MatchFilters, profile: MProfile): String {
+    val parts = mutableListOf<String>()
+    parts += when (f.gender) { "male" -> Str.s(R.string.homeui_007); "female" -> Str.s(R.string.homeui_008); else -> Str.s(R.string.homeui_009) }
+    parts += when {
+        f.localOnly -> Str.s(R.string.merhabahomescr_012)
+        f.countriesInclude.firstOrNull() != null -> com.liqa.app.flagEmoji(f.countriesInclude.first())
+        else -> Str.s(R.string.merhabahomescr_013)
+    }
+    if (f.languages.isNotEmpty()) parts += Str.s(R.string.merhabahomescr_014) + " " + f.languages.size
+    return parts.joinToString(" · ")
 }
 
 /** The three filter chips, each showing its current value rather than a question. */

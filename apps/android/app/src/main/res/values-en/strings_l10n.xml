@@ -613,4 +613,8 @@
     <string name="callhistory_cancelled">Cancelled</string>
     <string name="callhistory_completed">Ended</string>
     <string name="callhistory_empty">No calls in this conversation yet.</string>
+    <string name="chatreply_reply">Reply</string>
+    <string name="chatreply_you">You</string>
+    <string name="chatreply_deleted">Deleted message</string>
+    <string name="chatreply_cancel">Cancel the reply</string>
 </resources>

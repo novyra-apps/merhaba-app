@@ -6,6 +6,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -77,5 +79,25 @@ class MessageDeleteUiTest {
         show()
         // The switch lives in the attachment menu now; nothing in the header carries it.
         rule.onNodeWithContentDescription("ترجمة تلقائية").assertDoesNotExist()
+    }
+
+    @Test fun aReplyQuotesTheLineItAnswers() {
+        val social = MerhabaSocial({ null }, { it() })
+        val withReply = msgs + MMessage(
+            4, true, "إي والله بارد", "2026-12-31T00:15:00Z",
+            replyToId = 1, replyText = theirs, replyMine = false, replyKind = "text",
+        )
+        rule.setContent {
+            BlatShamiTheme {
+                Surface(color = com.liqa.app.ui.theme.Blat.t.bg, modifier = Modifier.fillMaxSize()) {
+                    MerhabaThreadScreen(social, peer, onBack = {}, initialMessages = withReply)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("إي والله بارد").assertExists()
+        // The quoted line carries the original words too, so the answer reads in context: the
+        // original bubble and the quote above the reply are the two nodes that hold them.
+        rule.onAllNodesWithText(theirs, substring = true).assertCountEquals(2)
     }
 }
