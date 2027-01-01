@@ -171,7 +171,9 @@ fun MerhabaHomeContent(
                 }
                 Spacer(Modifier.width(14.dp))
                 // The name sits on the feed, so it carries the on-video tokens and a shadow.
-                Column(Modifier.widthIn(max = 120.dp)) {
+                // Wide enough for the label at any screen width, and the label itself is short: the
+                // long one ran under the settings button and was cut mid-word.
+                Column(Modifier.widthIn(max = 150.dp)) {
                     Text(
                         profile.displayName,
                         style = BlatType.label.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.95f), Offset(0f, 2f), 10f)),

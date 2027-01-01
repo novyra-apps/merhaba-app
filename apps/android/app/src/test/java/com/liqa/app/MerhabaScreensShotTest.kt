@@ -37,7 +37,7 @@ import java.io.File
 /** Renders the Merhaba screens under MerhabaTheme and saves a PNG per screen to build/shots2. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
 class MerhabaScreensShotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

@@ -141,7 +141,8 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         Text(Str.s(R.string.settings_about), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
         MerhabaCard {
             Column(Modifier.fillMaxWidth()) {
-                Text(Str.s(R.string.settings_version), fontSize = 14.sp, color = MerhabaInk)
+                // The version comes from the build itself, so a new APK can never show an old number.
+                Text(Str.f(R.string.settings_version_fmt, com.liqa.app.BuildConfig.VERSION_NAME), fontSize = 14.sp, color = MerhabaInk)
                 Spacer(Modifier.height(4.dp))
                 Text(Str.s(R.string.settings_about_note), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.65f))
             }

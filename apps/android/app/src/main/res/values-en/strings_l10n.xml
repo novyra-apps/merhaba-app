@@ -306,7 +306,7 @@
     <string name="merhabafriends_014">The code</string>
     <string name="merhabafriends_015">Add</string>
     <string name="merhabahomescr_001">Support</string>
-    <string name="merhabahomescr_002">Profile and settings</string>
+    <string name="merhabahomescr_002">Settings</string>
     <string name="merhabahomescr_003">Coins</string>
     <string name="merhabahomescr_004">Menu</string>
     <string name="merhabahomescr_005">Notifications</string>
@@ -623,7 +623,6 @@
     <string name="settings_language_now">Arabic</string>
     <string name="settings_language_hint">The app follows the phone language. English is complete.</string>
     <string name="settings_about">About the app</string>
-    <string name="settings_version">Marhaba · version 0.9.6</string>
     <string name="settings_about_note">Completely free: no purchases and no subscriptions.</string>
     <string name="comments_like">Like the comment</string>
     <string name="comments_reply">Reply</string>
@@ -673,4 +672,5 @@
     <string name="fmt_notice_friend_accept">%1$s accepted your friend request</string>
     <string name="fmt_notice_like">%1$s liked your post</string>
     <string name="fmt_notice_comment">%1$s commented on your post</string>
+    <string name="call_chat_no_storage">Messages are not saved: they disappear when the match ends, and they are never attached to a report.</string>
 </resources>

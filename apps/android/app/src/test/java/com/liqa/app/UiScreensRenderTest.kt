@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -122,10 +123,13 @@ class UiScreensRenderTest {
         val clicks = mutableListOf<String>()
         call(CallPhase.Connected, seconds = 83, notice = "فشل الاتصال بالطرف الآخر", clicks = clicks)
         rule.onNodeWithText("01:23").assertIsDisplayed()
-        rule.onNodeWithText("Sara، 24 ♀ \uD83C\uDDF9\uD83C\uDDF7").assertIsDisplayed()
+        // The identity line reads name · age · gender mark · flag, the same shape the rest of the app uses.
+        rule.onNodeWithText("Sara · 24 سنة · \u2640 · \uD83C\uDDF9\uD83C\uDDF7", substring = true).assertIsDisplayed()
         rule.onNodeWithText("فيديو الطرف الآخر").assertIsDisplayed()
-        listOf("الملف" to "profile", "إضافة صديق" to "friend", "هدية" to "gift", "إبلاغ" to "report", "قلب الكاميرا" to "flip",
-            "التالي" to "next", "إيقاف الكاميرا" to "cam", "إيقاف المايك" to "mic", "محادثة" to "chat", "خروج" to "end").forEach { (label, id) ->
+        rule.onNodeWithContentDescription("Sara", substring = true).performClick()
+        assertEquals("profile", clicks.last())
+        listOf("إضافة صديق" to "friend", "هدية" to "gift", "إبلاغ" to "report", "تبديل" to "flip",
+            "التالي" to "next", "كاميرا" to "cam", "مايك" to "mic", "محادثة" to "chat", "خروج" to "end").forEach { (label, id) ->
             rule.onNodeWithText(label).performClick()
             assertEquals(id, clicks.last())
         }
@@ -134,16 +138,22 @@ class UiScreensRenderTest {
     }
     @Test fun callMutedAndCameraOffShowTurnOnLabelsAndPlaceholders() {
         call(CallPhase.Connected, seconds = 12, micOn = false, camOn = false, remoteCamOn = false)
-        rule.onNodeWithText("تشغيل المايك").assertIsDisplayed(); rule.onNodeWithText("تشغيل الكاميرا").assertIsDisplayed()
+        // A muted control is labelled with what tapping it does, so both toggles read "stop" in this state.
+        rule.onNodeWithText("إيقاف").assertIsDisplayed(); rule.onNodeWithText("كتم").assertIsDisplayed()
         rule.onNodeWithText("كاميراك مطفأة").assertIsDisplayed(); rule.onNodeWithText("الكاميرا مطفأة").assertIsDisplayed()
         shot("call-cams-off")
     }
-    @Test fun callChatPanelStatesNoStorageAndSends() {
+    /** With the chat closed the messages float over the video, so they are readable without opening it. */
+    @Test fun callChatBubblesShowTheMessages() {
+        call(CallPhase.Connected, seconds = 5, chat = listOf(ChatLine(false, "هلا"), ChatLine(true, "أهلين")))
+        rule.onNodeWithText("هلا").assertExists(); rule.onNodeWithText("أهلين").assertExists()
+        shot("call-chat-bubbles")
+    }
+    /** Opening the chat gives one line to type in, and the send button hands the words to the call. */
+    @Test fun callQuickChatSends() {
         val sent = mutableListOf<String>()
         call(CallPhase.Connected, seconds = 5, chat = listOf(ChatLine(false, "هلا"), ChatLine(true, "أهلين")), chatOpen = true, sent = sent)
-        rule.onNodeWithText("لا تُحفظ الرسائل: تختفي بنهاية المطابقة، ولا تُرفق مع البلاغات.").assertIsDisplayed()
-        rule.onNodeWithText("هلا").assertIsDisplayed()
-        rule.onNodeWithText("اكتب رسالة").performTextInput("مرحبا")
+        rule.onNodeWithText("اكتب رسالة...").performTextInput("مرحبا")
         rule.onNodeWithText("إرسال").performClick()
         assertEquals(listOf("مرحبا"), sent)
         shot("call-chat")

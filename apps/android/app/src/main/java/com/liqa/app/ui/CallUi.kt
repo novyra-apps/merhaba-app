@@ -596,6 +596,12 @@ fun CallChrome(
                     FloatingChatBubbles(chat, chatTranslations)
                 } else {
                     QuickChatBar(onSendChat, onChat)
+                    // A small honest line, not a block: these words are not stored anywhere.
+                    Text(
+                        Str.s(R.string.call_chat_no_storage),
+                        color = p.onVideo.copy(alpha = 0.8f), fontSize = 11.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+                    )
                 }
 
                 if (showFilters) Surface(color = p.chrome, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.onVideo.copy(alpha = 0.22f)), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {

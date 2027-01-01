@@ -306,7 +306,7 @@
     <string name="merhabafriends_014">الرمز</string>
     <string name="merhabafriends_015">إضافة</string>
     <string name="merhabahomescr_001">الدعم</string>
-    <string name="merhabahomescr_002">الملف الشخصي والإعدادات</string>
+    <string name="merhabahomescr_002">الإعدادات</string>
     <string name="merhabahomescr_003">العملات</string>
     <string name="merhabahomescr_004">القائمة</string>
     <string name="merhabahomescr_005">الإشعارات</string>
@@ -623,7 +623,6 @@
     <string name="settings_language_now">العربية</string>
     <string name="settings_language_hint">لغة التطبيق تتبع لغة الهاتف. الإنجليزي متاح كامل.</string>
     <string name="settings_about">عن التطبيق</string>
-    <string name="settings_version">مرحبا · نسخة 0.9.6</string>
     <string name="settings_about_note">تطبيق مجاني بالكامل: بلا مشتريات وبلا اشتراكات.</string>
     <string name="comments_like">إعجاب بالتعليق</string>
     <string name="comments_reply">رد</string>
@@ -673,4 +672,5 @@
     <string name="fmt_notice_friend_accept">%1$s قبل طلب الصداقة</string>
     <string name="fmt_notice_like">%1$s أعجبه منشورك</string>
     <string name="fmt_notice_comment">%1$s علّق على منشورك</string>
+    <string name="call_chat_no_storage">لا تُحفظ الرسائل: تختفي بنهاية المطابقة، ولا تُرفق مع البلاغات.</string>
 </resources>
