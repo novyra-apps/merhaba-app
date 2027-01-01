@@ -59,12 +59,18 @@ const SEXUAL = [
   'سكس', 'سيكس', 'جنس صريح', 'عاري', 'عارية', 'اباحي', 'اباحية', 'شهواني', 'محتوى للكبار',
   'porn', 'porno', 'nude', 'nudes', 'naked', 'sex chat', 'sexting', 'xxx', 'onlyfans', 'horny',
 ];
+/** Heavy insults: blocked everywhere, in a message as much as in a name. */
 const PROFANITY = [
   'شرموط', 'شرموطة', 'قحبة', 'قحب', 'عرص', 'منيوك', 'زبي', 'طيز', 'كس ام', 'كس اخت', 'خرا', 'خرائي',
-  'يلعن', 'لعن الله', 'حقير', 'وسخ', 'حيوان انت', 'غبي', 'احمق', 'تافه',
+  'يلعن', 'لعن الله', 'ابن الكلب', 'حيوان انت',
   'fuck', 'fucking', 'shit', 'bitch', 'bastard', 'asshole', 'dick', 'pussy', 'slut', 'whore', 'cunt',
-  'retard', 'moron',
+  'retard',
 ];
+/**
+ * Words that are rude but ordinary in speech: a person may call a bad day "تافه" in a chat. They are
+ * held only where a stranger reads them first — a display name and a post caption — not in a message.
+ */
+const MILD = ['حقير', 'وسخ', 'غبي', 'احمق', 'تافه', 'moron', 'idiot', 'stupid'];
 const HATE = [
   'كره اليهود', 'اقتلوا', 'موتوا', 'ارهابي', 'كلب ابن', 'ابن الكلب', 'يهودي قذر', 'مسلم قذر', 'مسيحي قذر',
   'kike', 'nigger', 'faggot', 'tranny', 'chink', 'spic', 'kill all',
@@ -128,6 +134,10 @@ export function checkText(text: string, context: FilterContext = 'message'): Fil
   for (const w of SEXUAL) if (forms.some((f) => hasWord(f, w))) return { rule: 'sexual:' + w, reason: 'sexual' };
   for (const w of HATE) if (forms.some((f) => hasWord(f, w))) return { rule: 'hate:' + w, reason: 'hate' };
   for (const w of PROFANITY) if (forms.some((f) => hasWord(f, w))) return { rule: 'profanity:' + w, reason: 'profanity' };
+  // The mild ones only where the words are a label on a person or a post, not in a conversation.
+  if (context === 'name' || context === 'post') {
+    for (const w of MILD) if (forms.some((f) => hasWord(f, w))) return { rule: 'profanity:' + w, reason: 'profanity' };
+  }
   for (const w of CONTACT) if (forms.some((f) => hasWord(f, w))) return { rule: 'contact:' + w, reason: 'contact' };
 
   // A link or a number in a name is never legitimate; in a caption it is almost always an advert.

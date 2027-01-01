@@ -64,7 +64,20 @@ const postRow = (r: any, uid: string, secret: string) => ({
  * @param reviewPhotos when true, a new photo post is stored hidden and waits for a moderator; the
  *        uploader sees it in their own list, everyone else does not. Off unless MEDIA_REVIEW is set.
  */
-export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewPhotos = false) {
+/**
+ * A post is held for a moderator when the global switch is on, or when the account has no record yet:
+ * younger than seven days, or fewer than three posts already published. After that it publishes at once,
+ * so a person who behaves is never made to wait for a queue.
+ */
+async function needsReview(db: Db, uid: string): Promise<boolean> {
+  const u = (await db.query('SELECT created_at FROM users WHERE id=$1', [uid])).rows[0];
+  if (!u) return false;
+  if (Date.now() - new Date(u.created_at).getTime() < 7 * 24 * 3600_000) return true;
+  const n = (await db.query('SELECT count(*)::int n FROM posts WHERE user_id=$1 AND NOT hidden', [uid])).rows[0].n;
+  return n < 3;
+}
+
+export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewPhotos = false, reviewNewAccounts = true) {
   // Publish a photo post. Body is the raw image (application/octet-stream), the caption rides in x-caption
   // (URL-encoded). The route limit is above the schema cap so the cap error wins over a generic 413.
   app.post('/v1/posts', { bodyLimit: MAX_IMAGE + 64 * 1024 }, async (req, reply) => {
@@ -91,8 +104,9 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     try {
       // Strip GPS, device and capture-time metadata before it becomes a public photo.
       const stored = stripImageMetadata(buf).buffer;
-      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key, hidden) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [uid, caption, stored, mime, idem, reviewPhotos])).rows[0].id;
-      return { ok: true, data: { id, pendingReview: reviewPhotos || undefined } };
+      const hold = reviewPhotos || (reviewNewAccounts && await needsReview(db, uid));
+      const id = (await db.query('INSERT INTO posts (user_id, caption, image, image_mime, idem_key, hidden) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [uid, caption, stored, mime, idem, hold])).rows[0].id;
+      return { ok: true, data: { id, pendingReview: hold || undefined } };
     } catch (e: any) {
       // Two requests racing on the same key: the unique index decides, and both get the same post.
       if (idem && String(e?.code) === '23505') {

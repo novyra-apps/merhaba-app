@@ -49,6 +49,17 @@ describe('content filter', () => {
     expect(checkText('dm me on instagram', 'message')?.reason).toBe('contact');
   });
 
+  it('keeps the mild words out of conversations and on the label', () => {
+    // A person may say this to a friend; nobody may wear it as their name.
+    expect(checkText('يوم تافه', 'message')).toBeNull();
+    expect(checkText('you are stupid', 'message')).toBeNull();
+    expect(checkText('تافه', 'name')?.reason).toBe('profanity');
+    expect(checkText('غبي', 'post')?.reason).toBe('profanity');
+    // The heavy ones are blocked wherever they are written.
+    expect(checkText('شرموط', 'message')?.reason).toBe('profanity');
+    expect(checkText('fuck you', 'comment')?.reason).toBe('profanity');
+  });
+
   it('holds a name to the same rules', () => {
     expect(checkText('شرموط', 'name')?.reason).toBe('profanity');
     expect(checkText('sara.99', 'name')).toBeNull();

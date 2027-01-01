@@ -673,4 +673,12 @@
     <string name="fmt_notice_like">%1$s liked your post</string>
     <string name="fmt_notice_comment">%1$s commented on your post</string>
     <string name="call_chat_no_storage">Messages are not saved: they disappear when the match ends, and they are never attached to a report.</string>
+    <string name="blocked_generic">This text cannot be posted because it breaks the rules.</string>
+    <string name="blocked_sexual">Sexual or explicit content is not allowed.</string>
+    <string name="blocked_profanity">Insults and profanity are not allowed. Try saying it another way.</string>
+    <string name="blocked_hate">Hateful or threatening words are not allowed.</string>
+    <string name="blocked_link">Links are not allowed. Describe it in your own words instead.</string>
+    <string name="blocked_phone">Phone numbers and contact details are not allowed.</string>
+    <string name="blocked_contact">Asking the other person to continue outside the app is not allowed.</string>
+    <string name="post_pending_review">Your post is being reviewed and will appear once we look at it.</string>
 </resources>

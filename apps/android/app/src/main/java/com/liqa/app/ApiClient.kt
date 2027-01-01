@@ -28,7 +28,8 @@ data class Notices(val items: List<Notice>, val developer: List<DevNotice>)
 /** Result of an API call: [error] is the server's error code (e.g. "underage") or a transport marker. */
 sealed class Api<out T> {
     data class Ok<T>(val value: T) : Api<T>()
-    data class Err(val status: Int, val error: String) : Api<Nothing>()
+    /** [reason] is the server's finer explanation when it has one, e.g. why a text was blocked. */
+    data class Err(val status: Int, val error: String, val reason: String? = null) : Api<Nothing>()
 }
 
 /**

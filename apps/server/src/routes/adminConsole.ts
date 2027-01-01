@@ -8,6 +8,7 @@ import { hashPassword, signAdmin, verifyAdmin } from '../adminAuth.js';
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { recentLogs } from '../logbuf.js';
+import { notify } from '../notify.js';
 
 const ALLOWED_DEFAULT = 'apps.novyra@gmail.com';
 const body = z.object({ credential: z.string().min(20).max(8192) }).strict();
@@ -169,10 +170,11 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
       SELECT p.id, p.caption, p.hidden, p.created_at, u.display_name owner_name,
              count(r.reporter_id)::int reports, max(r.created_at) last_report
       FROM posts p
-      JOIN post_reports r ON r.post_id = p.id
+      LEFT JOIN post_reports r ON r.post_id = p.id
       LEFT JOIN users u ON u.id = p.user_id
+      WHERE p.hidden OR r.reporter_id IS NOT NULL
       GROUP BY p.id, p.caption, p.hidden, p.created_at, u.display_name
-      ORDER BY count(r.reporter_id) DESC, max(r.created_at) DESC
+      ORDER BY (p.hidden AND count(r.reporter_id) = 0) DESC, count(r.reporter_id) DESC, p.created_at DESC
       LIMIT ${limit}`)).rows;
     return { ok: true, data: { posts: rows.map((r) => ({ id: r.id, caption: r.caption, hidden: r.hidden, createdAt: r.created_at, ownerName: r.owner_name, reports: r.reports, lastReport: r.last_report })) } };
   });
@@ -196,6 +198,18 @@ export function adminConsoleRoutes(app: FastifyInstance, db: Db, google: GoogleV
     await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
       [admin, 'post_hidden', 'post', r.id, JSON.stringify({ reason }), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
     return { ok: true, data: { id: r.id, hidden: true } };
+  });
+
+  /** Releases a post that was held for review, so it becomes visible to everyone it was meant for. */
+  app.post<{ Params: { id: string } }>('/v1/admin/posts/:id/release', async (req, reply) => {
+    const admin = await authed(req, reply); if (!admin) return;
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return fail(reply, 404, 'not_found', 'Not found');
+    const r = (await db.query('UPDATE posts SET hidden=false WHERE id=$1 RETURNING id, user_id', [req.params.id])).rows[0];
+    if (!r) return fail(reply, 404, 'not_found', 'Not found');
+    await db.query('INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata, ip_address) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
+      [admin, 'post_released', 'post', r.id, JSON.stringify({}), /^[0-9a-f.:]+$/i.test(req.ip) ? req.ip : null]);
+    await notify(db, r.user_id, 'post_review', 'منشورك انراجع', 'راجعنا منشورك ونشرناه. شكراً لصبرك.');
+    return { ok: true, data: { id: r.id, hidden: false } };
   });
 
   /** Retention: counts first, and only deletes when the caller says confirm. */
@@ -383,7 +397,7 @@ select,input{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-ra
         <div id="pDetail" class="hide" style="margin-top:12px">
           <img id="pPhoto" alt="صورة المنشور" style="max-width:100%;border:2.5px solid var(--ink);border-radius:14px">
           <textarea id="pReason" placeholder="سبب الإخفاء (إلزامي)" rows="2" style="width:100%;margin-top:8px;font:inherit;padding:8px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)"></textarea>
-          <div class="row" style="margin-top:8px"><button id="pHide">إخفاء المنشور</button></div>
+          <div class="row" style="margin-top:8px"><button id="pHide">إخفاء المنشور</button><button id="pRelease">نشر المنشور (موقوف للمراجعة)</button></div>
           <div id="pMsg" class="k" style="margin-top:8px"></div>
         </div>
         <div class="k" style="margin-top:16px">سياسة الاحتفاظ — معاينة أولاً</div>
@@ -661,6 +675,15 @@ $('#pHide').onclick = async () => {
   try {
     await api('/v1/admin/posts/' + currentPost + '/hide', { method: 'POST', body: JSON.stringify({ reason }) });
     $('#pMsg').textContent = 'تم إخفاء المنشور';
+    await loadPostReports();
+  } catch (e) { $('#pMsg').textContent = 'خطأ: ' + e.message; }
+};
+
+$('#pRelease').onclick = async () => {
+  if (!currentPost) return;
+  try {
+    await api('/v1/admin/posts/' + currentPost + '/release', { method: 'POST', body: JSON.stringify({}) });
+    $('#pMsg').textContent = 'تم نشر المنشور';
     await loadPostReports();
   } catch (e) { $('#pMsg').textContent = 'خطأ: ' + e.message; }
 };

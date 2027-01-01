@@ -39,6 +39,9 @@ data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val out
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
+/** A published post, and whether it is waiting for a moderator before anyone else sees it. */
+data class PostCreated(val id: String, val pendingReview: Boolean)
+
 data class MComment(
     val id: String, val author: MPeer?, val text: String, val at: String,
     /** The comment this one answers, if it is a reply. */
@@ -116,7 +119,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     private fun <T> result(r: Raw, parse: (JSONObject) -> T): Api<T> {
         if (r.code == -1) return Api.Err(-1, "network")
         val o = r.body ?: return Api.Err(r.code, "bad_response")
-        if (r.code !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.code, o.optJSONObject("error")?.optString("code") ?: "error")
+        if (r.code !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.code, o.optJSONObject("error")?.optString("code") ?: "error", o.optJSONObject("error")?.optString("reason")?.takeIf { it.isNotBlank() })
         // A shape mismatch must surface as a typed error, never as an uncaught
         // throw on a background thread (that kills the whole app on Android).
         return try { Api.Ok(parse(o)) } catch (e: Exception) { Api.Err(r.code, "bad_response") }
@@ -152,7 +155,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         }
         if (r.first == -1) return Api.Err(-1, "network")
         val o = try { JSONObject(String(r.second)) } catch (e: Exception) { return Api.Err(r.first, "bad_response") }
-        if (r.first !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.first, o.optJSONObject("error")?.optString("code") ?: "error")
+        if (r.first !in 200..299 || !o.optBoolean("ok")) return Api.Err(r.first, o.optJSONObject("error")?.optString("code") ?: "error", o.optJSONObject("error")?.optString("reason")?.takeIf { it.isNotBlank() })
         return try { Api.Ok(parse(o)) } catch (e: Exception) { Api.Err(r.first, "bad_response") }
     }
 
@@ -332,10 +335,13 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     }
 
     /** Raw image bytes (JPEG/PNG) plus a caption; returns the new post id. */
-    fun createPost(image: ByteArray, caption: String, idemKey: String? = null): Api<String> {
+    fun createPost(image: ByteArray, caption: String, idemKey: String? = null): Api<PostCreated> {
         val cap = java.net.URLEncoder.encode(caption, "UTF-8")
         val h = if (idemKey != null) mapOf("x-caption" to cap, "x-idempotency-key" to idemKey) else mapOf("x-caption" to cap)
-        return authedBytes("POST", "/v1/posts", image, "application/octet-stream", h) { o -> o.getJSONObject("data").getString("id") }
+        return authedBytes("POST", "/v1/posts", image, "application/octet-stream", h) { o ->
+            val d = o.getJSONObject("data")
+            PostCreated(d.getString("id"), d.optBoolean("pendingReview", false))
+        }
     }
     /** Photo bytes of a post, or null on 404/network. */
     fun postPhoto(id: String): ByteArray? = postPhotoWithCode(id).second

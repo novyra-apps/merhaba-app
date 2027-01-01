@@ -673,4 +673,12 @@
     <string name="fmt_notice_like">%1$s أعجبه منشورك</string>
     <string name="fmt_notice_comment">%1$s علّق على منشورك</string>
     <string name="call_chat_no_storage">لا تُحفظ الرسائل: تختفي بنهاية المطابقة، ولا تُرفق مع البلاغات.</string>
+    <string name="blocked_generic">ما قدرنا ننشر هالنص لأنه بيخالف شروط الاستخدام.</string>
+    <string name="blocked_sexual">ما بينفع ننشر محتوى جنسي صريح.</string>
+    <string name="blocked_profanity">ما بينفع ننشر شتيمة أو إساءة. جرّب تعيد الصياغة بكلام أهدى.</string>
+    <string name="blocked_hate">ما بينفع ننشر كلام كراهية أو تهديد.</string>
+    <string name="blocked_link">ما بينفع ننشر روابط. احكِ عن الشي بكلامك بدل الرابط.</string>
+    <string name="blocked_phone">ما بينفع ننشر أرقام هواتف أو بيانات تواصل.</string>
+    <string name="blocked_contact">ما بينفع تطلب من الطرف التاني يكمل معك برّا التطبيق.</string>
+    <string name="post_pending_review">منشورك راح للمراجعة، وبينشر بعد ما نشوفه.</string>
 </resources>

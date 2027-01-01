@@ -35,6 +35,12 @@ const schema = z.object({
    */
   MEDIA_REVIEW: z.enum(['true', 'false']).default('false'),
   /**
+   * Review before publish for an account with no record yet: younger than seven days, or fewer than
+   * three published posts. On in production, so a new account's photos are seen by a moderator first;
+   * off in tests, which create brand-new accounts and expect their posts to appear.
+   */
+  REVIEW_NEW_ACCOUNTS: z.enum(['true', 'false']).optional(),
+  /**
    * Coin purchases. Off by default: no store is wired yet, so the routes that would start a purchase
    * answer "not available" and the app keeps saying the same. Turning it on only opens the scaffolding.
    */
@@ -48,6 +54,7 @@ export type Config = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = schema.parse(env);
   if (cfg.RATE_LIMIT_PER_MIN === undefined) cfg.RATE_LIMIT_PER_MIN = cfg.NODE_ENV === 'test' ? 0 : 300;
+  if (cfg.REVIEW_NEW_ACCOUNTS === undefined) cfg.REVIEW_NEW_ACCOUNTS = cfg.NODE_ENV === 'production' ? 'true' : 'false';
   if (cfg.MATCH_TIMEOUT_SECONDS === undefined) cfg.MATCH_TIMEOUT_SECONDS = 90;
   if (cfg.REMATCH_BLOCK_SECONDS === undefined) cfg.REMATCH_BLOCK_SECONDS = 30;
   if (cfg.QUEUE_RETRY_SECONDS === undefined) cfg.QUEUE_RETRY_SECONDS = 5;

@@ -26,6 +26,16 @@ fun apiErrorText(e: Api.Err): String = when {
     e.error == "rate_limited" -> Str.s(R.string.social_010)
     e.error == "no_profile" -> Str.s(R.string.social_011)
     e.error == "not_friends" -> Str.s(R.string.social_012)
+    // A blocked text says which rule caught it, in the person's own language.
+    e.error == "content_blocked" -> when (e.reason) {
+        "sexual" -> Str.s(R.string.blocked_sexual)
+        "profanity" -> Str.s(R.string.blocked_profanity)
+        "hate" -> Str.s(R.string.blocked_hate)
+        "link" -> Str.s(R.string.blocked_link)
+        "phone" -> Str.s(R.string.blocked_phone)
+        "contact" -> Str.s(R.string.blocked_contact)
+        else -> Str.s(R.string.blocked_generic)
+    }
     else -> Str.s(R.string.social_013)
 }
 

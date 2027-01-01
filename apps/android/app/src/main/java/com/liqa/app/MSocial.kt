@@ -222,10 +222,11 @@ class MerhabaSocial(
         val key = java.util.UUID.randomUUID().toString()
         bg({ it.createPost(image, caption.trim(), key) }) { r ->
             publishing = false
-            handle(r, { id ->
-                toast = Str.s(R.string.msocial_010)
+            handle(r, { created ->
+                // A held post is not in the feed yet, and saying "published" would be a lie.
+                toast = if (created.pendingReview) Str.s(R.string.post_pending_review) else Str.s(R.string.msocial_010)
                 // Drop any local copy of the same post before reloading, so the feed never shows it twice.
-                posts = posts.filterNot { it.id == id }.ifEmpty { posts }
+                posts = posts.filterNot { it.id == created.id }.ifEmpty { posts }
                 refreshPosts(); onDone(true)
             }, { toast = it; onDone(false) })
         }
