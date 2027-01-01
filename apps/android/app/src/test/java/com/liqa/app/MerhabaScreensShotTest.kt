@@ -195,4 +195,10 @@ class MerhabaScreensShotTest {
         screen { com.liqa.app.ui.MerhabaHistoryScreen(items, {}) }
         shot("m-history")
     }
+
+    @Test fun settings() {
+        val social = MerhabaSocial({ null }, { it() })
+        screen { com.liqa.app.ui.MerhabaSettingsScreen(social, {}, {}) }
+        shot("m-settings")
+    }
 }

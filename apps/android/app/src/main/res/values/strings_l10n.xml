@@ -617,4 +617,12 @@
     <string name="chatreply_you">أنت</string>
     <string name="chatreply_deleted">رسالة محذوفة</string>
     <string name="chatreply_cancel">إلغاء الرد</string>
+    <string name="profile_add_photo">إضافة صورة جديدة</string>
+    <string name="profile_change">تغيير الملف الشخصي</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_language_now">العربية</string>
+    <string name="settings_language_hint">لغة التطبيق تتبع لغة الهاتف. الإنجليزي متاح كامل.</string>
+    <string name="settings_about">عن التطبيق</string>
+    <string name="settings_version">مرحبا · نسخة 0.9.6</string>
+    <string name="settings_about_note">تطبيق مجاني بالكامل: بلا مشتريات وبلا اشتراكات.</string>
 </resources>

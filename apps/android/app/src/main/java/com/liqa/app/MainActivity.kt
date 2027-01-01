@@ -306,6 +306,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         onSettings = { page = "settings" },
                         onPost = { page = "posts" },
                         onRefresh = { social.loadMyPosts(profile.id) },
+                        onAddPhoto = { page = "posts" },
                     ) }
                 "editprofile" -> { androidx.activity.compose.BackHandler { page = "profile" }
                     com.liqa.app.ui.MerhabaProfileScreen(profile, model.error, false, { model.saveProfile(it) }, signOut, { model.deleteAccount() }, { page = "profile" }, { model.saveInterests(it) }, { page = "settings" }, { bytes -> model.uploadAvatar(bytes) }) }

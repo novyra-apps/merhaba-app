@@ -157,7 +157,7 @@ fun MerhabaHomeContent(
             // and the line under it are readable whatever the phone is pointed at.
             Box(
                 Modifier.fillMaxWidth().height(150.dp).align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.78f), Color.Black.copy(alpha = 0.35f), Color.Transparent))),
             )
             // Top-right (screen start in RTL): the person, their coins, and the menu.
             Row(Modifier.align(Alignment.TopStart).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -174,13 +174,13 @@ fun MerhabaHomeContent(
                 Column(Modifier.widthIn(max = 120.dp)) {
                     Text(
                         profile.displayName,
-                        style = BlatType.label.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1f), 5f)),
-                        color = t.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = BlatType.label.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.95f), Offset(0f, 2f), 10f)),
+                        color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         Str.s(R.string.merhabahomescr_002),
-                        style = BlatType.caption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f)),
-                        color = t.onPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = BlatType.caption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 8f)),
+                        color = Color.White.copy(alpha = 0.95f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(BlatTokens.gapSm))

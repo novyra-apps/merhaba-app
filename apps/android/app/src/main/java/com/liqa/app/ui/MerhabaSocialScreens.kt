@@ -879,39 +879,11 @@ fun MerhabaThreadScreen(
     if (mediaOpen) SharedMediaScreen(social, with, onClose = { mediaOpen = false })
     if (callsOpen) CallHistorySheet(social, with, onClose = { callsOpen = false })
 
-    // Caption step after picking a photo or a video, exactly like publishing a post.
-    pending?.let { pm ->
-        var caption by remember(pm) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { if (!social.sendingMedia) pending = null },
-            title = { Text(if (pm.isVideo) Str.s(R.string.merhabasocials_062) else Str.s(R.string.merhabasocials_063)) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = caption, onValueChange = { caption = it.take(500) },
-                        placeholder = { Text(Str.s(R.string.merhabasocials_064), fontSize = 14.sp) },
-                        modifier = Modifier.fillMaxWidth(), maxLines = 3,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (pm.isVideo) Str.s(R.string.merhabasocials_065) else Str.s(R.string.merhabasocials_066),
-                        fontSize = 11.sp, color = bt.ink.copy(alpha = 0.6f),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !social.sendingMedia,
-                    onClick = {
-                        val bytes = pm.bytes
-                        val cap = caption
-                        pending = null
-                        social.sendMedia(bytes, cap)
-                    },
-                ) { Text(Str.s(R.string.callui_034)) }
-            },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(Str.s(R.string.callui_050)) } },
-        )
+    // A picked photo or video goes out at once: a caption is optional, so nothing asks for one.
+    LaunchedEffect(pending) {
+        val pm = pending ?: return@LaunchedEffect
+        pending = null
+        social.sendMedia(pm.bytes, "")
     }
     }
 }

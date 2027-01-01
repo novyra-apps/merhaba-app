@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
@@ -50,6 +51,8 @@ fun MerhabaMyProfileScreen(
     onSettings: () -> Unit,
     onPost: (MPost) -> Unit,
     onRefresh: () -> Unit,
+    /** Opens the place where a new photo is published. */
+    onAddPhoto: () -> Unit = {},
 ) {
     MerhabaScreen(Str.s(R.string.merhabamyprofi_001)) {
         // Hero profile card
@@ -82,7 +85,11 @@ fun MerhabaMyProfileScreen(
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MerhabaActionButton(Str.s(R.string.merhabamyprofi_007), Icons.Filled.Edit, Modifier.weight(1f), primary = true, onClick = onEdit)
+            MerhabaActionButton(Str.s(R.string.profile_add_photo), Icons.Filled.Add, Modifier.weight(1f), primary = true, onClick = onAddPhoto)
+            MerhabaActionButton(Str.s(R.string.profile_change), Icons.Filled.Edit, Modifier.weight(1f), primary = false, onClick = onEdit)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MerhabaActionButton(Str.s(R.string.merhabaauthui_028), Icons.Filled.Settings, Modifier.weight(1f), primary = false, onClick = onSettings)
         }
         Spacer(Modifier.height(16.dp))

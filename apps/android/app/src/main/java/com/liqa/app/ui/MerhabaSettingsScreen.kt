@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -125,7 +127,33 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         MerhabaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(Str.s(R.string.merhabasetting_015), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                    // Language: what the app is in now, and the way to change it.
+            Text(Str.s(R.string.settings_language), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            MerhabaCard {
+                // The whole row is the target: a button next to it drew outside the card.
+                Row(
+                    Modifier.fillMaxWidth().clickable { onAccount() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(Str.s(R.string.settings_language_now), fontSize = 14.sp, color = MerhabaInk)
+                        Text(Str.s(R.string.settings_language_hint), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.65f))
+                    }
+                    Icon(MIcons.Next, contentDescription = null, tint = MerhabaInk.copy(alpha = 0.6f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // About: the version the tester is actually running, so a report can name it.
+            Text(Str.s(R.string.settings_about), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            MerhabaCard {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(Str.s(R.string.settings_version), fontSize = 14.sp, color = MerhabaInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text(Str.s(R.string.settings_about_note), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.65f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(Str.s(R.string.merhabasetting_015), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
                     Text(Str.s(R.string.merhabasetting_016), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
                 }
                 TextButton(onClick = onAccount) { Text(Str.s(R.string.merhabasetting_007), color = MerhabaInk, fontWeight = FontWeight.Bold) }

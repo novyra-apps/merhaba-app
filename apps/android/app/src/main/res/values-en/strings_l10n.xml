@@ -617,4 +617,12 @@
     <string name="chatreply_you">You</string>
     <string name="chatreply_deleted">Deleted message</string>
     <string name="chatreply_cancel">Cancel the reply</string>
+    <string name="profile_add_photo">Add a new photo</string>
+    <string name="profile_change">Change my profile</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_now">Arabic</string>
+    <string name="settings_language_hint">The app follows the phone language. English is complete.</string>
+    <string name="settings_about">About the app</string>
+    <string name="settings_version">Marhaba · version 0.9.6</string>
+    <string name="settings_about_note">Completely free: no purchases and no subscriptions.</string>
 </resources>
