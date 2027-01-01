@@ -234,7 +234,7 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
     const rows = (await db.query(
-      `SELECT c.id, c.text, c.created_at, c.parent_id,
+      `SELECT c.id AS comment_id, c.text, c.created_at, c.parent_id,
               (SELECT count(*) FROM post_comment_likes l WHERE l.comment_id=c.id) AS likes,
               EXISTS (SELECT 1 FROM post_comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked,
               u.${PCOLS.replace(/, /g, ', u.')}
@@ -243,7 +243,9 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
        ORDER BY c.created_at ASC LIMIT 200`,
       [uid, req.params.id])).rows;
     return { ok: true, data: { comments: rows.map((r) => ({
-      id: String(r.id), author: publicProfile(r), text: r.text, at: new Date(r.created_at).toISOString(),
+      // The row carries two ids: the comment's and, from the joined user, the author's. The author's
+      // would win the plain name, so the comment id is aliased and read under its own key.
+      id: String(r.comment_id), author: publicProfile(r), text: r.text, at: new Date(r.created_at).toISOString(),
       parentId: r.parent_id ? String(r.parent_id) : null,
       likes: Number(r.likes ?? 0), likedByMe: !!r.liked,
     })) } };
