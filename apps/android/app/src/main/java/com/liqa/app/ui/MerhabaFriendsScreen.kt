@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MFriends
 import com.liqa.app.MPeer
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Friends and requests in two organized tabs. Empty states point back to starting a call. */
 @Composable
@@ -31,7 +33,7 @@ fun MerhabaFriendsScreen(
     onOpenProfile: (MPeer) -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
-    MerhabaScreen("الأصدقاء", onBack = onBack, subtitle = "أضف أصدقاء من شاشة المكالمة") {
+    MerhabaScreen(Str.s(R.string.merhabafriends_001), onBack = onBack, subtitle = Str.s(R.string.merhabafriends_002)) {
         when {
             data == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
             else -> {
@@ -46,35 +48,35 @@ fun MerhabaFriendsScreen(
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (tab == 0) {
                         if (data.friends.isEmpty()) item {
-                            MerhabaEmptyState(Icons.Filled.Face, "لا يوجد أصدقاء بعد",
-                                "أثناء المكالمة اضغط «إضافة صديق». إذا قبل الطرف الآخر يظهر هنا، وبيظهر شعار «صديق» الذهبي بجانبه بالمكالمات.",
-                                "ابدأ مكالمة", onStartCall)
+                            MerhabaEmptyState(Icons.Filled.Face, Str.s(R.string.merhabafriends_003),
+                                Str.s(R.string.merhabafriends_004),
+                                Str.s(R.string.merhabafriends_005), onStartCall)
                         }
                         items(data.friends) { p ->
-                            FriendCard(p, badge = { MerhabaBadge("صديق", MerhabaGold) }, onOpen = { onOpenProfile(p) }) {
-                                IconButton(onClick = { onMessage(p) }) { Icon(Icons.Filled.MailOutline, contentDescription = "مراسلة", tint = MerhabaPrimary) }
-                                IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            FriendCard(p, badge = { MerhabaBadge(Str.s(R.string.push_023), MerhabaGold) }, onOpen = { onOpenProfile(p) }) {
+                                IconButton(onClick = { onMessage(p) }) { Icon(Icons.Filled.MailOutline, contentDescription = Str.s(R.string.callui_044), tint = MerhabaPrimary) }
+                                IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = Str.s(R.string.merhabafriends_006), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
                     } else {
                         if (data.incoming.isEmpty() && data.outgoing.isEmpty()) item {
-                            MerhabaEmptyState(Icons.Filled.Add, "لا طلبات صداقة",
-                                "طلبات الصداقة الواردة والمرسلة بتظهر هنا.")
+                            MerhabaEmptyState(Icons.Filled.Add, Str.s(R.string.merhabafriends_007),
+                                Str.s(R.string.merhabafriends_008))
                         }
                         if (data.incoming.isNotEmpty()) {
                             item { MerhabaSectionTitle("واردة (${data.incoming.size})") }
                             items(data.incoming) { p ->
                                 FriendCard(p, badge = null, onOpen = { onOpenProfile(p) }) {
-                                    IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = "قبول", tint = MerhabaPrimary) }
-                                    IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    IconButton(onClick = { onAccept(p) }) { Icon(Icons.Filled.Check, contentDescription = Str.s(R.string.push_025), tint = MerhabaPrimary) }
+                                    IconButton(onClick = { onRemove(p) }) { Icon(Icons.Filled.Close, contentDescription = Str.s(R.string.merhabafriends_006), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                         }
                         if (data.outgoing.isNotEmpty()) {
                             item { MerhabaSectionTitle("مرسلة (${data.outgoing.size})") }
                             items(data.outgoing) { p ->
-                                FriendCard(p, badge = { MerhabaBadge("بانتظار القبول", MerhabaMuted) }, onOpen = { onOpenProfile(p) }) {
-                                    TextButton(onClick = { onRemove(p) }) { Text("إلغاء", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                FriendCard(p, badge = { MerhabaBadge(Str.s(R.string.merhabafriends_009), MerhabaMuted) }, onOpen = { onOpenProfile(p) }) {
+                                    TextButton(onClick = { onRemove(p) }) { Text(Str.s(R.string.callui_050), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                         }
@@ -115,25 +117,25 @@ private fun InviteCard(busy: Boolean, onInvite: () -> Unit, onClaim: (String) ->
             Icon(Icons.Filled.Add, contentDescription = null, tint = MerhabaPrimary)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("دعوة صديق", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text("مرحبا بيصير أحلى مع صاحب. ابعتله رابط الدعوة.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.s(R.string.merhabafriends_010), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(Str.s(R.string.merhabafriends_011), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onInvite, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                Text(if (busy) "لحظة…" else "شارك رابط الدعوة", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (busy) Str.s(R.string.merhabafriends_012) else Str.s(R.string.mainactivity_009), fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             OutlinedButton(onClick = { open = !open }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                Text("عندي رمز", fontSize = 13.sp)
+                Text(Str.s(R.string.merhabafriends_013), fontSize = 13.sp)
             }
         }
         if (open) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(8) }, singleLine = true,
-                    label = { Text("الرمز") }, modifier = Modifier.weight(1f))
-                Button(onClick = { onClaim(code) }, enabled = code.length >= 4, shape = RoundedCornerShape(14.dp)) { Text("إضافة") }
+                    label = { Text(Str.s(R.string.merhabafriends_014)) }, modifier = Modifier.weight(1f))
+                Button(onClick = { onClaim(code) }, enabled = code.length >= 4, shape = RoundedCornerShape(14.dp)) { Text(Str.s(R.string.merhabafriends_015)) }
             }
         }
     }

@@ -11,11 +11,11 @@ import kotlin.math.roundToInt
 
 /** Camera beauty filters. Applied to the OUTGOING video, so the peer sees the filter too. */
 enum class MFilter(val label: String) {
-    NONE("بدون"),
-    SMOOTH("ناعم"),
-    BRIGHT("مشرق"),
-    WARM("دافئ"),
-    MONO("أبيض وأسود"),
+    NONE(Str.s(R.string.beautyfilters_001)),
+    SMOOTH(Str.s(R.string.beautyfilters_002)),
+    BRIGHT(Str.s(R.string.beautyfilters_003)),
+    WARM(Str.s(R.string.beautyfilters_004)),
+    MONO(Str.s(R.string.beautyfilters_005)),
 }
 
 /** The filter chosen in the UI. Compose state, read by the capture thread once per frame. */

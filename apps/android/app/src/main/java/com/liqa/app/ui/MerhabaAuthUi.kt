@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
 import org.json.JSONObject
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Google-only sign-in with the 18+ declaration. The button stays disabled until the box is ticked. */
 @Composable
@@ -38,11 +40,11 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(52.dp))
-            MerhabaBrandMark(tagline = "دردشة فيديو عشوائية مع أشخاص جدد", large = true)
+            MerhabaBrandMark(tagline = Str.s(R.string.merhabaauthui_001), large = true)
             Spacer(Modifier.height(30.dp))
             MerhabaCard {
                 Text(
-                    "أهلاً بك في مرحبا",
+                    Str.s(R.string.merhabaauthui_002),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MerhabaInk,
                     modifier = Modifier.fillMaxWidth(),
@@ -50,7 +52,7 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "سجّل دخولك وابدأ مقابلة أشخاص من كل أنحاء العالم",
+                    Str.s(R.string.merhabaauthui_003),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MerhabaInk.copy(alpha = 0.75f),
                     modifier = Modifier.fillMaxWidth(),
@@ -65,7 +67,7 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                 ) {
                     Checkbox(checked = age, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = MerhabaPrimary, checkmarkColor = MerhabaInk))
                     Spacer(Modifier.width(6.dp))
-                    Text("أؤكد أن عمري 18 سنة أو أكثر", fontSize = 14.sp, color = MerhabaInk)
+                    Text(Str.s(R.string.merhabaauthui_004), fontSize = 14.sp, color = MerhabaInk)
                 }
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
@@ -78,13 +80,13 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                 Spacer(Modifier.height(6.dp))
                 // Which build is on the phone, so a tester never has to be asked.
                 Text(
-                    "الإصدار " + com.liqa.app.BuildConfig.VERSION_NAME,
+                    Str.s(R.string.merhabaauthui_005) + com.liqa.app.BuildConfig.VERSION_NAME,
                     fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.55f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "بالمتابعة أنت توافق على شروط الاستخدام وسياسة الخصوصية",
+                    Str.s(R.string.merhabaauthui_006),
                     fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
@@ -92,7 +94,7 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                 Box(Modifier.fillMaxWidth().height(1.5.dp).background(MerhabaInk.copy(alpha = 0.15f)))
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("متصل الآن", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f))
+                    Text(Str.s(R.string.merhabaauthui_007), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f))
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
                         listOf(MerhabaAccent, MerhabaPrimary, MerhabaDanger).forEach { c ->
@@ -102,7 +104,7 @@ fun MerhabaSignInScreen(busy: Boolean, error: String?, notice: String? = null, o
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("مرحبا ١.٠", color = MerhabaOnBg, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Text(Str.s(R.string.merhabaauthui_008), color = MerhabaOnBg, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
     }
 }
@@ -122,7 +124,7 @@ private fun GooglePill(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MerhabaInk)
             else {
-                Text("الدخول بحساب جوجل", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                Text(Str.s(R.string.merhabaauthui_009), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
                 Spacer(Modifier.width(10.dp))
                 Text("G", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
             }
@@ -152,8 +154,8 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
         if (uri != null && onUploadPhoto != null) {
             val bytes = try { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(2_000_001) } } catch (t: Throwable) { null }
             when {
-                bytes == null || bytes.isEmpty() -> photoError = "ما قدرنا نقرأ الصورة."
-                bytes.size > 2_000_000 -> photoError = "الصورة كبيرة. الحد ٢ ميغا."
+                bytes == null || bytes.isEmpty() -> photoError = Str.s(R.string.merhabaauthui_010)
+                bytes.size > 2_000_000 -> photoError = Str.s(R.string.merhabaauthui_011)
                 else -> { photoError = null; onUploadPhoto(bytes) }
             }
         }
@@ -162,7 +164,7 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
     val valid = name.isNotBlank() && country.length == 2 && language.length in 2..3 && gender != null
     MerhabaCanvas {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            MerhabaScreenHeader(if (firstTime) "أكمل ملفك الشخصي" else "حسابي", onBack = null)
+            MerhabaScreenHeader(if (firstTime) Str.s(R.string.merhabaauthui_012) else Str.s(R.string.merhabaauthui_013), onBack = null)
             Spacer(Modifier.height(4.dp))
             // Hero card: avatar, name and the facts, as in the reference.
             MerhabaCard {
@@ -171,7 +173,7 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     MerhabaRingAvatar(profile.displayName, photo, 96)
                     Spacer(Modifier.height(10.dp))
-                    Text(profile.displayName.ifBlank { "بدون اسم" }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk, textAlign = TextAlign.Center)
+                    Text(profile.displayName.ifBlank { Str.s(R.string.merhabaauthui_014) }, style = MaterialTheme.typography.headlineSmall, color = MerhabaInk, textAlign = TextAlign.Center)
                     val where = listOfNotNull(
                         profile.country?.let { countryName(it) },
                         profile.language?.let { langName(it) },
@@ -189,63 +191,63 @@ fun MerhabaProfileScreen(profile: MProfile, error: String?, firstTime: Boolean, 
                 }
             }
             if (onUploadPhoto != null) {
-                TextButton(onClick = { pickPhoto.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("غيّر الصورة", color = MerhabaPrimary) }
+                TextButton(onClick = { pickPhoto.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.merhabaauthui_015), color = MerhabaPrimary) }
                 photoError?.let { Text(it, color = MerhabaDanger, fontSize = 12.sp) }
             }
             Spacer(Modifier.height(4.dp))
             // The form lives on a cream card: text fields are transparent, so they need a light surface.
             MerhabaCard {
-            MerhabaSectionTitle("معلومات أساسية", color = MerhabaInk)
-            MerhabaFieldLabel("الاسم")
+            MerhabaSectionTitle(Str.s(R.string.merhabaauthui_016), color = MerhabaInk)
+            MerhabaFieldLabel(Str.s(R.string.merhabaauthui_017))
             OutlinedTextField(name, { name = it.take(40) }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth())
-            MerhabaFieldLabel("نبذة (اختياري)")
+            MerhabaFieldLabel(Str.s(R.string.merhabaauthui_018))
             OutlinedTextField(bio, { bio = it.take(280) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, modifier = Modifier.fillMaxWidth())
-            MerhabaSectionTitle("الموقع واللغة", color = MerhabaInk)
+            MerhabaSectionTitle(Str.s(R.string.merhabaauthui_019), color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { pickCountry = true }, modifier = Modifier.weight(1f)) { Text(if (country.isBlank()) "اختر البلد" else countryName(country)) }
-                OutlinedButton(onClick = { pickLang = true }, modifier = Modifier.weight(1f)) { Text(if (language.isBlank()) "اختر اللغة" else langName(language)) }
+                OutlinedButton(onClick = { pickCountry = true }, modifier = Modifier.weight(1f)) { Text(if (country.isBlank()) Str.s(R.string.merhabaauthui_020) else countryName(country)) }
+                OutlinedButton(onClick = { pickLang = true }, modifier = Modifier.weight(1f)) { Text(if (language.isBlank()) Str.s(R.string.merhabaauthui_021) else langName(language)) }
             }
-            MerhabaSectionTitle("الجنس والخصوصية", color = MerhabaInk)
+            MerhabaSectionTitle(Str.s(R.string.merhabaauthui_022), color = MerhabaInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("male" to "ذكر", "female" to "أنثى", "other" to "آخر").forEach { (k, l) ->
+                listOf("male" to Str.s(R.string.peerinfo_001), "female" to Str.s(R.string.peerinfo_002), "other" to Str.s(R.string.commonui_001)).forEach { (k, l) ->
                     FilterChip(selected = gender == k, onClick = { gender = k }, label = { Text(l) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("أظهر جنسي للآخرين", fontSize = 14.sp, color = MerhabaInk)
-                    Text("إذا أطفيتها ما بيشوفها أحد بملفك", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
+                    Text(Str.s(R.string.merhabaauthui_023), fontSize = 14.sp, color = MerhabaInk)
+                    Text(Str.s(R.string.merhabaauthui_024), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
                 }
                 Switch(checked = visible, onCheckedChange = { visible = it }, colors = SwitchDefaults.colors(checkedTrackColor = MerhabaPrimary))
             }
-            MerhabaSectionTitle("الاهتمامات", color = MerhabaInk)
-            MerhabaFieldLabel("الاهتمامات (مفصولة بفاصلة)")
+            MerhabaSectionTitle(Str.s(R.string.merhabaauthui_025), color = MerhabaInk)
+            MerhabaFieldLabel(Str.s(R.string.merhabaauthui_026))
             OutlinedTextField(interests, { interests = it.take(200) }, leadingIcon = { Icon(Icons.Filled.Star, null) }, modifier = Modifier.fillMaxWidth())
             }
             if (error != null) Text(error, color = MerhabaDanger, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
-            MerhabaPrimaryButton("حفظ", {
+            MerhabaPrimaryButton(Str.s(R.string.merhabaauthui_027), {
                 onInterests(interests.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() })
                 onSave(JSONObject().put("displayName", name.trim()).put("bio", if (bio.isBlank()) JSONObject.NULL else bio.trim())
                     .put("country", country).put("language", language).put("gender", gender).put("genderVisible", visible))
             }, enabled = valid, icon = Icons.Filled.Check)
-            if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
+            if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_012)) }
             if (!firstTime) {
                 if (onSettings != null && !firstTime) {
-                    MerhabaGhostButton("الإعدادات", onSettings, icon = Icons.Filled.Settings)
+                    MerhabaGhostButton(Str.s(R.string.merhabaauthui_028), onSettings, icon = Icons.Filled.Settings)
                 }
-                MerhabaGhostButton("تسجيل الخروج", onSignOut, icon = Icons.Filled.ExitToApp)
-                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("حذف حسابي", color = MaterialTheme.colorScheme.error) }
+                MerhabaGhostButton(Str.s(R.string.merhabaauthui_029), onSignOut, icon = Icons.Filled.ExitToApp)
+                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.merhabaauthui_030), color = MaterialTheme.colorScheme.error) }
             }
             Spacer(Modifier.height(20.dp))
         }
     }
-    if (pickCountry) SinglePickDialog("اختر بلدك", com.liqa.app.LocaleInference.countries(), country, { country = it; pickCountry = false }, { pickCountry = false })
-    if (pickLang) SinglePickDialog("اختر لغتك", com.liqa.app.LocaleInference.CommonLanguages.map { it to langName(it) }, language, { language = it; pickLang = false }, { pickLang = false })
+    if (pickCountry) SinglePickDialog(Str.s(R.string.merhabaauthui_031), com.liqa.app.LocaleInference.countries(), country, { country = it; pickCountry = false }, { pickCountry = false })
+    if (pickLang) SinglePickDialog(Str.s(R.string.merhabaauthui_032), com.liqa.app.LocaleInference.CommonLanguages.map { it to langName(it) }, language, { language = it; pickLang = false }, { pickLang = false })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
-        title = { Text("حذف الحساب؟") }, text = { Text("سيتوقف حسابك فوراً. عندك 14 يوماً ليرجع إذا سجّلت الدخول بجوجل، وبعدها تُمسح بياناتك نهائياً.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("احذف") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } })
+        title = { Text(Str.s(R.string.merhabaauthui_033)) }, text = { Text(Str.s(R.string.merhabaauthui_034)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(Str.s(R.string.merhabaauthui_035)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(Str.s(R.string.callui_050)) } })
 }
 
 /** Small caption above a field. The outlined fields here are drawn with no floating label, because the Arabic font's tall line box clips it. */

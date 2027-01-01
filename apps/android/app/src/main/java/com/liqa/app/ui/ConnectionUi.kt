@@ -43,14 +43,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.ConnPhase
 import com.liqa.app.ConnState
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Title and hint shown while a search is in progress, by connection phase. */
 fun searchTitle(s: ConnState): String = when {
-    s.reconnecting -> "نعيد الاتصال بالخادم..."
-    s.phase == ConnPhase.Connecting -> "جارِ الاتصال بالخادم..."
-    s.phase == ConnPhase.Waking -> "الخادم يستيقظ..."
-    s.phase == ConnPhase.Searching || s.phase == ConnPhase.Queued -> "ندور على شخص مناسب..."
-    else -> "لحظة..."
+    s.reconnecting -> Str.s(R.string.connectionui_001)
+    s.phase == ConnPhase.Connecting -> Str.s(R.string.connectionui_002)
+    s.phase == ConnPhase.Waking -> Str.s(R.string.connectionui_003)
+    s.phase == ConnPhase.Searching || s.phase == ConnPhase.Queued -> Str.s(R.string.connectionui_004)
+    else -> Str.s(R.string.connectionui_005)
 }
 
 fun searchHint(s: ConnState): String = when {
@@ -58,9 +60,9 @@ fun searchHint(s: ConnState): String = when {
         "انقطع الاتصال. نعيد المحاولة لحالنا (محاولة ${s.reconnectAttempt}) — ما تحتاج تعمل شي."
     s.phase == ConnPhase.Waking ->
         "الخادم التجريبي المجاني ينام عند عدم الاستخدام، وقد يحتاج حتى دقيقة ليستيقظ. نعيد المحاولة تلقائياً (${s.attempt} من ${s.maxAttempts})."
-    s.phase == ConnPhase.Connecting -> "نتصل بالخادم..."
-    s.phase == ConnPhase.Queued -> "بانتظار شخص آخر متصل الآن. اترك الشاشة مفتوحة."
-    s.phase == ConnPhase.Searching -> "تم الاتصال. نبحث عن طرف مناسب."
+    s.phase == ConnPhase.Connecting -> Str.s(R.string.connectionui_006)
+    s.phase == ConnPhase.Queued -> Str.s(R.string.connectionui_007)
+    s.phase == ConnPhase.Searching -> Str.s(R.string.connectionui_008)
     else -> ""
 }
 
@@ -87,9 +89,9 @@ fun ConnectionNotice(state: ConnState, otherMessage: String?, onRetry: () -> Uni
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (failure.retryable) {
-                        Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) { Text("حاول مرة أخرى") }
+                        Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) { Text(Str.s(R.string.connectionui_009)) }
                     }
-                    OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) { Text("إغلاق") }
+                    OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) { Text(Str.s(R.string.mainactivity_003)) }
                 }
             }
         }

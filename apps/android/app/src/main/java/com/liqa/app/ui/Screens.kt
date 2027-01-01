@@ -72,14 +72,16 @@ import com.liqa.app.CallPhase
 import com.liqa.app.Screen
 import kotlinx.coroutines.delay
 import org.webrtc.SurfaceViewRenderer
+import com.liqa.app.Str
+import com.liqa.app.R
 
 private val Regions = listOf(
-    "world" to "العالم",
-    "mena" to "الشرق الأوسط",
-    "turkey" to "تركيا",
-    "gulf" to "الخليج",
-    "europe" to "أوروبا",
-    "americas" to "أمريكا"
+    "world" to Str.s(R.string.homeui_001),
+    "mena" to Str.s(R.string.homeui_002),
+    "turkey" to Str.s(R.string.homeui_003),
+    "gulf" to Str.s(R.string.homeui_004),
+    "europe" to Str.s(R.string.homeui_005),
+    "americas" to Str.s(R.string.homeui_006)
 )
 
 /* ------------------------------ Onboarding ------------------------------ */
@@ -97,7 +99,7 @@ fun OnboardingScreen(vm: AppViewModel) {
         profile.onSuccess {
             vm.onGoogleProfile(it.idToken, it.name, it.email)
         }.onFailure {
-            error = "تعذّر تسجيل الدخول بحساب جوجل. حاول مجدداً."
+            error = Str.s(R.string.screens_001)
         }
     }
 
@@ -109,10 +111,10 @@ fun OnboardingScreen(vm: AppViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("مرحبا", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = LiqaPrimary)
+        Text(Str.s(R.string.push_001), fontSize = 56.sp, fontWeight = FontWeight.Bold, color = LiqaPrimary)
         Spacer(Modifier.height(8.dp))
         Text(
-            "دردشة فيديو عشوائية مع أشخاص من كل العالم",
+            Str.s(R.string.screens_002),
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -127,12 +129,12 @@ fun OnboardingScreen(vm: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Warning, contentDescription = null, tint = LiqaGold)
                     Spacer(Modifier.width(10.dp))
-                    Text("هذا التطبيق للبالغين فقط (+18)", fontWeight = FontWeight.SemiBold)
+                    Text(Str.s(R.string.screens_003), fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "بالتسجيل أنت تؤكد أن عمرك 18 سنة أو أكثر، وتوافق على قواعد الاستخدام: " +
-                        "ممنوع المحتوى المخالف، وممنوع مضايقة الآخرين. البلاغات تؤدي إلى حظر دائم.",
+                    Str.s(R.string.screens_004) +
+                        Str.s(R.string.screens_005),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -147,7 +149,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                         checked = ageChecked,
                         onCheckedChange = { ageChecked = it }
                     )
-                    Text("أؤكد أنني فوق 18 سنة", fontSize = 14.sp)
+                    Text(Str.s(R.string.screens_006), fontSize = 14.sp)
                 }
             }
         }
@@ -157,11 +159,11 @@ fun OnboardingScreen(vm: AppViewModel) {
         Button(
             onClick = {
                 if (!ageChecked) {
-                    error = "لازم تأكد أن عمرك فوق 18 أولاً"
+                    error = Str.s(R.string.screens_007)
                     return@Button
                 }
                 if (!vm.auth.isConfigured) {
-                    error = "إعداد حساب جوجل غير مكتمل بعد في هذه النسخة التجريبية"
+                    error = Str.s(R.string.screens_008)
                     return@Button
                 }
                 vm.confirmAgeAndContinue()
@@ -177,7 +179,7 @@ fun OnboardingScreen(vm: AppViewModel) {
             ),
             enabled = true
         ) {
-            Text("المتابعة بحساب جوجل", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(Str.s(R.string.screens_009), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
 
         error?.let {
@@ -187,7 +189,7 @@ fun OnboardingScreen(vm: AppViewModel) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            "تسجيل الدخول متاح بحساب جوجل فقط",
+            Str.s(R.string.screens_010),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -353,7 +355,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
 
         if (vm.callPhase == CallPhase.Idle) {
             WaitingScreen(
-                title = "ندور على شخص جديد...", hint = "", myName = vm.social.me?.displayName ?: "",
+                title = Str.s(R.string.callui_003), hint = "", myName = vm.social.me?.displayName ?: "",
                 avatar = vm.social.images["me"], onCancel = { vm.endCall() }, showTips = true
             )
         } else {
@@ -417,10 +419,10 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
     if (vm.incomingFriendRequest) {
         AlertDialog(
             onDismissRequest = { vm.rejectIncomingFriendRequest() },
-            title = { Text("طلب صداقة جديد") },
+            title = { Text(Str.s(R.string.screens_011)) },
             text = { Text("أرسل لك ${vm.peerName.ifBlank { "الطرف الآخر" }} طلب صداقة. هل توافق؟") },
-            confirmButton = { TextButton(onClick = { vm.acceptIncomingFriendRequest() }) { Text("قبول") } },
-            dismissButton = { TextButton(onClick = { vm.rejectIncomingFriendRequest() }) { Text("رفض") } }
+            confirmButton = { TextButton(onClick = { vm.acceptIncomingFriendRequest() }) { Text(Str.s(R.string.push_025)) } },
+            dismissButton = { TextButton(onClick = { vm.rejectIncomingFriendRequest() }) { Text(Str.s(R.string.declinecallrec_001)) } }
         )
     }
 
@@ -447,7 +449,7 @@ fun SettingsScreen(vm: AppViewModel) {
             .padding(24.dp)
     ) {
         Spacer(Modifier.height(20.dp))
-        Text("الإعدادات", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(Str.s(R.string.merhabaauthui_028), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(24.dp))
 
         Card(
@@ -455,12 +457,12 @@ fun SettingsScreen(vm: AppViewModel) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("الحساب", fontWeight = FontWeight.SemiBold)
+                Text(Str.s(R.string.screens_012), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(vm.store.email, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { vm.signOut() }, shape = RoundedCornerShape(12.dp)) {
-                    Text("تسجيل الخروج")
+                    Text(Str.s(R.string.merhabaauthui_029))
                 }
             }
         }
@@ -472,7 +474,7 @@ fun SettingsScreen(vm: AppViewModel) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("الخادم (للمطور)", fontWeight = FontWeight.SemiBold)
+                Text(Str.s(R.string.screens_013), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = serverUrl,
@@ -485,7 +487,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "اتركه فارغاً لاستخدام الخادم الافتراضي.",
+                    Str.s(R.string.screens_014),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -499,14 +501,14 @@ fun SettingsScreen(vm: AppViewModel) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("الأمان والخصوصية", fontWeight = FontWeight.SemiBold)
+                Text(Str.s(R.string.screens_015), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "• التطبيق للبالغين فقط (+18).\n" +
-                        "• لا نشارك بريدك مع أي مستخدم.\n" +
-                        "• الفيديو يتنقل مباشرة بين الجهازين (P2P) كلما أمكن، وقد يرى الطرف الآخر عنوان IP لشبكتك.\n" +
-                        "• البلاغات تُسجَّل على الخادم، وعند ثلاثة بلاغات من أشخاص مختلفين يُعلَّق الحساب 24 ساعة تلقائياً. لا توجد مراجعة بشرية مضمونة بعد.\n" +
-                        "• البلد واللغة تقدير من إعدادات هاتفك (وليس موقعك) ويمكنك تغييرهما.",
+                    Str.s(R.string.screens_016) +
+                        Str.s(R.string.screens_017) +
+                        Str.s(R.string.screens_018) +
+                        Str.s(R.string.screens_019) +
+                        Str.s(R.string.screens_020),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
@@ -520,11 +522,11 @@ fun SettingsScreen(vm: AppViewModel) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text("رجوع")
+            Text(Str.s(R.string.callui_012))
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "مرحبا - نسخة تجريبية 0.1.0",
+            Str.s(R.string.screens_021),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

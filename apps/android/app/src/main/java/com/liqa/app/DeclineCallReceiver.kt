@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * The "رفض" button on a ringing notification. Declining must work without opening the app, so this
+ * The Str.s(R.string.declinecallrec_001) button on a ringing notification. Declining must work without opening the app, so this
  * runs the one API call itself and clears the notification either way.
  */
 class DeclineCallReceiver : BroadcastReceiver() {

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import com.liqa.app.*
 import java.util.Locale
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Decode a picked image, sampled down so a 48 MP photo cannot exhaust memory. */
 fun decodeUri(context: Context, uri: Uri, maxSide: Int = 2048): Bitmap? = try {
@@ -44,12 +46,12 @@ fun ProfileSetupScreen(vm: AppViewModel) {
     val inf = remember { LocaleInference.infer(Locale.getDefault()) }
     val s = vm.store
     ProfileForm(
-        title = "ملفك الشخصي",
-        subtitle = "يظهر للآخرين: اسمك وصورتك وجنسك وعمرك وبلدك. لا يظهر بريدك ولا تاريخ ميلادك.",
+        title = Str.s(R.string.socialscreens_001),
+        subtitle = Str.s(R.string.socialscreens_002),
         initialName = s.displayName, initialBirth = s.birthDate, birthLocked = false, initialGender = s.gender, initialInterests = s.interests,
         initialCountry = s.country.ifBlank { inf.country }, initialCountrySource = if (s.country.isBlank()) "auto" else s.countrySource,
         initialLanguage = s.language.ifBlank { inf.language }, initialLanguageSource = if (s.language.isBlank()) "auto" else s.languageSource,
-        error = vm.profileError, saving = vm.profileSaving, submitLabel = "ابدأ",
+        error = vm.profileError, saving = vm.profileSaving, submitLabel = Str.s(R.string.merhabaonboard_052),
         onSubmit = { n, b, g, i, c, cs, l, ls -> vm.completeProfile(n, b, g, i, c, cs, l, ls) },
     )
 }
@@ -98,14 +100,14 @@ fun HomeScreen(vm: AppViewModel) {
                     onNeedImages = { p -> social.loadPhoto(p.id); p.owner?.let { social.loadAvatar(it.id) } },
                     onComments = { social.openComments(it) },
                 )
-                reportTarget?.let { p -> AlertDialog(onDismissRequest = { reportTarget = null }, title = { Text("إبلاغ عن الصورة؟") },
-                    text = { Text("يُسجَّل البلاغ على الخادم. عند وصول ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً. لا نعدك بمراجعة بشرية.") },
-                    confirmButton = { TextButton(onClick = { social.reportPost(p, "user_report"); reportTarget = null }) { Text("إبلاغ") } },
-                    dismissButton = { TextButton(onClick = { reportTarget = null }) { Text("إلغاء") } }) }
+                reportTarget?.let { p -> AlertDialog(onDismissRequest = { reportTarget = null }, title = { Text(Str.s(R.string.merhabasocials_018)) },
+                    text = { Text(Str.s(R.string.merhabasocials_019)) },
+                    confirmButton = { TextButton(onClick = { social.reportPost(p, "user_report"); reportTarget = null }) { Text(Str.s(R.string.callui_018)) } },
+                    dismissButton = { TextButton(onClick = { reportTarget = null }) { Text(Str.s(R.string.callui_050)) } }) }
                 blockTarget?.let { p -> AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text("حظر ${p.owner?.displayName ?: "المستخدم"}؟") },
-                    text = { Text("لن ترى منشوراته ولن يستطيع مراسلتك أو إضافتك، وتُزال الصداقة إن وُجدت.") },
-                    confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text("حظر") } },
-                    dismissButton = { TextButton(onClick = { blockTarget = null }) { Text("إلغاء") } }) }
+                    text = { Text(Str.s(R.string.merhabasocials_020)) },
+                    confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text(Str.s(R.string.callui_046)) } },
+                    dismissButton = { TextButton(onClick = { blockTarget = null }) { Text(Str.s(R.string.callui_050)) } }) }
                 if (social.commentsFor != null) CommentsDialog(social.comments, { social.addComment(it) }, { social.closeComments() })
             }
             Tab.Messages -> MessagesContent(
@@ -133,10 +135,10 @@ fun ProfileScreen(vm: AppViewModel) {
     val me = social.me
     if (editing && me != null) {
         ProfileForm(
-            title = "تعديل الملف", subtitle = "", initialName = me.displayName, initialBirth = me.birthDate, birthLocked = true, initialGender = me.gender,
+            title = Str.s(R.string.merhabamyprofi_007), subtitle = "", initialName = me.displayName, initialBirth = me.birthDate, birthLocked = true, initialGender = me.gender,
             initialInterests = me.interests, initialCountry = me.country, initialCountrySource = me.countrySource,
             initialLanguage = me.language, initialLanguageSource = me.languageSource,
-            error = vm.profileError, saving = vm.profileSaving, submitLabel = "حفظ",
+            error = vm.profileError, saving = vm.profileSaving, submitLabel = Str.s(R.string.merhabaauthui_027),
             onSubmit = { n, b, g, i, c, cs, l, ls -> vm.completeProfile(n, b, g, i, c, cs, l, ls); editing = false },
         )
     } else ProfileView(me, social.images["me"], vm.store.displayName, { vm.navigate(Screen.Home) }, { pick.launch("image/*") }, { editing = true }, { vm.navigate(Screen.Settings) },
@@ -190,21 +192,21 @@ fun PhotoFilterView(
     onBack: () -> Unit, onPick: () -> Unit, onFilter: (PhotoFilter) -> Unit, onCaption: (String) -> Unit, onPublish: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        ScreenTitle("صورة جديدة", onBack)
+        ScreenTitle(Str.s(R.string.merhabasocials_009), onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 if (preview != null) Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                     colorFilter = filter.matrix?.let { ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(it)) })
-                else Text("اختر صورة من هاتفك", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text(Str.s(R.string.socialscreens_003), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Text(if (preview == null) "اختيار صورة" else "تغيير الصورة") }
-            Text("الفلتر", fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Text(if (preview == null) Str.s(R.string.socialscreens_004) else Str.s(R.string.profileui_009)) }
+            Text(Str.s(R.string.socialscreens_005), fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PhotoFilter.values().forEach { f -> FilterChip(selected = filter == f, onClick = { onFilter(f) }, label = { Text(f.label, fontSize = 12.sp) }) }
             }
-            OutlinedTextField(value = caption, onValueChange = onCaption, label = { Text("وصف (اختياري)") }, modifier = Modifier.fillMaxWidth())
-            Text("تُصغَّر الصورة وتُنزع منها بيانات الموقع والجهاز قبل الرفع. ستظهر لكل مستخدمي التطبيق في المنشورات مع اسمك وعمرك وجنسك وبلدك، ويمكنك حذفها لاحقاً.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onPublish, enabled = preview != null && !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text(if (busy) "جارٍ النشر..." else "نشر في المنشورات") }
+            OutlinedTextField(value = caption, onValueChange = onCaption, label = { Text(Str.s(R.string.socialscreens_006)) }, modifier = Modifier.fillMaxWidth())
+            Text(Str.s(R.string.socialscreens_007), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onPublish, enabled = preview != null && !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text(if (busy) Str.s(R.string.socialscreens_008) else Str.s(R.string.socialscreens_009)) }
         }
     }
 }

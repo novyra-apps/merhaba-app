@@ -49,6 +49,8 @@ import com.liqa.app.apiErrorText
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderWord
 import com.liqa.app.reportCategory
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * Another person's page, opened from a name or a face anywhere in the app: a post, a chat, a call,
@@ -94,11 +96,11 @@ fun MerhabaUserProfileScreen(
     val v = view
     val peer = v?.let { MPeer(it.id, it.displayName, it.bio, it.country, it.language, it.gender, it.profileImage) }
 
-    MerhabaScreen(v?.displayName?.ifBlank { "الملف الشخصي" } ?: "الملف الشخصي", onBack = onBack) {
+    MerhabaScreen(v?.displayName?.ifBlank { Str.s(R.string.callui_023) } ?: Str.s(R.string.callui_023), onBack = onBack) {
         when {
             failed != null -> MerhabaEmptyState(
-                Icons.Filled.Warning, "تعذّر فتح الملف",
-                failed ?: "", actionLabel = "إعادة المحاولة", onAction = { load() },
+                Icons.Filled.Warning, Str.s(R.string.merhabauserpro_001),
+                failed ?: "", actionLabel = Str.s(R.string.commonui_003), onAction = { load() },
             )
             v == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MerhabaPrimary)
@@ -109,7 +111,7 @@ fun MerhabaUserProfileScreen(
                         MerhabaRingAvatar(v.displayName.ifBlank { "?" }, social.images["u:$userId"], size = 96)
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            v.displayName.ifBlank { "مستخدم" }, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                            v.displayName.ifBlank { Str.s(R.string.merhabasocials_004) }, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                             color = MerhabaInk, textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(6.dp))
@@ -124,13 +126,13 @@ fun MerhabaUserProfileScreen(
                         }
                         if (v.interests.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
-                            Text("الاهتمامات: " + v.interests.joinToString("، "), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                            Text(Str.s(R.string.callui_040) + v.interests.joinToString("، "), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f), textAlign = TextAlign.Center)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
                             listOfNotNull(
                                 "${v.postsCount} منشور",
-                                v.joinedAt?.take(10)?.let { "عضو منذ " + it },
+                                v.joinedAt?.take(10)?.let { Str.s(R.string.merhabauserpro_002) + it },
                             ).joinToString(" · "),
                             fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.6f),
                         )
@@ -142,9 +144,9 @@ fun MerhabaUserProfileScreen(
                 // Friendly actions. A request already sent stays visible as sent, so nobody sends it twice.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val label = when (v.friendStatus) {
-                        "friends" -> "صديق ✓"; "requested" -> "تم إرسال الطلب ✓"
-                        "incoming" -> "قبول طلب الصداقة"; "self" -> "ملفك"
-                        else -> "إضافة صديق"
+                        "friends" -> Str.s(R.string.callui_041); "requested" -> Str.s(R.string.callui_042)
+                        "incoming" -> Str.s(R.string.callui_043); "self" -> Str.s(R.string.merhabauserpro_003)
+                        else -> Str.s(R.string.callui_017)
                     }
                     MerhabaPrimaryButton(
                         text = label,
@@ -170,12 +172,12 @@ fun MerhabaUserProfileScreen(
                         },
                     )
                     if (v.friendStatus == "friends" && peer != null) {
-                        MerhabaGhostButton("مراسلة", onClick = { onMessage(peer) }, modifier = Modifier.weight(1f))
+                        MerhabaGhostButton(Str.s(R.string.callui_044), onClick = { onMessage(peer) }, modifier = Modifier.weight(1f))
                     }
                 }
                 if (v.friendStatus == "friends" && peer != null) {
                     Spacer(Modifier.height(8.dp))
-                    MerhabaGhostButton("مكالمة", onClick = { onCall(peer) }, modifier = Modifier.fillMaxWidth())
+                    MerhabaGhostButton(Str.s(R.string.merhabasocials_043), onClick = { onCall(peer) }, modifier = Modifier.fillMaxWidth())
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -184,9 +186,9 @@ fun MerhabaUserProfileScreen(
                 MerhabaCard(shadow = false) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("الأمان", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                            Text(Str.s(R.string.merhabauserpro_004), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
                             Text(
-                                "البلاغ بيوصل للإدارة. الحظر بيمنع كل تواصل بينكم بالاتجاهين.",
+                                Str.s(R.string.merhabauserpro_005),
                                 fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
                             )
                         }
@@ -194,10 +196,10 @@ fun MerhabaUserProfileScreen(
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!v.blockedByMe) {
-                            MerhabaGhostButton("إبلاغ", onClick = { reportOpen = true }, modifier = Modifier.weight(1f), danger = true)
-                            MerhabaGhostButton("حظر", onClick = { confirmBlock = true }, modifier = Modifier.weight(1f), danger = true)
+                            MerhabaGhostButton(Str.s(R.string.callui_018), onClick = { reportOpen = true }, modifier = Modifier.weight(1f), danger = true)
+                            MerhabaGhostButton(Str.s(R.string.callui_046), onClick = { confirmBlock = true }, modifier = Modifier.weight(1f), danger = true)
                         } else {
-                            MerhabaGhostButton("إلغاء الحظر", onClick = {
+                            MerhabaGhostButton(Str.s(R.string.merhabasetting_011), onClick = {
                                 social.unblock(userId)
                                 view = v.copy(blockedByMe = false)
                                 onBlocked()
@@ -207,7 +209,7 @@ fun MerhabaUserProfileScreen(
                     if (v.blockedByMe) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "هذا الشخص محظور منك: ما بيشوف منشوراتك وما بيقدر يراسلك.",
+                            Str.s(R.string.merhabauserpro_006),
                             fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
                         )
                     }
@@ -226,7 +228,7 @@ fun MerhabaUserProfileScreen(
                 } else if (posts.isEmpty()) {
                     // The count above and the grid below must never contradict each other.
                     Text(
-                        if (v.postsCount > 0) "المنشورات مش ظاهرة لك." else "ما في منشورات.",
+                        if (v.postsCount > 0) Str.s(R.string.merhabauserpro_007) else Str.s(R.string.merhabauserpro_008),
                         fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f),
                     )
                 } else {
@@ -255,7 +257,7 @@ fun MerhabaUserProfileScreen(
     }
 
     if (reportOpen && v != null) {
-        ReportDialog(v.displayName.ifBlank { "هذا الشخص" }, onPick = { reason ->
+        ReportDialog(v.displayName.ifBlank { Str.s(R.string.callui_047) }, onPick = { reason ->
             social.reportUser(userId, reportCategory(reason))
             reportOpen = false
         }, onDismiss = { reportOpen = false })
@@ -265,16 +267,16 @@ fun MerhabaUserProfileScreen(
         AlertDialog(
             onDismissRequest = { confirmBlock = false },
             title = { Text("حظر ${v.displayName.ifBlank { "هذا الشخص" }}؟") },
-            text = { Text("لن ترى منشوراته أو ملفه، ولن يستطيع مراسلتك أو إضافتك، وتُزال الصداقة إن وُجدت. تقدر تلغي الحظر من الإعدادات.") },
+            text = { Text(Str.s(R.string.merhabauserpro_009)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmBlock = false
                     social.block(userId)
                     onBlocked()
                     onBack()
-                }) { Text("حظر", color = MerhabaDanger) }
+                }) { Text(Str.s(R.string.callui_046), color = MerhabaDanger) }
             },
-            dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text("إلغاء") } },
+            dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text(Str.s(R.string.callui_050)) } },
         )
     }
 }

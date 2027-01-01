@@ -33,6 +33,8 @@ import com.liqa.app.MPost
 import com.liqa.app.MProfile
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * The signed-in user's own profile: gorgeous hero block, stats, actions, and posts grid.
@@ -49,7 +51,7 @@ fun MerhabaMyProfileScreen(
     onPost: (MPost) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    MerhabaScreen("ملفي الشخصي") {
+    MerhabaScreen(Str.s(R.string.merhabamyprofi_001)) {
         // Hero profile card
         MerhabaCard(container = MerhabaCard) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -58,7 +60,7 @@ fun MerhabaMyProfileScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    profile.displayName.ifBlank { "بدون اسم" },
+                    profile.displayName.ifBlank { Str.s(R.string.merhabaauthui_014) },
                     fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -75,17 +77,17 @@ fun MerhabaMyProfileScreen(
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(arabicCount(posts.size, "منشور", "منشوران", "منشورات"), posts.size.toString(), Modifier.weight(1f))
-            StatCard(arabicCount(friendsCount, "صديق", "صديقان", "أصدقاء"), friendsCount.toString(), Modifier.weight(1f))
+            StatCard(arabicCount(posts.size, Str.s(R.string.merhabamyprofi_002), Str.s(R.string.merhabamyprofi_003), Str.s(R.string.merhabamyprofi_004)), posts.size.toString(), Modifier.weight(1f))
+            StatCard(arabicCount(friendsCount, Str.s(R.string.push_023), Str.s(R.string.merhabamyprofi_005), Str.s(R.string.merhabamyprofi_006)), friendsCount.toString(), Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MerhabaActionButton("تعديل الملف", Icons.Filled.Edit, Modifier.weight(1f), primary = true, onClick = onEdit)
-            MerhabaActionButton("الإعدادات", Icons.Filled.Settings, Modifier.weight(1f), primary = false, onClick = onSettings)
+            MerhabaActionButton(Str.s(R.string.merhabamyprofi_007), Icons.Filled.Edit, Modifier.weight(1f), primary = true, onClick = onEdit)
+            MerhabaActionButton(Str.s(R.string.merhabaauthui_028), Icons.Filled.Settings, Modifier.weight(1f), primary = false, onClick = onSettings)
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("منشوراتي وصوري", style = com.liqa.app.ui.theme.BlatType.section, color = MerhabaInk, modifier = Modifier.weight(1f))
+            Text(Str.s(R.string.merhabamyprofi_008), style = com.liqa.app.ui.theme.BlatType.section, color = MerhabaInk, modifier = Modifier.weight(1f))
             Row(
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(MerhabaCard).clickable { onRefresh() }
                     .padding(horizontal = 14.dp),
@@ -93,12 +95,12 @@ fun MerhabaMyProfileScreen(
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("تحديث", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk)
+                Text(Str.s(R.string.merhabamyprofi_009), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk)
             }
         }
         Spacer(Modifier.height(8.dp))
         if (posts.isEmpty()) {
-            MerhabaEmptyState(MerhabaIconPhoto, "ما في صور بعد", "أول صورة بتنشرها بتطلع هون.")
+            MerhabaEmptyState(MerhabaIconPhoto, Str.s(R.string.merhabamyprofi_010), Str.s(R.string.merhabamyprofi_011))
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),

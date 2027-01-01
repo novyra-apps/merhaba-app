@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** True while the phone has a usable network. Starts optimistic so the first frame is not a false alarm. */
 @Composable
@@ -65,7 +67,7 @@ fun MerhabaOfflineBar(online: Boolean, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Filled.Warning, contentDescription = null, tint = MerhabaInk, modifier = Modifier.size(18.dp))
         Text(
-            "لا يوجد اتصال بالإنترنت — تحقق من الشبكة وحاول مرة ثانية.",
+            Str.s(R.string.netstatus_001),
             color = MerhabaInk, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 8.dp),
         )

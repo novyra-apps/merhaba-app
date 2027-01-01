@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MNotice
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** In-app activity (friends, messages, likes, comments) vs system notices (warnings, sanctions, account). */
 private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_accepted", "comment", "like", "message")
@@ -24,13 +26,13 @@ private fun isAppNotice(type: String) = type in setOf("friend_request", "friend_
 @Composable
 fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, onBack: () -> Unit, onAppeal: (() -> Unit)? = null, initialTab: Int = 0) {
     var tab by remember { mutableStateOf(initialTab) }
-    MerhabaScreen("الإشعارات", onBack = onBack) {
+    MerhabaScreen(Str.s(R.string.merhabahomescr_005), onBack = onBack) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                MerhabaSubTabs(listOf("التطبيق", "النظام"), tab) { tab = it }
+                MerhabaSubTabs(listOf(Str.s(R.string.merhabanotices_001), Str.s(R.string.merhabanotices_002)), tab) { tab = it }
             }
             TextButton(onClick = onMarkAllRead) {
-                Text("تحديد الكل كمقروء", color = MerhabaPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(Str.s(R.string.merhabanotices_003), color = MerhabaPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -40,8 +42,8 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                 val shown = items.filter { isAppNotice(it.type) == (tab == 0) }
                 if (shown.isEmpty()) MerhabaEmptyState(
                     Icons.Filled.Notifications,
-                    if (tab == 0) "لا يوجد نشاط بعد" else "لا توجد إشعارات نظام",
-                    if (tab == 0) "طلبات الصداقة والرسائل والتفاعل بتظهر هنا." else "قرارات الإشراف والتنبيهات على حسابك بتظهر هنا.",
+                    if (tab == 0) Str.s(R.string.merhabanotices_004) else Str.s(R.string.merhabanotices_005),
+                    if (tab == 0) Str.s(R.string.merhabanotices_006) else Str.s(R.string.merhabanotices_007),
                 )
                 else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(shown) { n ->
@@ -76,7 +78,7 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
                             if ((n.type == "sanction" || n.type == "warning") && onAppeal != null) {
                                 Spacer(Modifier.height(4.dp))
                                 TextButton(onClick = onAppeal, modifier = Modifier.fillMaxWidth()) {
-                                    Text("الاعتراض على القرار", color = MerhabaInk, fontWeight = FontWeight.ExtraBold)
+                                    Text(Str.s(R.string.merhabanotices_008), color = MerhabaInk, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                         }
@@ -90,26 +92,26 @@ fun MerhabaNoticesScreen(items: List<MNotice>?, onMarkAllRead: () -> Unit = {}, 
 
 /** The server writes one notice text for every locale, in English. The app shows Arabic by type. */
 private fun noticeTitle(n: MNotice): String = when (n.type) {
-    "friend_request" -> "طلب صداقة"
-    "friend_accepted" -> "قُبل طلب الصداقة"
-    "invite_claimed" -> "دعوة انقبلت"
-    "message" -> "رسالة جديدة"
-    "post_like", "like" -> "إعجاب بمنشورك"
-    "post_comment", "comment" -> "تعليق على منشورك"
-    "sanction", "warning" -> "تنبيه على حسابك"
-    "appeal" -> "قرار الاعتراض"
-    "report" -> "بلاغك انعالج"
+    "friend_request" -> Str.s(R.string.push_008)
+    "friend_accepted" -> Str.s(R.string.merhabanotices_009)
+    "invite_claimed" -> Str.s(R.string.push_012)
+    "message" -> Str.s(R.string.push_002)
+    "post_like", "like" -> Str.s(R.string.merhabanotices_010)
+    "post_comment", "comment" -> Str.s(R.string.merhabanotices_011)
+    "sanction", "warning" -> Str.s(R.string.merhabanotices_012)
+    "appeal" -> Str.s(R.string.merhabanotices_013)
+    "report" -> Str.s(R.string.push_018)
     else -> n.title
 }
 
 private fun noticeBody(n: MNotice): String = when (n.type) {
-    "friend_request" -> "وصلك طلب صداقة جديد. افتح تبويب الأصدقاء لقبوله."
-    "friend_accepted" -> "صار عندك صديق جديد. افتح الرسائل وابدأ المحادثة."
-    "invite_claimed" -> "شخص ضافك من رابط الدعوة. صرتوا أصدقاء."
-    "message" -> "وصلك رد على رسالتك. افتح المحادثات لتقرأها."
-    "post_like", "like" -> "شخص أعجبه منشورك."
-    "post_comment", "comment" -> "في تعليق جديد على منشورك."
-    "sanction", "warning" -> "في إجراء على حسابك. افتح النظام لمعرفة التفاصيل."
-    "appeal" -> "تمت مراجعة اعتراضك."
+    "friend_request" -> Str.s(R.string.merhabanotices_014)
+    "friend_accepted" -> Str.s(R.string.merhabanotices_015)
+    "invite_claimed" -> Str.s(R.string.merhabanotices_016)
+    "message" -> Str.s(R.string.merhabanotices_017)
+    "post_like", "like" -> Str.s(R.string.merhabanotices_018)
+    "post_comment", "comment" -> Str.s(R.string.push_007)
+    "sanction", "warning" -> Str.s(R.string.merhabanotices_019)
+    "appeal" -> Str.s(R.string.merhabanotices_020)
     else -> n.message
 }

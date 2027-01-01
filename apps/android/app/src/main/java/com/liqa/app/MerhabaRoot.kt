@@ -63,7 +63,7 @@ fun MerhabaRoot(home: @Composable (MProfile, MerhabaAuthModel) -> Unit) {
     if (model == null) {
         // No client at all: show the plain sign-in screen instead of crashing on a null.
         CrashGuard.crumb(ctx, "api_unavailable")
-        MerhabaSignInScreen(false, "تعذّر تجهيز الاتصال بالخادم. أعد فتح التطبيق.", onGoogle = { })
+        MerhabaSignInScreen(false, Str.s(R.string.merhabaroot_001), onGoogle = { })
         return
     }
     CrashGuard.crumb(ctx, "auth_start")

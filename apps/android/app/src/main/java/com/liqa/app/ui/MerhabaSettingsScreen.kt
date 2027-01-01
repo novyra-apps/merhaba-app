@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.LocalStore
 import com.liqa.app.MerhabaSocial
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * The settings that were missing: a real switch for notifications and a place to undo a block.
@@ -40,14 +42,14 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
     var notifications by remember { mutableStateOf(store.notificationsOn) }
     LaunchedEffect(Unit) { social.refreshBlocked() }
 
-    MerhabaScreen("الإعدادات", onBack = onBack) {
+    MerhabaScreen(Str.s(R.string.merhabaauthui_028), onBack = onBack) {
         MerhabaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("الإشعارات", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                    Text(Str.s(R.string.merhabahomescr_005), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
                     Text(
-                        if (notifications) "بتوصلك إشعارات عند وجود شي جديد. النص على شاشة القفل عام بلا تفاصيل."
-                        else "الإشعارات مطفية — ما رح يوصلك شي.",
+                        if (notifications) Str.s(R.string.merhabasetting_001)
+                        else Str.s(R.string.merhabasetting_002),
                         fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
                     )
                 }
@@ -58,15 +60,15 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         Spacer(Modifier.height(10.dp))
 
         MerhabaCard {
-            Text("الترجمة", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            Text(Str.s(R.string.merhabasetting_003), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
             Spacer(Modifier.height(3.dp))
             Text(
-                "الترجمة بتصير على جهازك بالكامل، والنص ما بيطلع منه. أول مرة بتستخدم لغة، بينزل نموذجها على الواي فاي بس (عشرات الميغا)، وبعدها بيشتغل بلا إنترنت.",
+                Str.s(R.string.merhabasetting_004),
                 fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
             )
             Spacer(Modifier.height(4.dp))
             // Required attribution for the on-device translation library.
-            Text("الترجمة بواسطة Google ML Kit.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
+            Text(Str.s(R.string.merhabasetting_005), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
         }
 
         if (onPrivacy != null) {
@@ -74,10 +76,10 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
             MerhabaCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("الخصوصية", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
-                        Text("مين بيبعتلك طلب صداقة، آخر ظهور، إظهار البلد.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                        Text(Str.s(R.string.merhabaprivacy_001), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text(Str.s(R.string.merhabasetting_006), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
                     }
-                    TextButton(onClick = onPrivacy) { Text("فتح", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onPrivacy) { Text(Str.s(R.string.merhabasetting_007), color = MerhabaInk, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -85,9 +87,9 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         Spacer(Modifier.height(10.dp))
 
         MerhabaCard {
-            Text("قائمة الحظر", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+            Text(Str.s(R.string.merhabasetting_008), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
             Text(
-                if (social.blocked.isEmpty()) "ما حظرت حدا." else "الأشخاص اللي حظرتهم ما بيشوفوا منشوراتك وما بيقدروا يراسلوك.",
+                if (social.blocked.isEmpty()) Str.s(R.string.merhabasetting_009) else Str.s(R.string.merhabasetting_010),
                 fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f),
             )
             Spacer(Modifier.height(6.dp))
@@ -98,7 +100,7 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
                             MerhabaRingAvatar(b.displayName.ifBlank { "?" }, null, size = 32)
                             Spacer(Modifier.width(8.dp))
                             Text(b.displayName.ifBlank { b.id.take(8) + "…" }, fontSize = 13.sp, color = MerhabaInk, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { social.unblock(b.id) }) { Text("إلغاء الحظر", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { social.unblock(b.id) }) { Text(Str.s(R.string.merhabasetting_011), color = MerhabaInk, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -111,10 +113,10 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
             MerhabaCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("حسابك موقوف", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
-                        Text("تقدر تعترض على القرار وتشرح وجهة نظرك، ونراجعه.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                        Text(Str.s(R.string.merhabasetting_012), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                        Text(Str.s(R.string.merhabasetting_013), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
                     }
-                    TextButton(onClick = onAppeal) { Text("اعتراض", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onAppeal) { Text(Str.s(R.string.merhabasetting_014), color = MerhabaInk, fontWeight = FontWeight.Bold) }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -123,10 +125,10 @@ fun MerhabaSettingsScreen(social: MerhabaSocial, onBack: () -> Unit, onAccount: 
         MerhabaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("حسابك", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
-                    Text("تعديل الملف الشخصي، تسجيل الخروج، أو حذف الحساب.", fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
+                    Text(Str.s(R.string.merhabasetting_015), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk)
+                    Text(Str.s(R.string.merhabasetting_016), fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f))
                 }
-                TextButton(onClick = onAccount) { Text("فتح", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onAccount) { Text(Str.s(R.string.merhabasetting_007), color = MerhabaInk, fontWeight = FontWeight.Bold) }
             }
         }
     }

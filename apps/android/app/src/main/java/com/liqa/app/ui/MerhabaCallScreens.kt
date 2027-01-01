@@ -15,6 +15,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.AppViewModel
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * A friend is ringing. The same screen whether the app was open or a notification opened it: the
@@ -29,15 +31,15 @@ fun IncomingCallScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("مكالمة واردة", fontSize = 15.sp, color = MerhabaInk.copy(alpha = 0.7f))
+            Text(Str.s(R.string.merhabacallscr_001), fontSize = 15.sp, color = MerhabaInk.copy(alpha = 0.7f))
             Spacer(Modifier.height(10.dp))
             Text(call.peer.displayName, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Text("صديقك بيتصل فيك", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
+            Text(Str.s(R.string.merhabacallscr_002), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f))
             Spacer(Modifier.height(40.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                RoundCallButton("رفض", MerhabaDanger, MIcons.Close) { vm.declineIncomingCall() }
-                RoundCallButton("قبول", MerhabaPrimary, MIcons.Cam) { vm.acceptIncomingCall() }
+                RoundCallButton(Str.s(R.string.declinecallrec_001), MerhabaDanger, MIcons.Close) { vm.declineIncomingCall() }
+                RoundCallButton(Str.s(R.string.push_025), MerhabaPrimary, MIcons.Cam) { vm.acceptIncomingCall() }
             }
         }
     }
@@ -53,13 +55,13 @@ fun RingingScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("عم يرن", fontSize = 15.sp, color = MerhabaInk.copy(alpha = 0.7f))
+            Text(Str.s(R.string.merhabacallscr_003), fontSize = 15.sp, color = MerhabaInk.copy(alpha = 0.7f))
             Spacer(Modifier.height(10.dp))
-            Text(vm.peerName.ifBlank { call?.peer?.displayName ?: "صديق" }, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
+            Text(vm.peerName.ifBlank { call?.peer?.displayName ?: Str.s(R.string.push_023) }, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Text("إذا ما رد، المكالمة بتنتهي لحالها.", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+            Text(Str.s(R.string.merhabacallscr_004), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f), textAlign = TextAlign.Center)
             Spacer(Modifier.height(40.dp))
-            RoundCallButton("إلغاء", MerhabaDanger, MIcons.Close) { vm.cancelFriendCall() }
+            RoundCallButton(Str.s(R.string.callui_050), MerhabaDanger, MIcons.Close) { vm.cancelFriendCall() }
         }
     }
 }

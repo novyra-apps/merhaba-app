@@ -23,9 +23,11 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.Load
 import com.liqa.app.LocaleInference
 import com.liqa.app.PublicUser
+import com.liqa.app.Str
+import com.liqa.app.R
 
-fun genderName(g: String) = when (g) { "male" -> "ذكر"; "female" -> "أنثى"; else -> "آخر" }
-fun countryName(code: String?) = if (code.isNullOrBlank()) "بلد غير محدد" else java.util.Locale("", code).getDisplayCountry(java.util.Locale("ar")).ifBlank { code }
+fun genderName(g: String) = when (g) { "male" -> Str.s(R.string.peerinfo_001); "female" -> Str.s(R.string.peerinfo_002); else -> Str.s(R.string.commonui_001) }
+fun countryName(code: String?) = if (code.isNullOrBlank()) Str.s(R.string.commonui_002) else java.util.Locale("", code).getDisplayCountry(java.util.Locale("ar")).ifBlank { code }
 fun userLine(u: PublicUser) = listOf(genderName(u.gender), if (u.age > 0) "${u.age} سنة" else null, countryName(u.country)).filterNotNull().joinToString(" · ")
 
 @Composable
@@ -53,7 +55,7 @@ fun StateBox(state: Load, empty: Boolean, emptyText: String, onRetry: () -> Unit
         state is Load.Failed -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(state.message, textAlign = TextAlign.Center, fontSize = 15.sp)
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onRetry) { Text("إعادة المحاولة") }
+            OutlinedButton(onClick = onRetry) { Text(Str.s(R.string.commonui_003)) }
         }
         state is Load.Busy && empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         empty -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -75,7 +77,7 @@ fun SubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun ScreenTitle(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text("رجوع") }
+        TextButton(onClick = onBack) { Text(Str.s(R.string.callui_012)) }
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         Spacer(Modifier.width(64.dp))
     }

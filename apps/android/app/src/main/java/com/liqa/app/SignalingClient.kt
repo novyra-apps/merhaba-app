@@ -65,7 +65,7 @@ class SignalingClient(private val listener: Listener) {
             fun parse(msg: JSONObject): Matched {
                 val peer = msg.optJSONObject("peer") ?: JSONObject()
                 val room = msg.optString("session", "").ifEmpty { msg.getString("room") }
-                val name = peer.optString("displayName", "").ifEmpty { peer.optString("name", "") }.ifEmpty { "ضيف" }
+                val name = peer.optString("displayName", "").ifEmpty { peer.optString("name", "") }.ifEmpty { Str.s(R.string.appviewmodel_016) }
                 val sub = peer.optString("id", "").ifEmpty { peer.optString("sub", "") }
                 return Matched(room, msg.optBoolean("initiator", false), name, sub, peer)
             }

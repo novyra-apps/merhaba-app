@@ -19,7 +19,7 @@ data class PeerInfo(
             val ints = o.optJSONArray("interests")
             return PeerInfo(
                 id = o.optString("id", ""),
-                name = o.optString("displayName", "").ifBlank { o.optString("name", "") }.ifBlank { "ضيف" },
+                name = o.optString("displayName", "").ifBlank { o.optString("name", "") }.ifBlank { Str.s(R.string.appviewmodel_016) },
                 gender = o.optString("gender", "other"),
                 age = o.optInt("age", 0),   // 0 means the server did not say
                 country = o.optString("country", "").takeIf { it.length == 2 },
@@ -43,4 +43,4 @@ fun genderMark(g: String): String = when (g.lowercase()) { "male" -> "♂"; "fem
  * The gender as a word. The Arabic font has no ♀/♂ glyph, so a glyph on screen is an empty box;
  * every screen that shows a person's gender uses this, and [genderMark] stays for old callers.
  */
-fun genderWord(g: String): String = when (g.lowercase()) { "male" -> "ذكر"; "female" -> "أنثى"; else -> "" }
+fun genderWord(g: String): String = when (g.lowercase()) { "male" -> Str.s(R.string.peerinfo_001); "female" -> Str.s(R.string.peerinfo_002); else -> "" }

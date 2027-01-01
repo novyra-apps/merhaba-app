@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.Load
 import com.liqa.app.Post
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Posts: each photo with the person's picture, name, gender, age and country above it. */
 @Composable
@@ -42,11 +44,11 @@ fun PostsContent(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("المنشورات", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onRefresh) { Text("تحديث") }
-            Button(onClick = onNewPost, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("صورة جديدة") }
+            Text(Str.s(R.string.merhabasocials_007), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onRefresh) { Text(Str.s(R.string.merhabamyprofi_009)) }
+            Button(onClick = onNewPost, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(Str.s(R.string.merhabasocials_009)) }
         }
-        StateBox(state, posts.isEmpty(), "لا توجد منشورات بعد. انشر أول صورة.", onRefresh) {
+        StateBox(state, posts.isEmpty(), Str.s(R.string.postsui_001), onRefresh) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(posts) { p ->
                     LaunchedEffect(p.id) { onNeedImages(p) }
@@ -70,19 +72,19 @@ fun PostCard(
             Avatar(o?.displayName ?: "?", avatar, 42.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(o?.displayName ?: "مستخدم", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(o?.displayName ?: Str.s(R.string.merhabasocials_004), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (o != null) Text(userLine(o), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!p.mine && o != null) {
-                if (isFriend) TextButton(onClick = { onMessage(p) }) { Text("مراسلة") }
-                else TextButton(onClick = { onAddFriend(p) }) { Text("إضافة صديق") }
+                if (isFriend) TextButton(onClick = { onMessage(p) }) { Text(Str.s(R.string.callui_044)) }
+                else TextButton(onClick = { onAddFriend(p) }) { Text(Str.s(R.string.callui_017)) }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, Str.s(R.string.merhabasocials_021)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (p.mine) DropdownMenuItem(text = { Text("حذف المنشور") }, onClick = { menu = false; onDelete(p) })
+                    if (p.mine) DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_026)) }, onClick = { menu = false; onDelete(p) })
                     else {
-                        DropdownMenuItem(text = { Text("إبلاغ عن الصورة") }, onClick = { menu = false; onReport(p) })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_027)) }, onClick = { menu = false; onReport(p) })
                         DropdownMenuItem(text = { Text("حظر ${o?.displayName ?: "المستخدم"}") }, onClick = { menu = false; onBlock(p) })
                     }
                 }
@@ -94,9 +96,9 @@ fun PostCard(
                 photo != null -> Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 // A photo that will never arrive must not spin forever: say so and offer a retry.
                 photoError -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("تعذّر تحميل الصورة", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Str.s(R.string.msocial_019), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onRetryPhoto) { Text("إعادة المحاولة") }
+                    TextButton(onClick = onRetryPhoto) { Text(Str.s(R.string.commonui_003)) }
                 }
                 else -> CircularProgressIndicator(Modifier.size(28.dp))
             }
@@ -105,7 +107,7 @@ fun PostCard(
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { onLike(p) }) {
-                Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "إعجاب", tint = if (p.likedByMe) LiqaAccent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, Str.s(R.string.merhabasocials_028), tint = if (p.likedByMe) LiqaAccent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp)); Text("${p.likes}")
             }
             TextButton(onClick = { onComments(p) }) { Text("${p.comments} تعليق") }
@@ -116,16 +118,16 @@ fun PostCard(
 @Composable
 fun CommentsDialog(comments: List<com.liqa.app.Comment>, onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("التعليقات") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(Str.s(R.string.merhabasocials_031)) },
         text = {
             Column {
                 Column(Modifier.heightIn(max = 260.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                    if (comments.isEmpty()) Text("لا تعليقات بعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    comments.forEach { c -> Text((c.author?.displayName ?: "مستخدم") + ": " + c.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp)) }
+                    if (comments.isEmpty()) Text(Str.s(R.string.postsui_002), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    comments.forEach { c -> Text((c.author?.displayName ?: Str.s(R.string.merhabasocials_004)) + ": " + c.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp)) }
                 }
-                OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text("اكتب تعليقاً") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text(Str.s(R.string.merhabasocials_033)) }, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank()) { Text("إرسال") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
+        confirmButton = { TextButton(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank()) { Text(Str.s(R.string.callui_034)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.mainactivity_003)) } })
 }

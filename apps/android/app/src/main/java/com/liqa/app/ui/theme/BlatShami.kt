@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.R
+import com.liqa.app.Str
 
 /**
  * «بلاط شامي» — the Levantine tile design system.
@@ -381,8 +382,8 @@ fun BlatNavBar(selected: String, messagesUnread: Int, onSelect: (String) -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BlatNavItem("حسابي", Icons.Filled.Person, selected == "profile", false) { onSelect("profile") }
-        BlatNavItem("الرسائل", Icons.Filled.Email, selected == "messages", messagesUnread > 0) { onSelect("messages") }
+        BlatNavItem(Str.s(R.string.merhabaauthui_013), Icons.Filled.Person, selected == "profile", false) { onSelect("profile") }
+        BlatNavItem(Str.s(R.string.merhabasocials_034), Icons.Filled.Email, selected == "messages", messagesUnread > 0) { onSelect("messages") }
         // The raised middle action: the one thing this app is for.
         Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
             Box(
@@ -391,11 +392,11 @@ fun BlatNavBar(selected: String, messagesUnread: Int, onSelect: (String) -> Unit
                     .androidClickable(true) { onSelect("home") },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Search, contentDescription = "ابحث عن شريك", tint = p.onPrimary, modifier = Modifier.size(24.dp))
+                Icon(Icons.Filled.Search, contentDescription = Str.s(R.string.blatshami_001), tint = p.onPrimary, modifier = Modifier.size(24.dp))
             }
         }
-        BlatNavItem("الأصدقاء", Icons.Filled.Face, selected == "friends", false) { onSelect("friends") }
-        BlatNavItem("المنشورات", Icons.Filled.List, selected == "posts", false) { onSelect("posts") }
+        BlatNavItem(Str.s(R.string.merhabafriends_001), Icons.Filled.Face, selected == "friends", false) { onSelect("friends") }
+        BlatNavItem(Str.s(R.string.merhabasocials_007), Icons.Filled.List, selected == "posts", false) { onSelect("posts") }
     }
 }
 

@@ -38,6 +38,8 @@ import com.liqa.app.ui.theme.BlatShamiTheme
 import com.liqa.app.ui.theme.BlatTokens
 import com.liqa.app.ui.theme.BlatType
 import org.json.JSONObject
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * Privacy: who may send a friend request, whether last-seen shows, whether the country shows.
@@ -63,19 +65,19 @@ fun MerhabaPrivacyScreen(
             ) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع",
+                        Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012),
                         tint = Blat.t.ink, modifier = Modifier.size(24.dp).clickable { onBack() },
                     )
                     Spacer(Modifier.width(12.dp))
-                    Text("الخصوصية", style = BlatType.title, color = Blat.t.ink)
+                    Text(Str.s(R.string.merhabaprivacy_001), style = BlatType.title, color = Blat.t.ink)
                 }
                 Spacer(Modifier.height(BlatTokens.gap))
 
                 BlatCard {
-                    Text("طلبات الصداقة", style = BlatType.section, color = Blat.t.ink)
+                    Text(Str.s(R.string.merhabaprivacy_002), style = BlatType.section, color = Blat.t.ink)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "مين بيقدر يبعتلك طلب صداقة. ما بيأثر على صداقاتك الحالية.",
+                        Str.s(R.string.merhabaprivacy_003),
                         style = BlatType.small, color = Blat.t.muted,
                     )
                     Spacer(Modifier.height(BlatTokens.gapSm))
@@ -85,9 +87,9 @@ fun MerhabaPrivacyScreen(
                             if (social.privacyBusy || current == policy) return
                             social.savePrivacy(JSONObject().put("friendRequestPolicy", policy))
                         }
-                        BlatChip("الكل", current == "everyone", onClick = { set("everyone") })
-                        BlatChip("أصدقاء الأصدقاء", current == "friends_of_friends", onClick = { set("friends_of_friends") })
-                        BlatChip("لا أحد", current == "nobody", onClick = { set("nobody") })
+                        BlatChip(Str.s(R.string.homeui_009), current == "everyone", onClick = { set("everyone") })
+                        BlatChip(Str.s(R.string.merhabaprivacy_004), current == "friends_of_friends", onClick = { set("friends_of_friends") })
+                        BlatChip(Str.s(R.string.merhabaprivacy_005), current == "nobody", onClick = { set("nobody") })
                     }
                 }
 
@@ -96,10 +98,10 @@ fun MerhabaPrivacyScreen(
                 BlatCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("آخر ظهور", style = BlatType.section, color = Blat.t.ink)
+                            Text(Str.s(R.string.merhabaprivacy_006), style = BlatType.section, color = Blat.t.ink)
                             Text(
-                                if (p?.lastSeenVisible != false) "أصدقاؤك بيشوفوا إنك متصل وآخر مرة فتحت التطبيق."
-                                else "ما حدا بيشوف إذا كنت متصل ولا آخر ظهور.",
+                                if (p?.lastSeenVisible != false) Str.s(R.string.merhabaprivacy_007)
+                                else Str.s(R.string.merhabaprivacy_008),
                                 style = BlatType.small, color = Blat.t.muted,
                             )
                         }
@@ -122,10 +124,10 @@ fun MerhabaPrivacyScreen(
                 BlatCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("إظهار البلد", style = BlatType.section, color = Blat.t.ink)
+                            Text(Str.s(R.string.merhabaprivacy_009), style = BlatType.section, color = Blat.t.ink)
                             Text(
-                                if (p?.countryVisible != false) "بلدك بيظهر على ملفك وبالمنشورات."
-                                else "بلدك ما بيظهر لحدا، لا بملفك ولا بمنشوراتك.",
+                                if (p?.countryVisible != false) Str.s(R.string.merhabaprivacy_010)
+                                else Str.s(R.string.merhabaprivacy_011),
                                 style = BlatType.small, color = Blat.t.muted,
                             )
                         }
@@ -145,7 +147,7 @@ fun MerhabaPrivacyScreen(
 
                 Spacer(Modifier.height(BlatTokens.gap))
                 Text(
-                    "الجنس بينخبّى من ملفك الشخصي، وهناك خيار «إظهار الجنس» بيحدده.",
+                    Str.s(R.string.merhabaprivacy_012),
                     style = BlatType.caption, color = Blat.t.muted,
                 )
             }

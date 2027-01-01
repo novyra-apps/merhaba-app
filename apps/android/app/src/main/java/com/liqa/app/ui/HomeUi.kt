@@ -39,18 +39,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.ConnState
+import com.liqa.app.Str
+import com.liqa.app.R
 
 val HomeRegions = listOf(
-    "world" to "العالم",
-    "mena" to "الشرق الأوسط",
-    "turkey" to "تركيا",
-    "gulf" to "الخليج",
-    "europe" to "أوروبا",
-    "americas" to "أمريكا"
+    "world" to Str.s(R.string.homeui_001),
+    "mena" to Str.s(R.string.homeui_002),
+    "turkey" to Str.s(R.string.homeui_003),
+    "gulf" to Str.s(R.string.homeui_004),
+    "europe" to Str.s(R.string.homeui_005),
+    "americas" to Str.s(R.string.homeui_006)
 )
 
-fun genderLabel(key: String) = when (key) { "male" -> "ذكور"; "female" -> "إناث"; else -> "الكل" }
-fun regionLabel(key: String) = HomeRegions.firstOrNull { it.first == key }?.second ?: "العالم"
+fun genderLabel(key: String) = when (key) { "male" -> Str.s(R.string.homeui_007); "female" -> Str.s(R.string.homeui_008); else -> Str.s(R.string.homeui_009) }
+fun regionLabel(key: String) = HomeRegions.firstOrNull { it.first == key }?.second ?: Str.s(R.string.homeui_001)
 
 @Composable
 private fun SummaryPill(text: String) {
@@ -67,11 +69,11 @@ fun SafetyCard() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("للسلامة", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MerhabaGold)
-            Text("لا تشارك معلوماتك الشخصية أو المصرفية مع أي شخص.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-            Text("يمكنك الإبلاغ عن أي شخص أو حظره أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(Str.s(R.string.homeui_010), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MerhabaGold)
+            Text(Str.s(R.string.homeui_011), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(Str.s(R.string.homeui_012), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "نمنع لقطات الشاشة داخل المكالمة، لكن هذا لا يمنع الطرف الآخر من تسجيلك بوسائل أخرى.",
+                Str.s(R.string.homeui_013),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

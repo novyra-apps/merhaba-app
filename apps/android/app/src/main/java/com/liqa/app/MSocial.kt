@@ -32,10 +32,10 @@ internal fun shouldTranslate(m: MMessage, translated: Set<Long>, inFlight: Set<L
 /** The chat list line: the text itself, or the kind of a message that carries no text. Pure, so it is unit-tested. */
 internal fun chatPreview(last: String, kind: String): String = when {
     last.isNotBlank() -> last
-    kind == "image" -> "صورة"
-    kind == "video" -> "فيديو"
-    kind == "gift" -> "هدية"
-    else -> "مرفق"
+    kind == "image" -> Str.s(R.string.msocial_001)
+    kind == "video" -> Str.s(R.string.msocial_002)
+    kind == "gift" -> Str.s(R.string.msocial_003)
+    else -> Str.s(R.string.msocial_004)
 }
 
 /**
@@ -115,11 +115,11 @@ class MerhabaSocial(
             when {
                 out != null -> translations[m.id] = out
                 fail == Translate.Fail.NO_WIFI ->
-                    toast = "الترجمة بتنزّل اللغة مرة وحدة على الواي فاي. وصّل الواي فاي وجرّب."
+                    toast = Str.s(R.string.msocial_005)
                 fail == Translate.Fail.DOWNLOAD_FAILED ->
-                    toast = "ما نزل نموذج اللغة. جرّب مرة تانية بعد شوي."
+                    toast = Str.s(R.string.msocial_006)
                 fail == Translate.Fail.TRANSLATE_FAILED ->
-                    toast = "ما قدرت أترجم هالرسالة."
+                    toast = Str.s(R.string.msocial_007)
             }
         }
     }
@@ -137,12 +137,12 @@ class MerhabaSocial(
 
     private fun <T> bg(work: (MerhabaApi) -> T, done: (T) -> Unit) {
         val c = api()
-        if (c == null) { runOnMain { toast = "تعذّر تجهيز الاتصال بالخادم. جرّب مرة تانية." }; return }
+        if (c == null) { runOnMain { toast = Str.s(R.string.msocial_008) }; return }
         exec.execute {
             // An uncaught throw on this thread would kill the whole app; turn it into a toast + diagnostic.
             val r = try { work(c) } catch (t: Throwable) {
                 Diag.send("event", "social_bg_throw:" + t.javaClass.simpleName + ":" + (t.message ?: "").take(120))
-                runOnMain { toast = "صار خطأ غير متوقع. جرّب مرة ثانية." }
+                runOnMain { toast = Str.s(R.string.msocial_009) }
                 return@execute
             }
             runOnMain { done(r) }
@@ -193,7 +193,7 @@ class MerhabaSocial(
         bg({ it.createPost(image, caption.trim(), key) }) { r ->
             publishing = false
             handle(r, { id ->
-                toast = "تم النشر."
+                toast = Str.s(R.string.msocial_010)
                 // Drop any local copy of the same post before reloading, so the feed never shows it twice.
                 posts = posts.filterNot { it.id == id }.ifEmpty { posts }
                 refreshPosts(); onDone(true)
@@ -235,7 +235,7 @@ class MerhabaSocial(
     fun deletePost(p: MPost) = bg({ it.deletePost(p.id) }) { r -> handle(r, { posts = posts.filter { x -> x.id != p.id } }) }
 
     fun reportPost(p: MPost) = bg({ it.reportPost(p.id, "user_report") }) { r ->
-        handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
+        handle(r, { toast = Str.s(R.string.msocial_011) })
     }
 
     /** The accounts this one has blocked, shown in Settings. */
@@ -245,11 +245,11 @@ class MerhabaSocial(
     fun refreshBlocked() = bg({ it.blocked() }) { r -> handle(r, { blocked = it }, { }) }
 
     fun unblock(userId: String) = bg({ it.unblock(userId) }) { r ->
-        handle(r, { blocked = blocked.filterNot { b -> b.id == userId }; toast = "تم إلغاء الحظر." }, { toast = it })
+        handle(r, { blocked = blocked.filterNot { b -> b.id == userId }; toast = Str.s(R.string.msocial_012) }, { toast = it })
     }
 
     fun block(userId: String) = bg({ it.block(userId) }) { r ->
-        handle(r, { toast = "تم الحظر."; refreshPosts(); refreshChats() })
+        handle(r, { toast = Str.s(R.string.msocial_013); refreshPosts(); refreshChats() })
     }
 
     // ---- another person's page
@@ -280,7 +280,7 @@ class MerhabaSocial(
 
     /** Reporting a person, from their page. */
     fun reportUser(id: String, category: String) = bg({ it.reportUser(id, category) }) { r ->
-        handle(r, { toast = "وصل البلاغ. شكراً." })
+        handle(r, { toast = Str.s(R.string.msocial_014) })
     }
 
     // ---- privacy
@@ -343,7 +343,7 @@ class MerhabaSocial(
                 else thread.filterNot { it.id == m.id }
                 translations.remove(m.id)
                 refreshThread(force = true)
-            }, { toast = "ما انحذفت الرسالة. جرّب مرة تانية." })
+            }, { toast = Str.s(R.string.msocial_015) })
         }
     }
 
@@ -387,7 +387,7 @@ class MerhabaSocial(
                 is Api.Err -> {
                     Diag.event("send_fail:" + (r.error ?: "").take(60))
                     thread = thread.filterNot { it.id == tempId }
-                    toast = "ما انبعتت الرسالة. جرّب مرة تانية."
+                    toast = Str.s(R.string.msocial_016)
                 }
             }
         }
@@ -405,8 +405,8 @@ class MerhabaSocial(
             sendingMedia = false
             handle(r, { Diag.event("media_ok"); refreshThread(force = true); refreshChats() }, {
                 toast = when (it) {
-                    "too_large" -> "المقطع كبير. الحد ٣ ميغا للصورة و٨ ميغا للفيديو."
-                    "unsupported_media" -> "هذا النوع غير مدعوم. صورة JPG أو PNG، أو فيديو MP4."
+                    "too_large" -> Str.s(R.string.msocial_017)
+                    "unsupported_media" -> Str.s(R.string.msocial_018)
                     else -> it
                 }
             })
@@ -418,7 +418,7 @@ class MerhabaSocial(
         val u = threadWith ?: return
         bg({ it.sendChatGift(u.id, emoji) }) { r ->
             handle(r, { Diag.event("gift_ok"); refreshThread(force = true); refreshChats() }, {
-                toast = if (it == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات." else it
+                toast = if (it == "insufficient_coins") Str.s(R.string.appviewmodel_037) else it
             })
         }
     }
@@ -456,7 +456,7 @@ class MerhabaSocial(
                     images[key] = img
                     imageErrors.remove(key)
                 } else {
-                    imageErrors[key] = "تعذّر تحميل الصورة"
+                    imageErrors[key] = Str.s(R.string.msocial_019)
                 }
             }
         }
@@ -485,7 +485,7 @@ class MerhabaSocial(
                     images[key] = img
                     imageErrors.remove(key)
                 } else {
-                    imageErrors[key] = "تعذّر تحميل الصورة"
+                    imageErrors[key] = Str.s(R.string.msocial_019)
                 }
             }
         }
@@ -537,7 +537,7 @@ class MerhabaSocial(
                 images[key] = img
                 imageErrors.remove(key)
             } else {
-                imageErrors[key] = "تعذّر تحميل الصورة"
+                imageErrors[key] = Str.s(R.string.msocial_019)
             }
         }
     }

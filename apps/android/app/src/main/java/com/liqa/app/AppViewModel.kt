@@ -45,7 +45,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var inviteBusy by mutableStateOf(false); private set
 
     fun requestInvite() {
-        val m = merhaba ?: run { statusMessage = "الدعوات تحتاج اتصالاً بالخادم."; return }
+        val m = merhaba ?: run { statusMessage = Str.s(R.string.appviewmodel_001); return }
         if (inviteBusy) return
         inviteBusy = true
         Thread {
@@ -54,7 +54,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 inviteBusy = false
                 when (r) {
                     is Api.Ok -> inviteText = r.value.text
-                    is Api.Err -> statusMessage = "تعذر تجهيز رابط الدعوة، تحقق من الاتصال."
+                    is Api.Err -> statusMessage = Str.s(R.string.appviewmodel_002)
                 }
             }
         }.start()
@@ -66,17 +66,17 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun claimInvite(code: String, onClaimed: () -> Unit) {
         val m = merhaba ?: return
         val c = code.trim()
-        if (c.length < 4) { statusMessage = "الرمز قصير."; return }
+        if (c.length < 4) { statusMessage = Str.s(R.string.appviewmodel_003); return }
         Thread {
             val r = m.claimInvite(c)
             mainHandler.post {
                 when (r) {
-                    is Api.Ok -> { statusMessage = if (r.value) "صار عندك صديق جديد." else "صار عندك صديق جديد."; onClaimed() }
+                    is Api.Ok -> { statusMessage = if (r.value) Str.s(R.string.appviewmodel_004) else Str.s(R.string.appviewmodel_004); onClaimed() }
                     is Api.Err -> statusMessage = when (r.status) {
-                        404 -> "الرمز غير صحيح."
-                        400 -> "هاد رمزك، شاركه مع صديق بدل ما تستخدمه."
-                        403 -> "ما في إمكانية إضافة هذا الشخص."
-                        else -> "تعذر إضافة الصديق، تحقق من الاتصال."
+                        404 -> Str.s(R.string.appviewmodel_005)
+                        400 -> Str.s(R.string.appviewmodel_006)
+                        403 -> Str.s(R.string.appviewmodel_007)
+                        else -> Str.s(R.string.appviewmodel_008)
                     }
                 }
             }
@@ -94,7 +94,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             mainHandler.post {
                 when (r) {
                     is Api.Ok -> { coins = r.value.coins; store.coins = r.value.coins; statusMessage = "انضافت ${r.value.dailyAmount} عملة لرصيدك." }
-                    is Api.Err -> statusMessage = if (r.status == 429 || r.error == "claim_too_early") "مكافأتك اليومية لسا بدري عليها، جرّب بعد شوي." else "تعذر جمع المكافأة، تحقق من الاتصال."
+                    is Api.Err -> statusMessage = if (r.status == 429 || r.error == "claim_too_early") Str.s(R.string.appviewmodel_009) else Str.s(R.string.appviewmodel_010)
                 }
                 coinsClaiming = false
             }
@@ -275,7 +275,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 Thread {
                     val t = merhaba.freshAccessToken()
                     mainHandler.post {
-                        if (t == null) { statusMessage = "انتهت الجلسة. سجّل دخول من جديد."; screen = Screen.Home }
+                        if (t == null) { statusMessage = Str.s(R.string.appviewmodel_011); screen = Screen.Home }
                         else signaling.connect(url = pendingUrl, token = t, name = "", gender = "other", region = "world")
                     }
                 }.start()
@@ -289,7 +289,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             // A friend call that cannot reach the server must not leave a ringing screen up forever.
             if (st.phase == ConnPhase.Failed && screen == Screen.Ringing) {
                 inviteTo = null; outgoingCall = null; screen = Screen.Home
-                statusMessage = "ما قدرت أوصل للخادم. جرّب مرة تانية."
+                statusMessage = Str.s(R.string.appviewmodel_012)
             }
         },
     )
@@ -303,8 +303,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun noticeForHealing(st: ConnState) {
         if (st.phase != ConnPhase.Matched) { healingNotice = false; return }
         when {
-            st.signalingDown -> { healingNotice = false; setStatus("انقطع الاتصال بالخادم. المكالمة تكمل إذا كان الصوت والصورة شغالين.", 8000L) }
-            st.reconnecting && !healingNotice -> { healingNotice = true; setStatus("جارٍ إعادة الاتصال بالخادم…", 0L) }
+            st.signalingDown -> { healingNotice = false; setStatus(Str.s(R.string.appviewmodel_013), 8000L) }
+            st.reconnecting && !healingNotice -> { healingNotice = true; setStatus(Str.s(R.string.appviewmodel_014), 0L) }
             !st.reconnecting && healingNotice -> { healingNotice = false; setStatus(null, 0L) }
         }
     }
@@ -351,7 +351,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             callPhase = CallPhase.Idle
             peerName = ""
             incomingFriendRequest = false
-            setStatus("ما في حد مطابق للفلاتر هلق. وسّع الفلاتر أو جرّب بعد قليل.", 8000L)
+            setStatus(Str.s(R.string.appviewmodel_015), 8000L)
             if (screen == Screen.Searching) screen = Screen.Home
         }
 
@@ -375,7 +375,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             gate.close()
             this@AppViewModel.room = roomId
             this@AppViewModel.initiator = isInitiator
-            this@AppViewModel.peerName = peer.ifBlank { "ضيف" }
+            this@AppViewModel.peerName = peer.ifBlank { Str.s(R.string.appviewmodel_016) }
             this@AppViewModel.peerSub = sub
             callPhase = CallPhase.Connecting
             screen = Screen.Call
@@ -390,7 +390,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } else if (action == "friend_accept") {
                 mainHandler.post {
                     peerFriendStatus = "friends"
-                    social.toast = "أصبحتما صديقين."
+                    social.toast = Str.s(R.string.appviewmodel_017)
                 }
             } else {
                 gate.offer(data)
@@ -398,7 +398,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onSafetySaved(kind: String, saved: Boolean) {
-            if (!saved) social.toast = if (kind == "report") "لم يُحفظ البلاغ على الخادم بعد. أعد الإبلاغ بعد قليل." else "لم يُحفظ الحظر على الخادم بعد. سيُعاد إرساله عند الاتصال التالي."
+            if (!saved) social.toast = if (kind == "report") Str.s(R.string.appviewmodel_018) else Str.s(R.string.appviewmodel_019)
         }
 
         override fun onPeerLeft() {
@@ -423,13 +423,13 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onCallDeclined(callId: String) {
             mainHandler.post {
-                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = "رفض المكالمة." }
+                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = Str.s(R.string.appviewmodel_020) }
             }
         }
 
         override fun onCallNoAnswer(callId: String) {
             mainHandler.post {
-                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = "ما رد." }
+                if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = Str.s(R.string.appviewmodel_021) }
             }
         }
 
@@ -468,7 +468,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onReconnecting() {
-            mainHandler.post { if (callPhase == CallPhase.Connected) statusMessage = "جارٍ إعادة الاتصال…" }
+            mainHandler.post { if (callPhase == CallPhase.Connected) statusMessage = Str.s(R.string.appviewmodel_022) }
         }
 
         override fun onReconnected() {
@@ -501,7 +501,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onConnectionFailed() {
-            statusMessage = "فشل الاتصال بالطرف الآخر"
+            statusMessage = Str.s(R.string.appviewmodel_023)
             nextMatch()
         }
     })
@@ -521,7 +521,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val url = signalingUrl()
         if (url.isBlank() || url.contains("YOUR-SERVER-HOST") || !cleartextAllowed(url)) {
             inviteTo = null
-            statusMessage = "المكالمات غير متاحة الآن."
+            statusMessage = Str.s(R.string.appviewmodel_024)
             screen = Screen.Home
             return
         }
@@ -539,10 +539,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         outgoingCall = null
                         screen = Screen.Home
                         statusMessage = when (r.error) {
-                            "busy" -> "مشغول بمكالمة تانية."
-                            "too_soon" -> "جرّب بعد شوي."
-                            "not_friends" -> "المكالمات بين الأصدقاء فقط."
-                            else -> "ما قدرت أبدأ المكالمة."
+                            "busy" -> Str.s(R.string.appviewmodel_025)
+                            "too_soon" -> Str.s(R.string.appviewmodel_026)
+                            "not_friends" -> Str.s(R.string.appviewmodel_027)
+                            else -> Str.s(R.string.appviewmodel_028)
                         }
                     }
                 }
@@ -577,11 +577,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (signaling.isConnected) { joinCallId = null; signaling.joinCall(call.id) }
                     else {
                         val url = signalingUrl()
-                        if (url.isBlank()) { statusMessage = "المكالمات غير متاحة الآن."; screen = Screen.Home }
+                        if (url.isBlank()) { statusMessage = Str.s(R.string.appviewmodel_024); screen = Screen.Home }
                         else { pendingUrl = url; flow.start() }
                     }
                 } else {
-                    statusMessage = "انتهت المكالمة."
+                    statusMessage = Str.s(R.string.appviewmodel_029)
                     screen = Screen.Home
                 }
             }
@@ -614,7 +614,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         val url = signalingUrl()
                         if (url.isNotBlank()) { pendingUrl = url; flow.start() }
                     }
-                    else -> statusMessage = "انتهت المكالمة."
+                    else -> statusMessage = Str.s(R.string.appviewmodel_029)
                 }
             }
         }.start()
@@ -653,7 +653,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun completeProfile(name: String, birthDate: String, gender: String, interests: List<String>, country: String?, countrySource: String, language: String?, languageSource: String) {
         profileError = null
         if (!AgeRules.isAdult(birthDate, AgeRules.today())) {
-            profileError = if (AgeRules.ageOn(birthDate, AgeRules.today()) < 0) "تاريخ الميلاد غير صحيح." else "يجب أن يكون عمرك 18 سنة أو أكثر لاستخدام التطبيق."
+            profileError = if (AgeRules.ageOn(birthDate, AgeRules.today()) < 0) Str.s(R.string.appviewmodel_030) else Str.s(R.string.appviewmodel_031)
             return
         }
         // Only fields the server accepts: its profile schema is strict, and the three extras this
@@ -687,7 +687,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         // Backend not configured yet: say so plainly instead of dialing a
         // placeholder host and showing a raw resolution exception.
         if (url.isBlank() || url.contains("YOUR-SERVER-HOST")) {
-            statusMessage = "المكالمات غير متاحة بعد: خادم الاتصال لم يُفعَّل. سنخبرك فور جاهزيته."
+            statusMessage = Str.s(R.string.appviewmodel_032)
             screen = Screen.Home
             return
         }
@@ -695,7 +695,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         // but cleartext must never reach the open internet: refuse ws:// unless
         // the host is a private/loopback/link-local address. wss:// is unaffected.
         if (!cleartextAllowed(url)) {
-            statusMessage = "ws:// غير المشفّر مسموح فقط لخادم اختبار على شبكتك المحلية. استخدم wss:// للاتصال عبر الإنترنت."
+            statusMessage = Str.s(R.string.appviewmodel_033)
             screen = Screen.Home
             return
         }
@@ -812,12 +812,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val t = text.trim().take(CallWire.MAX_CHAT)
         if (t.isEmpty()) return
         if (webRtc.sendData(CallWire.encode(CallMsg.Chat(t)))) chat = (chat + ChatLine(true, t, ++chatSeq)).takeLast(200)
-        else statusMessage = "الرسالة لم تُرسل: الاتصال لم يكتمل بعد."
+        else statusMessage = Str.s(R.string.appviewmodel_034)
     }
 
     fun sendGift(emoji: String) {
         val m = merhaba
-        if (m == null) { statusMessage = "الهدايا تحتاج اتصالاً بالخادم."; return }
+        if (m == null) { statusMessage = Str.s(R.string.appviewmodel_035); return }
         Thread {
             val r = m.spendGift(emoji)
             mainHandler.post {
@@ -825,10 +825,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     is Api.Ok -> {
                         coins = r.value; store.coins = r.value
                         if (webRtc.sendData(CallWire.encode(CallMsg.Gift(emoji)))) giftBurst = GiftBurst(emoji, true, (giftBurst?.n ?: 0) + 1)
-                        else statusMessage = "الهدية لم تُرسل: الاتصال لم يكتمل بعد."
+                        else statusMessage = Str.s(R.string.appviewmodel_036)
                     }
-                    is Api.Err -> statusMessage = if (r.status == 402 || r.error == "insufficient_coins") "رصيدك ما بيكفي لهي الهدية. اجمع مكافأتك اليومية من شاشة العملات."
-                        else "تعذر إرسال الهدية، تحقق من الاتصال."
+                    is Api.Err -> statusMessage = if (r.status == 402 || r.error == "insufficient_coins") Str.s(R.string.appviewmodel_037)
+                        else Str.s(R.string.appviewmodel_038)
                 }
             }
         }.start()
@@ -843,7 +843,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun markChatRead() { chatUnread = 0 }
 
     fun addPeerFriend() {
-        if (!peerInfo.hasProfile) { statusMessage = "ما عنده ملف شخصي محفوظ بعد."; return }
+        if (!peerInfo.hasProfile) { statusMessage = Str.s(R.string.appviewmodel_039); return }
         if (merhaba != null) {
             val id = peerInfo.id
             Thread {
@@ -856,12 +856,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         }
                     }
                     statusMessage = when {
-                        res is Api.Ok && res.value == "friends" -> "أنتما صديقان."
-                        res is Api.Ok && res.value == "accepted" -> "أصبحتما صديقين."
-                        res is Api.Ok -> "أُرسل طلب الصداقة."
-                        res is Api.Err && res.error == "blocked" -> "تعذّر إرسال طلب الصداقة."
-                        res is Api.Err && res.error == "signed_out" -> "انتهت الجلسة. سجّل دخول من جديد."
-                        else -> "لم يُرسل الطلب. حاول بعد قليل."
+                        res is Api.Ok && res.value == "friends" -> Str.s(R.string.appviewmodel_040)
+                        res is Api.Ok && res.value == "accepted" -> Str.s(R.string.appviewmodel_017)
+                        res is Api.Ok -> Str.s(R.string.appviewmodel_041)
+                        res is Api.Err && res.error == "blocked" -> Str.s(R.string.appviewmodel_042)
+                        res is Api.Err && res.error == "signed_out" -> Str.s(R.string.appviewmodel_011)
+                        else -> Str.s(R.string.appviewmodel_043)
                     }
                 }
             }.start()
@@ -881,7 +881,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         room?.let { r ->
                             signaling.sendSignal(r, JSONObject().put("action", "friend_accept"))
                         }
-                        social.toast = "أصبحتما صديقين."
+                        social.toast = Str.s(R.string.appviewmodel_017)
                     }
                 }
             }.start()
@@ -937,7 +937,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 val jpeg = webRtc.peerFrame.jpeg()
                 if (jpeg != null && jpeg.isNotEmpty()) merhaba.reportFrame(id, jpeg)
             }
-            mainHandler.post { social.toast = if (ok) "وصل بلاغك." else "لم يُحفظ البلاغ. أعد الإبلاغ بعد قليل." }
+            mainHandler.post { social.toast = if (ok) Str.s(R.string.appviewmodel_044) else Str.s(R.string.appviewmodel_045) }
         }.start()
         else signaling.report(r, reason)
     }

@@ -21,15 +21,15 @@ sealed class MState {
 
 /** Arabic text for the server's error codes. Unknown codes get a generic message. */
 fun mMessage(code: String) = when (code) {
-    "network" -> "ما في اتصال بالسيرفر. جرّب مرة ثانية."
-    "age_declaration_required" -> "لازم تأكد إنك 18 سنة أو أكثر."
-    "invalid_token" -> "تعذّر تسجيل الدخول بحساب Google."
-    "account_suspended", "account_banned" -> "هذا الحساب موقوف."
-    "appeal_pending" -> "اعتراضك قيد المراجعة."
-    "under_age" -> "لازم يكون عمرك 18 سنة أو أكثر."
-    "invalid_request" -> "في معلومة غير صحيحة. راجع الحقول."
-    "signed_out" -> "انتهت الجلسة. سجّل دخول من جديد."
-    else -> "صار خطأ. جرّب مرة ثانية."
+    "network" -> Str.s(R.string.merhabaauthmod_001)
+    "age_declaration_required" -> Str.s(R.string.merhabaauthmod_002)
+    "invalid_token" -> Str.s(R.string.merhabaauthmod_003)
+    "account_suspended", "account_banned" -> Str.s(R.string.merhabaauthmod_004)
+    "appeal_pending" -> Str.s(R.string.merhabaauthmod_005)
+    "under_age" -> Str.s(R.string.merhabaauthmod_006)
+    "invalid_request" -> Str.s(R.string.merhabaauthmod_007)
+    "signed_out" -> Str.s(R.string.appviewmodel_011)
+    else -> Str.s(R.string.merhabaauthmod_008)
 }
 
 /** State holder for sign-in and profile. Network work runs on [io]; results are written back to Compose state. */
@@ -62,7 +62,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
                 CrashGuard.mark("auth_" + where + "_fail_" + t.javaClass.simpleName)
                 Diag.send("event", "auth_throw:" + where + ":" + t.javaClass.simpleName + ":" + (t.message ?: "").take(100))
                 onMain {
-                    error = "صار خطأ غير متوقع. جرّب مرة ثانية."
+                    error = Str.s(R.string.msocial_009)
                     if (state == MState.Busy) state = MState.SignedOut
                 }
             }
@@ -135,14 +135,14 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
     fun appeal(sanctionId: String, reason: String) {
         val cur = state as? MState.Restricted ?: return
         if (reason.isBlank()) {
-            onMain { error = "اكتب سبب الاعتراض." }
+            onMain { error = Str.s(R.string.merhabaauthmod_009) }
             return
         }
         onMain { error = null }
         safe("appeal") {
             when (val r = api.appeal(sanctionId, reason.trim())) {
                 is Api.Ok -> onMain { state = cur.copy(sent = true) }
-                is Api.Err -> onMain { error = if (r.error == "appeal_pending") "اعتراضك قيد المراجعة." else mMessage(r.error) }
+                is Api.Err -> onMain { error = if (r.error == "appeal_pending") Str.s(R.string.merhabaauthmod_005) else mMessage(r.error) }
             }
         }
     }
@@ -153,7 +153,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
 
     fun googleFailed(reason: String? = null) {
         onMain {
-            error = "تعذّر تسجيل الدخول بحساب Google." + (reason?.let { "\n$it" } ?: "")
+            error = Str.s(R.string.merhabaauthmod_003) + (reason?.let { "\n$it" } ?: "")
             state = MState.SignedOut
         }
     }
@@ -192,7 +192,7 @@ class MerhabaAuthModel(private val api: MerhabaApi, private val io: Executor) {
         safe("delete") {
             when (val r = api.deleteMe()) {
                 is Api.Ok -> onMain {
-                    notice = "حُذف حسابك. عندك 14 يوماً ترجع إذا سجّلت الدخول بجوجل بنفس الحساب، وبعدها تُمسح بياناتك نهائياً."
+                    notice = Str.s(R.string.merhabaauthmod_010)
                     state = MState.SignedOut
                 }
                 is Api.Err -> onMain { error = mMessage(r.error) }

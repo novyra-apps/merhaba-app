@@ -82,8 +82,9 @@ class ConnectionFlowTest {
     }
 
     @Test fun distinctMessagesPerRefusal() {
-        val msgs = listOf("auth_required", "not_allowed", "suspended", "banned", "x").map { ServerErrors.failureFor(it).message }
-        assertEquals(msgs.size, msgs.toSet().size)
+        // A plain JVM test has no Context, so compare the resource each code maps to.
+        val ids = listOf("auth_required", "not_allowed", "suspended", "banned", "x").map { ServerErrors.failureFor(it).messageId }
+        assertEquals(ids.size, ids.toSet().size)
     }
 
     @Test fun dropWhileQueuedHealsItselfAndRejoinsTheQueue() {

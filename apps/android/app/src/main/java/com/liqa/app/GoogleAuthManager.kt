@@ -57,8 +57,8 @@ class GoogleAuthManager(private val context: Context) {
 
     /** Short, user-facing reason for a failed sign-in. */
     fun describeError(t: Throwable): String = when (t) {
-        is GetCredentialCancellationException -> "أُلغيت عملية الدخول."
-        is NoCredentialException -> "لا يوجد حساب Google على هذا الجهاز. أضف حساباً من إعدادات الجهاز وجرّب."
+        is GetCredentialCancellationException -> Str.s(R.string.googleauthmana_001)
+        is NoCredentialException -> Str.s(R.string.googleauthmana_002)
         else -> t.javaClass.simpleName + ": " + (t.message ?: "?")
     }
 

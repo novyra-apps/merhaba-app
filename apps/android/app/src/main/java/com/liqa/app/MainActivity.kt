@@ -1,6 +1,9 @@
 package com.liqa.app
 
 import android.os.Bundle
+import android.content.Context
+import android.content.res.Configuration
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +63,19 @@ import com.liqa.app.ui.SearchingScreen
 import com.liqa.app.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
+
+    /**
+     * Arabic is the app's own language and the default resources are Arabic. A phone set to any
+     * other language gets English rather than Arabic, which is what the resource fallback would give.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val lang = newBase.resources.configuration.locales[0].language
+        if (lang == "ar" || lang == "en") { super.attachBaseContext(newBase); return }
+        val cfg = Configuration(newBase.resources.configuration)
+        cfg.setLocale(Locale.ENGLISH)
+        super.attachBaseContext(newBase.createConfigurationContext(cfg))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashGuard.install(this)
@@ -125,12 +141,12 @@ class MainActivity : ComponentActivity() {
                             val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + trace)
-                            appCtx.startActivity(android.content.Intent.createChooser(send, "إرسال تفاصيل الخطأ"))
+                            appCtx.startActivity(android.content.Intent.createChooser(send, Str.s(R.string.mainactivity_001)))
                             CrashGuard.clear(appCtx); crash.value = null
-                        }) { Text("مشاركة التفاصيل") }
+                        }) { Text(Str.s(R.string.mainactivity_002)) }
                     },
-                    dismissButton = { TextButton(onClick = { crash.value = null }) { Text("إغلاق") } },
-                    title = { Text("التطبيق وقف — أرسل التفاصيل") },
+                    dismissButton = { TextButton(onClick = { crash.value = null }) { Text(Str.s(R.string.mainactivity_003)) } },
+                    title = { Text(Str.s(R.string.mainactivity_004)) },
                     text = {
                         SelectionContainer {
                             Text(
@@ -237,7 +253,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     LaunchedEffect(Unit) { if (vm.screen != Screen.Searching && vm.screen != Screen.Call) vm.navigate(Screen.Home) }
     if (vm.screen == Screen.Searching) {
         com.liqa.app.ui.SearchingContent(vm.conn, profile.displayName, myPhoto,
-            filtersLine = if (vm.matchFilters.isDefault) "بحث عالمي: مع الجميع" else "بحث بفلاتر: " + com.liqa.app.ui.filterSummary(vm.matchFilters),
+            filtersLine = if (vm.matchFilters.isDefault) Str.s(R.string.mainactivity_005) else Str.s(R.string.mainactivity_006) + com.liqa.app.ui.filterSummary(vm.matchFilters),
             onCancel = { vm.cancelSearch() })
         return
     }
@@ -261,12 +277,12 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         val info = "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(android.content.Intent.EXTRA_TEXT, info + "\n\n" + crashStored)
-                        ctx.startActivity(android.content.Intent.createChooser(send, "إرسال تقرير الانهيار"))
+                        ctx.startActivity(android.content.Intent.createChooser(send, Str.s(R.string.mainactivity_007)))
                         CrashGuard.clear(ctx); crashStored = null
                     },
             ) {
                 androidx.compose.material3.Text(
-                    "تقرير انهيار محفوظ — إرسال",
+                    Str.s(R.string.mainactivity_008),
                     color = com.liqa.app.ui.MerhabaInk, fontSize = 13.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -338,7 +354,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         androidx.compose.runtime.LaunchedEffect(share) {
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, share)
-                            ctx.startActivity(android.content.Intent.createChooser(send, "شارك رابط الدعوة"))
+                            ctx.startActivity(android.content.Intent.createChooser(send, Str.s(R.string.mainactivity_009)))
                             vm.clearInvite()
                         }
                     }

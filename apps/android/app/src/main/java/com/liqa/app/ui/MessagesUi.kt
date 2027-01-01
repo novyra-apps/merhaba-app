@@ -15,6 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.*
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Messages: chats list and a Friends tab (with incoming requests). */
 @Composable
@@ -32,10 +34,10 @@ fun MessagesContent(
 ) {
     var tab by remember { mutableStateOf(initialTab) }
     Column(Modifier.fillMaxSize()) {
-        Text("الرسائل", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        SubTabs(listOf("الدردشات", "الأصدقاء" + if (friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
+        Text(Str.s(R.string.merhabasocials_034), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        SubTabs(listOf(Str.s(R.string.merhabasocials_035), Str.s(R.string.merhabafriends_001) + if (friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
         if (tab == 0) {
-            StateBox(state, chats.isEmpty(), "لا توجد دردشات. أضف أصدقاء من المنشورات لتبدأ المراسلة.", onRefresh) {
+            StateBox(state, chats.isEmpty(), Str.s(R.string.messagesui_001), onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(chats) { c ->
                         val u = c.with
@@ -53,14 +55,14 @@ fun MessagesContent(
             }
         } else {
             val empty = friends.friends.isEmpty() && friends.incoming.isEmpty() && friends.outgoing.isEmpty()
-            StateBox(state, empty, "لا أصدقاء بعد.", onRefresh) {
+            StateBox(state, empty, Str.s(R.string.messagesui_002), onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (friends.incoming.isNotEmpty()) item { Text("طلبات صداقة", fontWeight = FontWeight.SemiBold) }
-                    items(friends.incoming) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onAccept(u) }) { Text("قبول") }; TextButton(onClick = { onRemove(u) }) { Text("رفض") } } }
-                    if (friends.friends.isNotEmpty()) item { Text("الأصدقاء", fontWeight = FontWeight.SemiBold) }
-                    items(friends.friends) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onOpen(u) }) { Text("مراسلة") }; TextButton(onClick = { onRemove(u) }) { Text("إزالة") } } }
-                    if (friends.outgoing.isNotEmpty()) item { Text("طلبات مرسلة", fontWeight = FontWeight.SemiBold) }
-                    items(friends.outgoing) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onRemove(u) }) { Text("إلغاء الطلب") } } }
+                    if (friends.incoming.isNotEmpty()) item { Text(Str.s(R.string.messagesui_003), fontWeight = FontWeight.SemiBold) }
+                    items(friends.incoming) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onAccept(u) }) { Text(Str.s(R.string.push_025)) }; TextButton(onClick = { onRemove(u) }) { Text(Str.s(R.string.declinecallrec_001)) } } }
+                    if (friends.friends.isNotEmpty()) item { Text(Str.s(R.string.merhabafriends_001), fontWeight = FontWeight.SemiBold) }
+                    items(friends.friends) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onOpen(u) }) { Text(Str.s(R.string.callui_044)) }; TextButton(onClick = { onRemove(u) }) { Text(Str.s(R.string.messagesui_004)) } } }
+                    if (friends.outgoing.isNotEmpty()) item { Text(Str.s(R.string.messagesui_005), fontWeight = FontWeight.SemiBold) }
+                    items(friends.outgoing) { u -> FriendRow(u, images, onNeedAvatar) { TextButton(onClick = { onRemove(u) }) { Text(Str.s(R.string.messagesui_006)) } } }
                 }
             }
         }
@@ -85,7 +87,7 @@ fun ThreadContent(with: PublicUser, messages: List<ChatMessage>, onBack: () -> U
     Column(Modifier.fillMaxSize().imePadding()) {
         ScreenTitle(with.displayName, onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (messages.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("ابدأ المحادثة.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (messages.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(Str.s(R.string.messagesui_007), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(messages) { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.Start else Arrangement.End) {
@@ -97,10 +99,10 @@ fun ThreadContent(with: PublicUser, messages: List<ChatMessage>, onBack: () -> U
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text("اكتب رسالة") }, modifier = Modifier.weight(1f), maxLines = 3)
+            OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text(Str.s(R.string.merhabasocials_061)) }, modifier = Modifier.weight(1f), maxLines = 3)
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank()) { Text("إرسال") }
+            Button(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank()) { Text(Str.s(R.string.callui_034)) }
         }
-        TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("تحديث", fontSize = 12.sp) }
+        TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(Str.s(R.string.merhabamyprofi_009), fontSize = 12.sp) }
     }
 }

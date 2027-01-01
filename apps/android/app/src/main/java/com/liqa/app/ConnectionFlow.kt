@@ -13,7 +13,7 @@ package com.liqa.app
  */
 enum class ConnPhase { Idle, Connecting, Waking, Searching, Queued, Matched, Failed }
 
-data class Failure(val message: String, val retryable: Boolean)
+data class Failure(val message: String, val retryable: Boolean, val messageId: Int = 0)
 
 data class ConnState(
     val phase: ConnPhase = ConnPhase.Idle,
@@ -30,11 +30,11 @@ data class ConnState(
 object ServerErrors {
     /** Maps a server code (or local transport code) to a plain Arabic message. */
     fun failureFor(code: String): Failure = when (code) {
-        "auth_required" -> Failure("تعذّر تأكيد حساب Google. سجّل الخروج من الإعدادات ثم ادخل مرة ثانية.", false)
-        "not_allowed" -> Failure("التجربة الحالية خاصة بحسابات مصرّح لها فقط، وحسابك غير مضاف بعد.", false)
-        "suspended" -> Failure("هذا الحساب موقوف مؤقتاً بسبب بلاغات. جرّب لاحقاً.", false)
-        "banned" -> Failure("هذا الحساب محظور من استخدام الخدمة.", false)
-        else -> Failure("تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.", true)
+        "auth_required" -> Failure(Str.s(R.string.connectionflow_001), false, R.string.connectionflow_001)
+        "not_allowed" -> Failure(Str.s(R.string.connectionflow_002), false, R.string.connectionflow_002)
+        "suspended" -> Failure(Str.s(R.string.connectionflow_003), false, R.string.connectionflow_003)
+        "banned" -> Failure(Str.s(R.string.connectionflow_004), false, R.string.connectionflow_004)
+        else -> Failure(Str.s(R.string.connectionflow_005), true, R.string.connectionflow_005)
     }
 
     /** Codes that mean the server answered and said no: retrying cannot help. */
@@ -170,7 +170,7 @@ class ConnectionFlow(
             if (state.phase == ConnPhase.Matched) {
                 set(state.copy(reconnecting = false, signalingDown = true))
             } else {
-                fail(Failure("انقطع الاتصال بالخادم. حاول مرة أخرى.", true))
+                fail(Failure(Str.s(R.string.connectionflow_006), true))
             }
             return
         }

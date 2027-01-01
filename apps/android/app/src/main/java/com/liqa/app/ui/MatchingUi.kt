@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.ConnState
 import com.liqa.app.LocaleInference
 import com.liqa.app.MatchFilters
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Matching section: summary of active filters, start button, connection notice, safety card. */
 @Composable
@@ -45,13 +47,13 @@ fun MatchingContent(
                             .clickable(onClick = onStart),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("ابدأ\nالدردشة", textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06251D))
+                        Text(Str.s(R.string.matchingui_001), textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06251D))
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(filterSummary(filters), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
-                Text("سيُطلب إذن الكاميرا والميكروفون عند أول استخدام", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text(Str.s(R.string.matchingui_002), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
         SafetyCard()
@@ -60,14 +62,14 @@ fun MatchingContent(
 }
 
 fun filterSummary(f: MatchFilters): String {
-    if (f.isDefault) return "بدون فلاتر: مع الجميع"
+    if (f.isDefault) return Str.s(R.string.matchingui_003)
     val parts = mutableListOf<String>()
     if (f.gender != "any") parts += genderLabel(f.gender)
     if (f.region != "world") parts += regionLabel(f.region)
-    if (f.localOnly) parts += "من بلدي فقط"
+    if (f.localOnly) parts += Str.s(R.string.matchingui_004)
     if (f.countriesInclude.isNotEmpty()) parts += "دول مفضلة: ${f.countriesInclude.size}"
     if (f.countriesExclude.isNotEmpty()) parts += "دول مستبعدة: ${f.countriesExclude.size}"
-    if (f.languages.isNotEmpty()) parts += "لغات: " + f.languages.joinToString("، ") { LocaleInference.languageName(it) }
+    if (f.languages.isNotEmpty()) parts += Str.s(R.string.matchingui_005) + f.languages.joinToString("، ") { LocaleInference.languageName(it) }
     return parts.joinToString(" · ")
 }
 
@@ -81,7 +83,7 @@ fun MultiPickDialog(title: String, options: List<Pair<String, String>>, selected
         title = { Text(title) },
         text = {
             Column {
-                OutlinedTextField(value = q, onValueChange = { q = it }, placeholder = { Text("بحث") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = q, onValueChange = { q = it }, placeholder = { Text(Str.s(R.string.matchingui_006)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     options.filter { q.isBlank() || it.second.contains(q, true) || it.first.contains(q, true) }.forEach { (k, label) ->
@@ -93,8 +95,8 @@ fun MultiPickDialog(title: String, options: List<Pair<String, String>>, selected
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(sel) }) { Text("تم") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
+        confirmButton = { TextButton(onClick = { onDone(sel) }) { Text(Str.s(R.string.matchingui_007)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.callui_050)) } },
     )
 }
 
@@ -111,33 +113,33 @@ fun MatchFiltersDialog(
     val langs = remember { LocaleInference.CommonLanguages.map { it to LocaleInference.languageName(it) } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("فلاتر المطابقة") },
+        title = { Text(Str.s(R.string.matchingui_008)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("الجنس", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.s(R.string.matchingui_009), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("any", "male", "female").forEach { k -> FilterChip(selected = f.gender == k, onClick = { f = f.copy(gender = k) }, label = { Text(genderLabel(k)) }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("محلي: من بلدي فقط", fontSize = 15.sp)
-                        Text(if (myCountry.isNullOrBlank()) "بلدك غير محدد بعد، حدده من الملف الشخصي." else "بلدك: ${countryName(myCountry)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Str.s(R.string.matchingui_010), fontSize = 15.sp)
+                        Text(if (myCountry.isNullOrBlank()) Str.s(R.string.matchingui_011) else "بلدك: ${countryName(myCountry)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = f.localOnly, onCheckedChange = { f = f.copy(localOnly = it) })
                 }
-                FilterRow("دول مفضلة", if (f.countriesInclude.isEmpty()) "الكل" else f.countriesInclude.joinToString("، ") { countryName(it) }) { picker = "inc" }
-                FilterRow("دول مستبعدة", if (f.countriesExclude.isEmpty()) "لا شيء" else f.countriesExclude.joinToString("، ") { countryName(it) }) { picker = "exc" }
-                FilterRow("لغات مفضلة", if (f.languages.isEmpty()) "الكل" else f.languages.joinToString("، ") { LocaleInference.languageName(it) }) { picker = "lang" }
-                Text("من لم يحدد بلده أو لغته لا يظهر عند اختيار دول أو لغات مفضلة. الاستبعاد يغلب التفضيل.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FilterRow(Str.s(R.string.matchingui_012), if (f.countriesInclude.isEmpty()) Str.s(R.string.homeui_009) else f.countriesInclude.joinToString("، ") { countryName(it) }) { picker = "inc" }
+                FilterRow(Str.s(R.string.matchingui_013), if (f.countriesExclude.isEmpty()) Str.s(R.string.matchingui_014) else f.countriesExclude.joinToString("، ") { countryName(it) }) { picker = "exc" }
+                FilterRow(Str.s(R.string.matchingui_015), if (f.languages.isEmpty()) Str.s(R.string.homeui_009) else f.languages.joinToString("، ") { LocaleInference.languageName(it) }) { picker = "lang" }
+                Text(Str.s(R.string.matchingui_016), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = { onChange(f.normalized()); onDismiss() }) { Text("تطبيق") } },
-        dismissButton = { Row { TextButton(onClick = { f = MatchFilters() }) { Text("مسح") }; TextButton(onClick = onDismiss) { Text("إلغاء") } } },
+        confirmButton = { TextButton(onClick = { onChange(f.normalized()); onDismiss() }) { Text(Str.s(R.string.matchingui_017)) } },
+        dismissButton = { Row { TextButton(onClick = { f = MatchFilters() }) { Text(Str.s(R.string.matchingui_018)) }; TextButton(onClick = onDismiss) { Text(Str.s(R.string.callui_050)) } } },
     )
     when (picker) {
-        "inc" -> MultiPickDialog("دول مفضلة", countries, f.countriesInclude, { f = f.copy(countriesInclude = it); picker = "" }, { picker = "" })
-        "exc" -> MultiPickDialog("دول مستبعدة", countries, f.countriesExclude, { f = f.copy(countriesExclude = it); picker = "" }, { picker = "" })
-        "lang" -> MultiPickDialog("لغات مفضلة", langs, f.languages, { f = f.copy(languages = it); picker = "" }, { picker = "" })
+        "inc" -> MultiPickDialog(Str.s(R.string.matchingui_012), countries, f.countriesInclude, { f = f.copy(countriesInclude = it); picker = "" }, { picker = "" })
+        "exc" -> MultiPickDialog(Str.s(R.string.matchingui_013), countries, f.countriesExclude, { f = f.copy(countriesExclude = it); picker = "" }, { picker = "" })
+        "lang" -> MultiPickDialog(Str.s(R.string.matchingui_015), langs, f.languages, { f = f.copy(languages = it); picker = "" }, { picker = "" })
     }
 }
 

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.*
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Downscale to a sane feed size and compress as JPEG so a 48 MP photo fits the server's 3 MB cap. */
 private fun jpegBytes(b: Bitmap, maxSide: Int = 1600, quality: Int = 85): ByteArray {
@@ -114,10 +116,10 @@ private fun InAppVideoDialog(url: String, onClose: () -> Unit) {
                     },
                 )
             } else {
-                Text("ما قدرنا نشغّل الفيديو.", color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp)
+                Text(Str.s(R.string.merhabasocials_001), color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp)
             }
             Text(
-                "إغلاق",
+                Str.s(R.string.mainactivity_003),
                 color = androidx.compose.ui.graphics.Color.White,
                 fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
@@ -135,16 +137,16 @@ private fun openMedia(c: android.content.Context, url: String?) {
     try {
         c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     } catch (t: Throwable) {
-        android.widget.Toast.makeText(c, "ما في مشغّل فيديو على الجهاز.", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(c, Str.s(R.string.merhabasocials_002), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
 private fun sizeLabel(bytes: Int): String = if (bytes >= 1_000_000) {
-    String.format(java.util.Locale.ROOT, "%.1f ميغا", bytes / 1_000_000.0)
+    String.format(java.util.Locale.ROOT, Str.s(R.string.merhabasocials_003), bytes / 1_000_000.0)
 } else "${bytes / 1024} كيلو"
 
 private fun peerLine(p: MPeer): String =
-    listOfNotNull(genderWord(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { "مستخدم" }
+    listOfNotNull(genderWord(p.gender ?: "").takeIf { it.isNotEmpty() }, p.country?.let { flagEmoji(it) }).joinToString(" ").ifBlank { Str.s(R.string.merhabasocials_004) }
 
 private fun fmtTime(iso: String): String {
     // Server sends ISO-8601 UTC. Today -> HH:MM, older -> date + time. All locale-stable.
@@ -185,12 +187,12 @@ fun MerhabaPostsScreen(
         val ordered = all.sortedByDescending { it.first in present }.sortedBy { it.first !in present }
         AlertDialog(
             onDismissRequest = { showCountry = false },
-            title = { Text("منشورات من دولة") },
+            title = { Text(Str.s(R.string.merhabasocials_005)) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item {
                         TextButton(onClick = { showCountry = false; social.setPostsFilter(country = "", local = false) }) {
-                            Text("🌍  كل الدول", fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                            Text(Str.s(R.string.merhabasocials_006), fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                         }
                     }
                     items(ordered) { (code, name) ->
@@ -206,23 +208,23 @@ fun MerhabaPostsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showCountry = false }) { Text("إغلاق") } },
+            confirmButton = { TextButton(onClick = { showCountry = false }) { Text(Str.s(R.string.mainactivity_003)) } },
         )
     }
 
-    MerhabaScreen("المنشورات") {
+    MerhabaScreen(Str.s(R.string.merhabasocials_007)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MerhabaCard)
                     .border(2.dp, MerhabaInk, androidx.compose.foundation.shape.CircleShape).clickable { social.refreshPosts() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Filled.Refresh, contentDescription = Str.s(R.string.merhabamyprofi_009), tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
             Button(onClick = { pick.launch("image/*") }, shape = RoundedCornerShape(50), enabled = !publishing,
                 border = androidx.compose.foundation.BorderStroke(2.dp, MerhabaInk),
                 colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = MerhabaInk)) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                Text(if (publishing) "جارٍ النشر…" else "صورة جديدة", fontWeight = FontWeight.ExtraBold)
+                Text(if (publishing) Str.s(R.string.merhabasocials_008) else Str.s(R.string.merhabasocials_009), fontWeight = FontWeight.ExtraBold)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -235,14 +237,14 @@ fun MerhabaPostsScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk) }
             }
-            chip("الكل", !social.postsLocal && social.postsCountry.isBlank() && social.postsGender == "any") {
+            chip(Str.s(R.string.homeui_009), !social.postsLocal && social.postsCountry.isBlank() && social.postsGender == "any") {
                 social.setPostsFilter(country = "", gender = "any", local = false)
             }
-            chip("بلدي", social.postsLocal) { social.setPostsFilter(local = !social.postsLocal) }
-            chip("ذكور", social.postsGender == "male") { social.setPostsFilter(gender = if (social.postsGender == "male") "any" else "male") }
-            chip("إناث", social.postsGender == "female") { social.setPostsFilter(gender = if (social.postsGender == "female") "any" else "female") }
+            chip(Str.s(R.string.merhabahomescr_012), social.postsLocal) { social.setPostsFilter(local = !social.postsLocal) }
+            chip(Str.s(R.string.homeui_007), social.postsGender == "male") { social.setPostsFilter(gender = if (social.postsGender == "male") "any" else "male") }
+            chip(Str.s(R.string.homeui_008), social.postsGender == "female") { social.setPostsFilter(gender = if (social.postsGender == "female") "any" else "female") }
             chip(
-                if (social.postsCountry.isBlank()) "🌍 دولة" else com.liqa.app.flagEmoji(social.postsCountry) + " " + com.liqa.app.ui.countryName(social.postsCountry),
+                if (social.postsCountry.isBlank()) Str.s(R.string.merhabasocials_010) else com.liqa.app.flagEmoji(social.postsCountry) + " " + com.liqa.app.ui.countryName(social.postsCountry),
                 social.postsCountry.isNotBlank(),
             ) { showCountry = true }
         }
@@ -251,9 +253,9 @@ fun MerhabaPostsScreen(
             social.postsState == Load.Busy && social.posts.isEmpty() ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { MerhabaSkeletonCard(); MerhabaSkeletonCard() }
             social.postsState is Load.Failed && social.posts.isEmpty() ->
-                MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل المنشورات", (social.postsState as? Load.Failed)?.message ?: "حدث خطأ غير متوقع.", actionLabel = "إعادة المحاولة", onAction = { social.refreshPosts() })
+                MerhabaEmptyState(Icons.Filled.Warning, Str.s(R.string.merhabasocials_011), (social.postsState as? Load.Failed)?.message ?: Str.s(R.string.merhabasocials_012), actionLabel = Str.s(R.string.commonui_003), onAction = { social.refreshPosts() })
             social.posts.isEmpty() ->
-                MerhabaEmptyState(MerhabaIconPhoto, "لا توجد منشورات بعد", "انشر أول صورة وشارك لحظاتك مع الآخرين.")
+                MerhabaEmptyState(MerhabaIconPhoto, Str.s(R.string.merhabasocials_013), Str.s(R.string.merhabasocials_014))
             else -> {
                 // Belt and braces on top of the repository de-duplication: every key is unique and
                 // never blank, because a repeated or empty key is a hard crash inside LazyColumn.
@@ -288,32 +290,32 @@ fun MerhabaPostsScreen(
     pendingImage?.let { bytes ->
         var caption by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { if (!publishing) pendingImage = null },
-            title = { Text("نشر الصورة") },
+            title = { Text(Str.s(R.string.merhabasocials_015)) },
             text = {
                 OutlinedTextField(value = caption, onValueChange = { caption = it.take(500) },
-                    placeholder = { Text("اكتب وصفاً (اختياري)") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
+                    placeholder = { Text(Str.s(R.string.merhabasocials_016)) }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
             },
             confirmButton = {
                 // Disabled while a publish is in flight: the second tap is what used to create a second post.
                 TextButton(enabled = !publishing, onClick = {
                     publishing = true
                     social.publish(bytes, caption) { ok -> publishing = false; if (ok) pendingImage = null }
-                }) { Text(if (publishing) "جارٍ النشر…" else "نشر") }
+                }) { Text(if (publishing) Str.s(R.string.merhabasocials_008) else Str.s(R.string.merhabasocials_017)) }
             },
-            dismissButton = { TextButton(onClick = { if (!publishing) pendingImage = null }) { Text("إلغاء") } })
+            dismissButton = { TextButton(onClick = { if (!publishing) pendingImage = null }) { Text(Str.s(R.string.callui_050)) } })
     }
 
     reportTarget?.let { p ->
-        AlertDialog(onDismissRequest = { reportTarget = null }, title = { Text("إبلاغ عن الصورة؟") },
-            text = { Text("يُسجَّل البلاغ على الخادم. عند وصول ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً. لا نعدك بمراجعة بشرية.") },
-            confirmButton = { TextButton(onClick = { social.reportPost(p); reportTarget = null }) { Text("إبلاغ") } },
-            dismissButton = { TextButton(onClick = { reportTarget = null }) { Text("إلغاء") } })
+        AlertDialog(onDismissRequest = { reportTarget = null }, title = { Text(Str.s(R.string.merhabasocials_018)) },
+            text = { Text(Str.s(R.string.merhabasocials_019)) },
+            confirmButton = { TextButton(onClick = { social.reportPost(p); reportTarget = null }) { Text(Str.s(R.string.callui_018)) } },
+            dismissButton = { TextButton(onClick = { reportTarget = null }) { Text(Str.s(R.string.callui_050)) } })
     }
     blockTarget?.let { p ->
         AlertDialog(onDismissRequest = { blockTarget = null }, title = { Text("حظر ${p.owner?.displayName ?: "المستخدم"}؟") },
-            text = { Text("لن ترى منشوراته ولن يستطيع مراسلتك أو إضافتك، وتُزال الصداقة إن وُجدت.") },
-            confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text("حظر") } },
-            dismissButton = { TextButton(onClick = { blockTarget = null }) { Text("إلغاء") } })
+            text = { Text(Str.s(R.string.merhabasocials_020)) },
+            confirmButton = { TextButton(onClick = { p.owner?.let { social.block(it.id) }; blockTarget = null }) { Text(Str.s(R.string.callui_046)) } },
+            dismissButton = { TextButton(onClick = { blockTarget = null }) { Text(Str.s(R.string.callui_050)) } })
     }
     social.commentsFor?.let { p ->
         CommentsSheet(social.comments, onSend = { social.addComment(it) }, onDismiss = { social.closeComments() })
@@ -337,32 +339,32 @@ private fun PostCard(
             MerhabaRingAvatar(o?.displayName ?: "?", avatar, size = 42, onClick = onOpenProfile.takeIf { o != null })
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f).clickable(enabled = o != null) { onOpenProfile() }) {
-                Text(o?.displayName ?: "مستخدم", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, maxLines = 1)
-                Text(listOfNotNull(o?.let { peerLine(it) }.takeIf { it != "مستخدم" }, relTime(p.createdAt)).joinToString(" · "),
+                Text(o?.displayName ?: Str.s(R.string.merhabasocials_004), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, maxLines = 1)
+                Text(listOfNotNull(o?.let { peerLine(it) }.takeIf { it != Str.s(R.string.merhabasocials_004) }, relTime(p.createdAt)).joinToString(" · "),
                     fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.65f))
             }
             if (!p.mine && o != null) {
-                if (isFriend) TextButton(onClick = onMessage) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                if (isFriend) TextButton(onClick = onMessage) { Text(Str.s(R.string.callui_044), color = MerhabaInk, fontWeight = FontWeight.Bold) }
                 // A request already sent stays visible as sent, so nobody sends it twice.
-                else if (requested) Text("تم إرسال الطلب ✓", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 10.dp))
-                else TextButton(onClick = onAddFriend) { Text("إضافة", color = MerhabaInk, fontWeight = FontWeight.Bold) }
+                else if (requested) Text(Str.s(R.string.callui_042), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 10.dp))
+                else TextButton(onClick = onAddFriend) { Text(Str.s(R.string.merhabafriends_015), color = MerhabaInk, fontWeight = FontWeight.Bold) }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد", tint = MerhabaInk.copy(alpha = 0.7f)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, Str.s(R.string.merhabasocials_021), tint = MerhabaInk.copy(alpha = 0.7f)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (p.mine) {
                         DropdownMenuItem(
-                            text = { Text(if (p.visibility == "friends") "اجعل المنشور للجميع" else "اجعل المنشور للأصدقاء") },
+                            text = { Text(if (p.visibility == "friends") Str.s(R.string.merhabasocials_022) else Str.s(R.string.merhabasocials_023)) },
                             onClick = { menu = false; onVisibility(if (p.visibility == "friends") "public" else "friends") },
                         )
                         DropdownMenuItem(
-                            text = { Text(if (p.commentsEnabled) "إيقاف التعليقات" else "تشغيل التعليقات") },
+                            text = { Text(if (p.commentsEnabled) Str.s(R.string.merhabasocials_024) else Str.s(R.string.merhabasocials_025)) },
                             onClick = { menu = false; onCommentsEnabled(!p.commentsEnabled) },
                         )
-                        DropdownMenuItem(text = { Text("حذف المنشور") }, onClick = { menu = false; onDelete() })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_026)) }, onClick = { menu = false; onDelete() })
                     }
                     else {
-                        DropdownMenuItem(text = { Text("إبلاغ عن الصورة") }, onClick = { menu = false; onReport() })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_027)) }, onClick = { menu = false; onReport() })
                         DropdownMenuItem(text = { Text("حظر ${o?.displayName ?: "المستخدم"}") }, onClick = { menu = false; onBlock() })
                     }
                 }
@@ -381,9 +383,9 @@ private fun PostCard(
             when {
                 photo != null -> Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 photoError -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("تعذّر تحميل الصورة", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f))
+                    Text(Str.s(R.string.msocial_019), fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f))
                     Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onRetryPhoto) { Text("إعادة المحاولة", color = MerhabaPrimary) }
+                    TextButton(onClick = onRetryPhoto) { Text(Str.s(R.string.commonui_003), color = MerhabaPrimary) }
                 }
                 else -> CircularProgressIndicator(Modifier.size(28.dp), color = MerhabaPrimary)
             }
@@ -395,16 +397,16 @@ private fun PostCard(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onLike) {
-                Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "إعجاب",
+                Icon(if (p.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, Str.s(R.string.merhabasocials_028),
                     tint = if (p.likedByMe) MerhabaDanger else MerhabaInk, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(4.dp)); Text("${p.likes}", color = MerhabaInk, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onComments) {
-                Icon(Icons.Filled.MailOutline, "تعليق", tint = MerhabaInk, modifier = Modifier.size(19.dp))
+                Icon(Icons.Filled.MailOutline, Str.s(R.string.merhabasocials_029), tint = MerhabaInk, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(4.dp)); Text("${p.comments}", color = MerhabaInk, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onComments) { Text("عرض التعليقات", color = MerhabaInk.copy(alpha = 0.7f), fontSize = 12.sp) }
+            TextButton(onClick = onComments) { Text(Str.s(R.string.merhabasocials_030), color = MerhabaInk.copy(alpha = 0.7f), fontSize = 12.sp) }
         }
         if (p.caption.isNotBlank()) { Spacer(Modifier.height(2.dp)); Text(p.caption, fontSize = 15.sp, color = MerhabaInk, lineHeight = 21.sp) }
     }
@@ -416,17 +418,17 @@ private fun CommentsSheet(comments: List<MComment>, onSend: (String) -> Unit, on
     var text by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("التعليقات", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(Str.s(R.string.merhabasocials_031), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             LazyColumn(Modifier.heightIn(max = 320.dp).weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (comments.isEmpty()) item { Text("لا تعليقات بعد. كن أول من يعلّق.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+                if (comments.isEmpty()) item { Text(Str.s(R.string.merhabasocials_032), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
                 items(comments) { c ->
                     Row {
                         MerhabaRingAvatar(c.author?.displayName ?: "?", null, size = 28)
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(c.author?.displayName ?: "مستخدم", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(c.author?.displayName ?: Str.s(R.string.merhabasocials_004), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Spacer(Modifier.width(6.dp))
                                 Text(relTime(c.at), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -436,14 +438,14 @@ private fun CommentsSheet(comments: List<MComment>, onSend: (String) -> Unit, on
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text("اكتب تعليقاً", fontSize = 14.sp) },
+                OutlinedTextField(value = text, onValueChange = { text = it.take(500) }, placeholder = { Text(Str.s(R.string.merhabasocials_033), fontSize = 14.sp) },
                     modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp), maxLines = 2)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
                         .background(if (text.isNotBlank()) MerhabaPrimary else MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(enabled = text.isNotBlank()) { onSend(text); text = "" },
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = Str.s(R.string.callui_034), tint = if (text.isNotBlank()) MerhabaOnPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -465,14 +467,14 @@ fun MerhabaMessagesScreen(
     // The list refreshes itself while it is open: a message that arrives must move the counter without
     // the user leaving the page and coming back.
     LaunchedEffect(Unit) { while (true) { social.refreshChats(); delay(20_000) } }
-    MerhabaScreen("الرسائل") {
-        MerhabaSubTabs(listOf("الدردشات", "الأصدقاء" + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
+    MerhabaScreen(Str.s(R.string.merhabasocials_034)) {
+        MerhabaSubTabs(listOf(Str.s(R.string.merhabasocials_035), Str.s(R.string.merhabafriends_001) + if (friends != null && friends.incoming.isNotEmpty()) " (${friends.incoming.size})" else ""), tab) { tab = it }
         // One line with the total, so the number is readable without counting the rows.
         if (tab == 0 && social.chatsUnread > 0) {
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MerhabaPrimary.copy(alpha = 0.18f)).border(1.dp, MerhabaPrimary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
-                    if (social.chatsUnread == 1) "عندك رسالة غير مقروءة." else "عندك ${social.chatsUnread} رسائل غير مقروءة.",
+                    if (social.chatsUnread == 1) Str.s(R.string.merhabasocials_036) else "عندك ${social.chatsUnread} رسائل غير مقروءة.",
                     fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk,
                 )
             }
@@ -483,11 +485,11 @@ fun MerhabaMessagesScreen(
                 social.chatsState == Load.Busy && social.chats.isEmpty() ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { MerhabaSkeletonCard(); MerhabaSkeletonCard() }
                 social.chatsState is Load.Failed && social.chats.isEmpty() ->
-                    MerhabaEmptyState(Icons.Filled.Warning, "تعذر تحميل الدردشات", (social.chatsState as? Load.Failed)?.message ?: "حدث خطأ غير متوقع.", actionLabel = "إعادة المحاولة", onAction = { social.refreshChats() })
+                    MerhabaEmptyState(Icons.Filled.Warning, Str.s(R.string.merhabasocials_037), (social.chatsState as? Load.Failed)?.message ?: Str.s(R.string.merhabasocials_012), actionLabel = Str.s(R.string.commonui_003), onAction = { social.refreshChats() })
                 social.chats.isEmpty() -> MerhabaEmptyState(
-                    Icons.Filled.MailOutline, "لا توجد دردشات بعد",
-                    "المراسلة النصية بين الأصدقاء. أضف أصدقاء وابدأ المحادثة من تبويب الأصدقاء.",
-                    actionLabel = "أصدقائي", onAction = onFriends,
+                    Icons.Filled.MailOutline, Str.s(R.string.merhabasocials_038),
+                    Str.s(R.string.merhabasocials_039),
+                    actionLabel = Str.s(R.string.merhabasocials_040), onAction = onFriends,
                 )
                 else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(social.chats) { c ->
@@ -525,8 +527,8 @@ fun MerhabaMessagesScreen(
         } else when {
             friends == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
             friends.friends.isEmpty() && friends.incoming.isEmpty() -> MerhabaEmptyState(
-                Icons.Filled.Face, "لا يوجد أصدقاء بعد",
-                "أضف أصدقاء من شاشة المكالمة بزر «إضافة صديق» أو من المنشورات.",
+                Icons.Filled.Face, Str.s(R.string.merhabafriends_003),
+                Str.s(R.string.merhabasocials_041),
             )
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(friends.incoming) { p ->
@@ -537,10 +539,10 @@ fun MerhabaMessagesScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text("أرسل لك طلب صداقة", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Str.s(R.string.merhabasocials_042), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { onAccept(p) }) { Text("قبول") }
-                            TextButton(onClick = { onRemove(p) }) { Text("رفض", color = MaterialTheme.colorScheme.error) }
+                            TextButton(onClick = { onAccept(p) }) { Text(Str.s(R.string.push_025)) }
+                            TextButton(onClick = { onRemove(p) }) { Text(Str.s(R.string.declinecallrec_001), color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -554,8 +556,8 @@ fun MerhabaMessagesScreen(
                                 Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Text(peerLine(p), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { onCall(p) }) { Icon(MIcons.Cam, contentDescription = "مكالمة", tint = MerhabaInk) }
-                            TextButton(onClick = { onOpenChat(p) }) { Text("مراسلة") }
+                            IconButton(onClick = { onCall(p) }) { Icon(MIcons.Cam, contentDescription = Str.s(R.string.merhabasocials_043), tint = MerhabaInk) }
+                            TextButton(onClick = { onOpenChat(p) }) { Text(Str.s(R.string.callui_044)) }
                         }
                     }
                 }
@@ -564,13 +566,13 @@ fun MerhabaMessagesScreen(
     }
 }
 
-/** "آخر ظهور قبل ٥ د" — whether somebody is online at all is decided by the server. */
+/** Str.s(R.string.merhabasocials_044) — whether somebody is online at all is decided by the server. */
 fun lastSeenLabel(iso: String?, now: Long = System.currentTimeMillis()): String {
     val t = iso?.takeIf { it.isNotBlank() }?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
-        ?: return "آخر ظهور غير معروف"
+        ?: return Str.s(R.string.merhabasocials_045)
     val mins = ((now - t) / 60_000L).coerceAtLeast(0)
     return when {
-        mins < 1 -> "آخر ظهور قبل لحظات"
+        mins < 1 -> Str.s(R.string.merhabasocials_046)
         mins < 60 -> "آخر ظهور قبل $mins د"
         mins < 1440 -> "آخر ظهور قبل ${mins / 60} س"
         else -> "آخر ظهور قبل ${mins / 1440} ي"
@@ -587,7 +589,7 @@ fun PresenceLine(online: Boolean, lastSeenAt: String?, fontSize: androidx.compos
         )
         Spacer(Modifier.width(5.dp))
         Text(
-            if (online) "متصل الآن" else lastSeenLabel(lastSeenAt),
+            if (online) Str.s(R.string.merhabaauthui_007) else lastSeenLabel(lastSeenAt),
             fontSize = fontSize,
             color = if (online) MerhabaPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -628,8 +630,8 @@ fun MerhabaThreadScreen(
             val bmp = decodeUri(context, uri)
             // Same downscale as a post photo, so a 48 MP shot still fits the server's 3 MB cap.
             val jpg = if (bmp != null) jpegBytes(bmp, maxSide = 1280, quality = 82) else null
-            if (jpg == null) social.toast = "تعذّر قراءة الصورة."
-            else if (jpg.size > MAX_CHAT_IMAGE) social.toast = "الصورة كبيرة. جرّب صورة أصغر."
+            if (jpg == null) social.toast = Str.s(R.string.merhabasocials_047)
+            else if (jpg.size > MAX_CHAT_IMAGE) social.toast = Str.s(R.string.merhabasocials_048)
             else pending = PendingMedia(jpg, false)
         }
     }
@@ -641,10 +643,10 @@ fun MerhabaThreadScreen(
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val declared = uriSize(context, uri)
-            if (declared != null && declared > MAX_CHAT_VIDEO) social.toast = "الفيديو كبير. الحد ٨ ميغا."
+            if (declared != null && declared > MAX_CHAT_VIDEO) social.toast = Str.s(R.string.merhabasocials_049)
             else {
                 val bytes = uriBytes(context, uri, MAX_CHAT_VIDEO)
-                if (bytes == null || bytes.isEmpty()) social.toast = "الفيديو كبير أو ما انقرأ. الحد ٨ ميغا."
+                if (bytes == null || bytes.isEmpty()) social.toast = Str.s(R.string.merhabasocials_050)
                 else pending = PendingMedia(bytes, true)
             }
         }
@@ -660,23 +662,23 @@ fun MerhabaThreadScreen(
             // Header: avatar + name, then the back affordance from MerhabaScreenHeader's slot.
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012), tint = bt.ink)
                 }
                 ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { mediaOpen = true; social.loadSharedMedia() })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onOpenProfile(with) }) {
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
-                    Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { "صديق" },
+                    Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { Str.s(R.string.push_023) },
                         fontSize = 12.sp, color = bt.muted)
                     PresenceLine(social.peerOnline, social.peerLastSeenAt)
                 }
-                IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = "مكالمة", tint = bt.ink) }
+                IconButton(onClick = onCall) { Icon(Icons.Filled.Call, contentDescription = Str.s(R.string.merhabasocials_043), tint = bt.ink) }
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val shown = initialMessages ?: social.thread
                 if (shown.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("ابدأ المحادثة. 👋", color = bt.muted, fontSize = 15.sp)
+                    Text(Str.s(R.string.merhabasocials_051), color = bt.muted, fontSize = 15.sp)
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                     items(shown.size) { i ->
                         val m = shown[i]
@@ -687,8 +689,8 @@ fun MerhabaThreadScreen(
                             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bt.card2).padding(horizontal = 10.dp, vertical = 3.dp)) {
                                     Text(when (m.at.take(10)) {
-                                        java.time.LocalDate.now().toString() -> "اليوم"
-                                        java.time.LocalDate.now().minusDays(1).toString() -> "أمس"
+                                        java.time.LocalDate.now().toString() -> Str.s(R.string.merhabaonboard_035)
+                                        java.time.LocalDate.now().minusDays(1).toString() -> Str.s(R.string.merhabakit_002)
                                         else -> m.at.take(10)
                                     }, fontSize = 11.sp, color = bt.muted)
                                 }
@@ -721,7 +723,7 @@ fun MerhabaThreadScreen(
                                     }
                                     // A message its sender took back keeps its place and says so.
                                     m.kind == "deleted" -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(bt.card2).padding(horizontal = 12.dp, vertical = 9.dp)) {
-                                        Text("تم حذف هذه الرسالة", fontSize = 14.sp, lineHeight = 20.sp, color = bt.muted,
+                                        Text(Str.s(R.string.merhabasocials_052), fontSize = 14.sp, lineHeight = 20.sp, color = bt.muted,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                                     }
                                     else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) bt.primary else bt.card2).padding(horizontal = 12.dp, vertical = 9.dp)) {
@@ -739,14 +741,14 @@ fun MerhabaThreadScreen(
                                             modifier = Modifier.widthIn(max = 280.dp).padding(top = 3.dp, start = 4.dp, end = 4.dp),
                                         )
                                         social.translating.containsKey(m.id) -> Text(
-                                            "جارٍ الترجمة…", fontSize = 11.sp,
+                                            Str.s(R.string.merhabasocials_053), fontSize = 11.sp,
                                             color = bt.muted,
                                             modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                                         )
                                         else -> TextButton(
                                             onClick = { social.translateMessage(m) },
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        ) { Text("ترجمة", fontSize = 11.sp, color = bt.primary, fontWeight = FontWeight.Bold) }
+                                        ) { Text(Str.s(R.string.merhabasocials_054), fontSize = 11.sp, color = bt.primary, fontWeight = FontWeight.Bold) }
                                     }
                                 }
                                 // ✓ sent, ✓✓ the other side has read up to this message.
@@ -764,19 +766,19 @@ fun MerhabaThreadScreen(
             deleteTarget?.let { target ->
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { deleteTarget = null },
-                    title = { Text("حذف الرسالة", fontSize = 16.sp) },
+                    title = { Text(Str.s(R.string.merhabasocials_055), fontSize = 16.sp) },
                     text = {
                         Column {
                             // Only the sender can take it back from the other side, and only inside the window.
                             if (target.mine) TextButton(onClick = { deleteTarget = null; social.deleteMessage(target, forEveryone = true) }) {
-                                Text("حذف للجميع", color = bt.ink)
+                                Text(Str.s(R.string.merhabasocials_056), color = bt.ink)
                             }
                             TextButton(onClick = { deleteTarget = null; social.deleteMessage(target, forEveryone = false) }) {
-                                Text("حذف لدي", color = bt.ink)
+                                Text(Str.s(R.string.merhabasocials_057), color = bt.ink)
                             }
                         }
                     },
-                    confirmButton = { TextButton(onClick = { deleteTarget = null }) { Text("إلغاء") } },
+                    confirmButton = { TextButton(onClick = { deleteTarget = null }) { Text(Str.s(R.string.callui_050)) } },
                 )
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -787,16 +789,16 @@ fun MerhabaThreadScreen(
                             .border(2.dp, bt.ink, androidx.compose.foundation.shape.CircleShape)
                             .clickable { attachOpen = true },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Add, contentDescription = "إرفاق", tint = bt.ink, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(Icons.Filled.Add, contentDescription = Str.s(R.string.merhabasocials_058), tint = bt.ink, modifier = Modifier.size(22.dp)) }
                     DropdownMenu(expanded = attachOpen, onDismissRequest = { attachOpen = false }) {
-                        DropdownMenuItem(text = { Text("صورة") }, onClick = { attachOpen = false; pickImage.launch("image/*") })
-                        DropdownMenuItem(text = { Text("فيديو قصير") }, onClick = { attachOpen = false; pickVideo.launch("video/*") })
-                        DropdownMenuItem(text = { Text("هدية") }, onClick = { attachOpen = false; giftOpen = true })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.msocial_001)) }, onClick = { attachOpen = false; pickImage.launch("image/*") })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabasocials_059)) }, onClick = { attachOpen = false; pickVideo.launch("video/*") })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.msocial_003)) }, onClick = { attachOpen = false; giftOpen = true })
                         HorizontalDivider()
                         // Auto-translation is on by default and remembered; the switch lives here so the
                         // header stays clean. The original always stays under the translation.
                         DropdownMenuItem(
-                            text = { Text("الترجمة التلقائية") },
+                            text = { Text(Str.s(R.string.merhabasocials_060)) },
                             trailingIcon = { if (social.autoTranslate) Icon(Icons.Filled.Check, contentDescription = null, tint = bt.primary) },
                             onClick = { attachOpen = false; social.toggleAutoTranslate() },
                         )
@@ -805,7 +807,7 @@ fun MerhabaThreadScreen(
                 Spacer(Modifier.width(6.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.take(500) },
-                    placeholder = { Text("اكتب رسالة", fontSize = 14.sp, color = bt.ink.copy(alpha = 0.5f)) },
+                    placeholder = { Text(Str.s(R.string.merhabasocials_061), fontSize = 14.sp, color = bt.ink.copy(alpha = 0.5f)) },
                     modifier = Modifier.weight(1f), maxLines = 3,
                     shape = RoundedCornerShape(24.dp),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -822,7 +824,7 @@ fun MerhabaThreadScreen(
                         .border(2.dp, bt.ink, androidx.compose.foundation.shape.CircleShape)
                         .clickable(enabled = text.isNotBlank()) { view2.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); social.send(text); text = "" },
                     contentAlignment = Alignment.Center,
-                ) { Icon(MIcons.Send, contentDescription = "إرسال", tint = if (text.isNotBlank()) bt.onPrimary else bt.ink.copy(alpha = 0.45f), modifier = Modifier.size(20.dp)) }
+                ) { Icon(MIcons.Send, contentDescription = Str.s(R.string.callui_034), tint = if (text.isNotBlank()) bt.onPrimary else bt.ink.copy(alpha = 0.45f), modifier = Modifier.size(20.dp)) }
             }
         }
     }
@@ -835,17 +837,17 @@ fun MerhabaThreadScreen(
         var caption by remember(pm) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { if (!social.sendingMedia) pending = null },
-            title = { Text(if (pm.isVideo) "إرسال فيديو" else "إرسال صورة") },
+            title = { Text(if (pm.isVideo) Str.s(R.string.merhabasocials_062) else Str.s(R.string.merhabasocials_063)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = caption, onValueChange = { caption = it.take(500) },
-                        placeholder = { Text("تعليق (اختياري)", fontSize = 14.sp) },
+                        placeholder = { Text(Str.s(R.string.merhabasocials_064), fontSize = 14.sp) },
                         modifier = Modifier.fillMaxWidth(), maxLines = 3,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (pm.isVideo) "فيديو حتى ٨ ميغا." else "صورة حتى ٣ ميغا.",
+                        if (pm.isVideo) Str.s(R.string.merhabasocials_065) else Str.s(R.string.merhabasocials_066),
                         fontSize = 11.sp, color = bt.ink.copy(alpha = 0.6f),
                     )
                 }
@@ -859,9 +861,9 @@ fun MerhabaThreadScreen(
                         pending = null
                         social.sendMedia(bytes, cap)
                     },
-                ) { Text("إرسال") }
+                ) { Text(Str.s(R.string.callui_034)) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("إلغاء") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(Str.s(R.string.callui_050)) } },
         )
     }
     }
@@ -881,7 +883,7 @@ private fun PhotoBubble(photo: ImageBitmap?, failed: Boolean) {
                 val ratio = if (photo.height > 0) photo.width.toFloat() / photo.height.toFloat() else 1f
                 Image(photo, null, Modifier.width(220.dp).aspectRatio(ratio.coerceIn(0.6f, 1.9f)), contentScale = ContentScale.Crop)
             }
-            failed -> Text("تعذّر تحميل الصورة", fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.65f), modifier = Modifier.padding(16.dp))
+            failed -> Text(Str.s(R.string.msocial_019), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.65f), modifier = Modifier.padding(16.dp))
             else -> CircularProgressIndicator(Modifier.padding(24.dp).size(26.dp), color = MerhabaPrimary)
         }
     }
@@ -896,9 +898,9 @@ private fun VideoBubble(m: MMessage, onOpen: () -> Unit) {
             .border(2.dp, MerhabaInk.copy(alpha = 0.35f), shape).clickable { onOpen() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.PlayArrow, "تشغيل الفيديو", tint = MerhabaInk, modifier = Modifier.size(48.dp))
+        Icon(Icons.Filled.PlayArrow, Str.s(R.string.merhabasocials_067), tint = MerhabaInk, modifier = Modifier.size(48.dp))
         Text(
-            m.mediaSize?.let { sizeLabel(it) } ?: "فيديو",
+            m.mediaSize?.let { sizeLabel(it) } ?: Str.s(R.string.msocial_002),
             fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.7f),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
         )
@@ -915,7 +917,7 @@ private fun GiftBubble(emoji: String, mine: Boolean) {
             .border(2.dp, MerhabaInk, shape).padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
         Text(emoji, fontSize = 44.sp)
-        Text(if (mine) "أرسلت هدية" else "وصلتك هدية", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.75f))
+        Text(if (mine) Str.s(R.string.callui_035) else Str.s(R.string.callui_036), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.75f))
     }
 }
 
@@ -936,9 +938,9 @@ fun SharedMediaScreen(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
             BlatCanvas(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = bt.ink) }
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012), tint = bt.ink) }
                         Column(Modifier.weight(1f)) {
-                            Text("الوسائط المشتركة", style = MaterialTheme.typography.titleMedium, color = bt.ink)
+                            Text(Str.s(R.string.merhabasocials_068), style = MaterialTheme.typography.titleMedium, color = bt.ink)
                             Text(with.displayName, fontSize = 12.sp, color = bt.muted)
                         }
                         Text("${social.sharedMedia.size}", fontSize = 13.sp, color = bt.muted)
@@ -953,7 +955,7 @@ fun SharedMediaScreen(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
                         }
                         Load.Ready -> if (social.sharedMedia.isEmpty()) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("ما في صور أو فيديوهات بهالمحادثة بعد.", color = bt.muted, fontSize = 15.sp)
+                                Text(Str.s(R.string.merhabasocials_069), color = bt.muted, fontSize = 15.sp)
                             }
                         } else LazyVerticalGrid(
                             columns = GridCells.Fixed(3),
@@ -972,7 +974,7 @@ fun SharedMediaScreen(social: MerhabaSocial, with: MPeer, onClose: () -> Unit) {
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (img != null) Image(img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else if (m.kind == "video") Icon(Icons.Filled.PlayArrow, contentDescription = "فيديو", tint = bt.ink, modifier = Modifier.size(28.dp))
+                                    else if (m.kind == "video") Icon(Icons.Filled.PlayArrow, contentDescription = Str.s(R.string.msocial_002), tint = bt.ink, modifier = Modifier.size(28.dp))
                                     else CircularProgressIndicator(color = bt.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                                 }
                             }

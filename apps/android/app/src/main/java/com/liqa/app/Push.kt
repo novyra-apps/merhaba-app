@@ -27,20 +27,20 @@ object Push {
     const val CHANNEL_CALLS = "merhaba_calls"
     const val EXTRA_CALL_ID = "callId"
     private const val CALL_NOTIFICATION_ID = 3001
-    const val GENERIC_TITLE = "مرحبا"
-    const val GENERIC_TEXT = "عندك إشعار جديد"
+    val GENERIC_TITLE = Str.s(R.string.push_001)
+    val GENERIC_TEXT = Str.s(R.string.noticepoll_001)
 
     /** Title and body per notice type. An unknown type falls back to the generic line. */
     private val TEXTS = mapOf(
-        "message" to ("رسالة جديدة" to "وصلتك رسالة جديدة من صديق. افتح التطبيق لتقرأها."),
-        "post_like" to ("إعجاب جديد" to "في إعجاب جديد على منشورك."),
-        "post_comment" to ("تعليق جديد" to "في تعليق جديد على منشورك."),
-        "friend_request" to ("طلب صداقة" to "وصلك طلب صداقة."),
-        "friend_accepted" to ("قبلوا صداقتك" to "انقبل طلب الصداقة."),
-        "invite_claimed" to ("دعوة انقبلت" to "شخص ضافك من رابط الدعوة."),
-        "sanction" to ("إشعار عن حسابك" to "افتح التطبيق لتعرف التفاصيل."),
-        "appeal" to ("قرار الاستئناف" to "افتح التطبيق لتعرف القرار."),
-        "report" to ("بلاغك انعالج" to "شكراً لمساعدتك بخلي مرحبا أأمن."),
+        "message" to (Str.s(R.string.push_002) to Str.s(R.string.push_003)),
+        "post_like" to (Str.s(R.string.push_004) to Str.s(R.string.push_005)),
+        "post_comment" to (Str.s(R.string.push_006) to Str.s(R.string.push_007)),
+        "friend_request" to (Str.s(R.string.push_008) to Str.s(R.string.push_009)),
+        "friend_accepted" to (Str.s(R.string.push_010) to Str.s(R.string.push_011)),
+        "invite_claimed" to (Str.s(R.string.push_012) to Str.s(R.string.push_013)),
+        "sanction" to (Str.s(R.string.push_014) to Str.s(R.string.push_015)),
+        "appeal" to (Str.s(R.string.push_016) to Str.s(R.string.push_017)),
+        "report" to (Str.s(R.string.push_018) to Str.s(R.string.push_019)),
     )
 
     fun textFor(type: String?): Pair<String, String> = TEXTS[type] ?: (GENERIC_TITLE to GENERIC_TEXT)
@@ -62,7 +62,7 @@ object Push {
     fun ensureCallChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_CALLS, "المكالمات", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_CALLS, Str.s(R.string.push_020), NotificationManager.IMPORTANCE_HIGH).apply {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             enableVibration(true)
             setSound(
@@ -75,7 +75,7 @@ object Push {
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "إشعارات الحساب", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, Str.s(R.string.push_021), NotificationManager.IMPORTANCE_DEFAULT).apply {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
         })
     }
@@ -113,15 +113,15 @@ object Push {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(context, CHANNEL_CALLS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("مكالمة من " + (name?.takeIf { it.isNotBlank() } ?: "صديق"))
-            .setContentText("اضغط للرد")
+            .setContentTitle(Str.s(R.string.push_022) + (name?.takeIf { it.isNotBlank() } ?: Str.s(R.string.push_023)))
+            .setContentText(Str.s(R.string.push_024))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(true).setAutoCancel(true)
             .setContentIntent(open)
-            .addAction(0, "قبول", open)
-            .addAction(0, "رفض", decline)
+            .addAction(0, Str.s(R.string.push_025), open)
+            .addAction(0, Str.s(R.string.declinecallrec_001), decline)
         // Android 14 lets the user refuse full-screen intents. Ask, and fall back to the heads-up.
         val canFull = Build.VERSION.SDK_INT < 34 ||
             runCatching { context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() }.getOrDefault(false)

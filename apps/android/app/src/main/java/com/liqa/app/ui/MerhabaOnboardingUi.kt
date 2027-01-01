@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MerhabaConfig
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Launch screen: brand, a spinner while the backend is checked, and a retry when it does not answer. */
 @Composable
@@ -40,13 +42,13 @@ fun MerhabaSplashScreen(offline: Boolean, onRetry: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
                 Box(Modifier.size(150.dp).scale(scale).clip(CircleShape).background(Brush.radialGradient(listOf(MerhabaPrimary.copy(alpha = glow), Color.Transparent))))
-                MerhabaBrandMark(tagline = "مكالمات فيديو مع ناس جدد", large = true)
+                MerhabaBrandMark(tagline = Str.s(R.string.merhabaonboard_053), large = true)
             }
             Spacer(Modifier.height(28.dp))
             if (offline) {
-                Text("ما قدرنا نتصل بالسيرفر. تأكد من الإنترنت وجرّب مرة ثانية.", textAlign = TextAlign.Center)
+                Text(Str.s(R.string.merhabaonboard_054), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
-                MerhabaPrimaryButton("إعادة المحاولة", onRetry)
+                MerhabaPrimaryButton(Str.s(R.string.commonui_003), onRetry)
             } else CircularProgressIndicator(color = MerhabaPrimary)
         }
     }
@@ -58,21 +60,21 @@ fun MerhabaConsentScreen(onAccept: () -> Unit) {
     var tos by remember { mutableStateOf(false) }; var privacy by remember { mutableStateOf(false) }; var rules by remember { mutableStateOf(false) }
     MerhabaCanvas {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            MerhabaScreenHeader("أهلاً بك في مرحبا", subtitle = "دردشة فيديو عشوائية مع أشخاص جدد. للبالغين فقط (18+).")
+            MerhabaScreenHeader(Str.s(R.string.merhabaauthui_002), subtitle = Str.s(R.string.merhabaonboard_055))
             Spacer(Modifier.height(16.dp))
-            FeatureRow(Icons.Filled.PlayArrow, "الكاميرا والمايك بس أثناء المكالمة", "ولا نسجّل المكالمات أبداً")
-            FeatureRow(Icons.Filled.Lock, "أمان أولاً", "إبلاغ وحظر بأي لحظة، وإشراف على المخالفات")
-            FeatureRow(Icons.Filled.Notifications, "الإشعارات", "نحتاج إذنها لنخبرك بطلبات الصداقة وقرارات الإشراف")
+            FeatureRow(Icons.Filled.PlayArrow, Str.s(R.string.merhabaonboard_056), Str.s(R.string.merhabaonboard_057))
+            FeatureRow(Icons.Filled.Lock, Str.s(R.string.merhabaonboard_058), Str.s(R.string.merhabaonboard_059))
+            FeatureRow(Icons.Filled.Notifications, Str.s(R.string.merhabahomescr_005), Str.s(R.string.merhabaonboard_060))
             Spacer(Modifier.height(16.dp))
             GlassCard {
-                Check("أوافق على شروط الاستخدام", tos) { tos = it }
-                Check("أوافق على سياسة الخصوصية", privacy) { privacy = it }
-                Check("ألتزم بإرشادات المجتمع: لا تحرش، لا عري، لا قاصرين، لا احتيال", rules) { rules = it }
+                Check(Str.s(R.string.merhabaonboard_061), tos) { tos = it }
+                Check(Str.s(R.string.merhabaonboard_062), privacy) { privacy = it }
+                Check(Str.s(R.string.merhabaonboard_063), rules) { rules = it }
             }
             Spacer(Modifier.height(10.dp))
             Text(MerhabaConfig.LEGAL_DRAFT_NOTE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            MerhabaPrimaryButton("متابعة", onAccept, enabled = tos && privacy && rules)
+            MerhabaPrimaryButton(Str.s(R.string.merhabaonboard_064), onAccept, enabled = tos && privacy && rules)
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -102,14 +104,14 @@ private fun Check(label: String, on: Boolean, set: (Boolean) -> Unit) {
 /** Support: one contact address from config. Opens the mail app; nothing is sent from here. */
 @Composable
 fun MerhabaSupportScreen(onMail: (String) -> Unit, onBack: () -> Unit) {
-    MerhabaScreen("الدعم", onBack = onBack) {
-        MerhabaEmptyState(Icons.Filled.MailOutline, "نحنا هون للمساعدة", "لأي مشكلة أو سؤال راسلنا على البريد، ومنرد بأقرب وقت.")
+    MerhabaScreen(Str.s(R.string.merhabahomescr_001), onBack = onBack) {
+        MerhabaEmptyState(Icons.Filled.MailOutline, Str.s(R.string.merhabaonboard_065), Str.s(R.string.merhabaonboard_066))
         GlassCard {
-            Text("بريد الدعم", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Str.s(R.string.merhabaonboard_067), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Text(MerhabaConfig.SUPPORT_EMAIL, fontWeight = FontWeight.SemiBold, color = MerhabaPrimary)
         }
         Spacer(Modifier.height(14.dp))
-        MerhabaPrimaryButton("إرسال بريد", { onMail(MerhabaConfig.SUPPORT_EMAIL) }, icon = Icons.Filled.Email)
+        MerhabaPrimaryButton(Str.s(R.string.merhabaonboard_068), { onMail(MerhabaConfig.SUPPORT_EMAIL) }, icon = Icons.Filled.Email)
     }
 }

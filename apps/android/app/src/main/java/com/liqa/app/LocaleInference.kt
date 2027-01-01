@@ -21,8 +21,8 @@ object LocaleInference {
         )
     }
 
-    const val INFERRED_LABEL = "تقدير من إعدادات هاتفك، وليس موقعك الفعلي. يمكنك تغييره."
-    const val USER_LABEL = "اخترته بنفسك"
+    val INFERRED_LABEL = Str.s(R.string.localeinferenc_001)
+    val USER_LABEL = Str.s(R.string.localeinferenc_002)
 
     /** All ISO countries with Arabic names, sorted by name, for pickers. */
     fun countries(display: Locale = Locale("ar")): List<Pair<String, String>> =

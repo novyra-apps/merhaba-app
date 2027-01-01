@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /* ---- Liqa identity (parked app, kept untouched) ---- */
 val LiqaBackground = Color(0xFF0E0B1E)
@@ -93,7 +95,7 @@ private val PaletteGold = MerhabaPalette(
     onSurface = Color(0xFFF5EFE3), muted = Color(0xFF9C8F78), danger = Color(0xFFE5484D), outline = Color(0xFF33291A), videoBg = Color(0xFF14110B), accent = Color(0xFFF5D67B),
 )
 
-/** "ألبوم النجوم": purple canvas, cream cards with an ink border and a hard shadow, yellow pills. */
+/** Str.s(R.string.theme_001): purple canvas, cream cards with an ink border and a hard shadow, yellow pills. */
 private val PaletteStar = MerhabaPalette(
     bg = Color(0xFF5C2C8C), surface = Color(0xFFFBF3DE), surface2 = Color(0xFFF3E8CB), surface3 = Color(0xFFE8D9B4),
     primary = Color(0xFFFFC22E), primaryDeep = Color(0xFFE0A21B), gold = Color(0xFFFFC22E), goldDeep = Color(0xFFE0A21B),

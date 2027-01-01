@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.*
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Shared by first-run setup and "edit profile". Birth date is asked once and is locked on the server afterwards. */
 @Composable
@@ -53,32 +55,32 @@ fun ProfileForm(
         Spacer(Modifier.height(12.dp))
         Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(value = name, onValueChange = { name = it.take(24) }, label = { Text("الاسم المعروض") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it.take(24) }, label = { Text(Str.s(R.string.profileui_001)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-        Text("تاريخ الميلاد (للتحقق أنك +18، يظهر عمرك فقط)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(Str.s(R.string.profileui_002), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val kb = KeyboardOptions(keyboardType = KeyboardType.Number)
-            OutlinedTextField(value = day, onValueChange = { if (!birthLocked) day = it.filter(Char::isDigit).take(2) }, label = { Text("اليوم") }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1f))
-            OutlinedTextField(value = month, onValueChange = { if (!birthLocked) month = it.filter(Char::isDigit).take(2) }, label = { Text("الشهر") }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1f))
-            OutlinedTextField(value = year, onValueChange = { if (!birthLocked) year = it.filter(Char::isDigit).take(4) }, label = { Text("السنة") }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1.3f))
+            OutlinedTextField(value = day, onValueChange = { if (!birthLocked) day = it.filter(Char::isDigit).take(2) }, label = { Text(Str.s(R.string.merhabaonboard_035)) }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = month, onValueChange = { if (!birthLocked) month = it.filter(Char::isDigit).take(2) }, label = { Text(Str.s(R.string.merhabaonboard_036)) }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = year, onValueChange = { if (!birthLocked) year = it.filter(Char::isDigit).take(4) }, label = { Text(Str.s(R.string.merhabaonboard_037)) }, singleLine = true, enabled = !birthLocked, keyboardOptions = kb, modifier = Modifier.weight(1.3f))
         }
-        if (birthLocked) Text("لا يمكن تغيير تاريخ الميلاد بعد حفظه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (birthLocked) Text(Str.s(R.string.social_005), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Text("الجنس", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(Str.s(R.string.matchingui_009), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = gender == "male", onClick = { gender = "male" }, label = { Text("ذكر") })
-            FilterChip(selected = gender == "female", onClick = { gender = "female" }, label = { Text("أنثى") })
+            FilterChip(selected = gender == "male", onClick = { gender = "male" }, label = { Text(Str.s(R.string.peerinfo_001)) })
+            FilterChip(selected = gender == "female", onClick = { gender = "female" }, label = { Text(Str.s(R.string.peerinfo_002)) })
         }
 
-        OutlinedTextField(value = interests, onValueChange = { interests = it.take(300) }, label = { Text("الاهتمامات (افصل بفاصلة)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = interests, onValueChange = { interests = it.take(300) }, label = { Text(Str.s(R.string.profileui_003)) }, modifier = Modifier.fillMaxWidth())
 
         SectionCard {
-            Text("البلد واللغة (لتحسين المطابقة)", fontWeight = FontWeight.SemiBold)
+            Text(Str.s(R.string.profileui_004), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = { pick = "country" }, modifier = Modifier.fillMaxWidth()) { Text("البلد: " + countryName(country)) }
+            OutlinedButton(onClick = { pick = "country" }, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.profileui_005) + countryName(country)) }
             InferredNote(countrySource)
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = { pick = "lang" }, modifier = Modifier.fillMaxWidth()) { Text("اللغة: " + (language?.let { LocaleInference.languageName(it) } ?: "غير محددة")) }
+            OutlinedButton(onClick = { pick = "lang" }, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.profileui_006) + (language?.let { LocaleInference.languageName(it) } ?: Str.s(R.string.profileui_007))) }
             InferredNote(languageSource)
         }
 
@@ -86,15 +88,15 @@ fun ProfileForm(
         Button(
             onClick = { onSubmit(name.trim(), birth, gender, interests.split("،", ",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(12), country, countrySource, language, languageSource) },
             enabled = ready, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
-        ) { Text(if (saving) "جارٍ الحفظ..." else submitLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+        ) { Text(if (saving) Str.s(R.string.profileui_008) else submitLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
     }
-    if (pick == "country") SinglePickDialog("اختر بلدك", LocaleInference.countries(), country, { country = it; countrySource = "user"; pick = "" }, { pick = "" })
-    if (pick == "lang") SinglePickDialog("اختر لغتك", LocaleInference.CommonLanguages.map { it to LocaleInference.languageName(it) }, language, { language = it; languageSource = "user"; pick = "" }, { pick = "" })
+    if (pick == "country") SinglePickDialog(Str.s(R.string.merhabaauthui_031), LocaleInference.countries(), country, { country = it; countrySource = "user"; pick = "" }, { pick = "" })
+    if (pick == "lang") SinglePickDialog(Str.s(R.string.merhabaauthui_032), LocaleInference.CommonLanguages.map { it to LocaleInference.languageName(it) }, language, { language = it; languageSource = "user"; pick = "" }, { pick = "" })
 }
 
 @Composable
 fun SinglePickDialog(title: String, options: List<Pair<String, String>>, selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.callui_050)) } },
         text = {
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(options) { (k, label) ->
@@ -111,44 +113,44 @@ fun ProfileView(
 ) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        ScreenTitle("الملف الشخصي", onBack)
+        ScreenTitle(Str.s(R.string.callui_023), onBack)
         Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Avatar(me?.displayName ?: localName, avatar, 96.dp)
-            TextButton(onClick = onPickPhoto) { Text("تغيير الصورة") }
+            TextButton(onClick = onPickPhoto) { Text(Str.s(R.string.profileui_009)) }
             Text(me?.displayName ?: localName, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             if (me != null) {
                 Text("${genderName(me.gender)} · ${me.age} سنة · ${countryName(me.country)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SectionCard {
-                    Text("الاهتمامات", fontWeight = FontWeight.SemiBold)
-                    Text(if (me.interests.isEmpty()) "لم تضف اهتمامات" else me.interests.joinToString("، "), fontSize = 14.sp)
+                    Text(Str.s(R.string.merhabaauthui_025), fontWeight = FontWeight.SemiBold)
+                    Text(if (me.interests.isEmpty()) Str.s(R.string.profileui_010) else me.interests.joinToString("، "), fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("البلد: ${countryName(me.country)}", fontSize = 14.sp); InferredNote(me.countrySource)
                     Spacer(Modifier.height(4.dp))
-                    Text("اللغة: " + (me.language?.let { LocaleInference.languageName(it) } ?: "غير محددة"), fontSize = 14.sp); InferredNote(me.languageSource)
+                    Text(Str.s(R.string.profileui_006) + (me.language?.let { LocaleInference.languageName(it) } ?: Str.s(R.string.profileui_007)), fontSize = 14.sp); InferredNote(me.languageSource)
                 }
-            } else Text("تعذر تحميل ملفك من الخادم.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onEdit, enabled = me != null, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("تعديل الملف") }
-            OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("الإعدادات") }
-            OutlinedButton(onClick = { confirm = true }, enabled = me != null, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("حذف بياناتي من الخادم") }
-            Text("الحذف يزيل ملفك وصورك ومنشوراتك ورسائلك وصداقاتك. تبقى سجلات الإبلاغ والإيقاف لأسباب أمنية.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(Str.s(R.string.profileui_011), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onEdit, enabled = me != null, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(Str.s(R.string.merhabamyprofi_007)) }
+            OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(Str.s(R.string.merhabaauthui_028)) }
+            OutlinedButton(onClick = { confirm = true }, enabled = me != null, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(Str.s(R.string.profileui_012)) }
+            Text(Str.s(R.string.profileui_013), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("حذف بياناتك؟") },
-        text = { Text("سيُحذف ملفك وصورك ومنشوراتك ورسائلك وصداقاتك نهائياً من الخادم. لا يمكن التراجع.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onDeleteData() }) { Text("احذف") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء") } })
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(Str.s(R.string.profileui_014)) },
+        text = { Text(Str.s(R.string.profileui_015)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onDeleteData() }) { Text(Str.s(R.string.merhabaauthui_035)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(Str.s(R.string.callui_050)) } })
 }
 
 @Composable
 fun CoinsView(coins: Int, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle("العملات", onBack)
+        ScreenTitle(Str.s(R.string.merhabahomescr_003), onBack)
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("$coins", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = LiqaGold)
-            Text("رصيدك الحالي على هذا الهاتف", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Str.s(R.string.profileui_016), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionCard {
-                Text("لا توجد عمليات شراء", fontWeight = FontWeight.SemiBold)
-                Text("شراء العملات غير متاح، ولا يوجد أي دفع في هذه النسخة. الرصيد المعروض تجريبي ومحلي ولا يُستخدم في أي ميزة حالياً.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.s(R.string.profileui_017), fontWeight = FontWeight.SemiBold)
+                Text(Str.s(R.string.profileui_018), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -158,10 +160,10 @@ fun CoinsView(coins: Int, onBack: () -> Unit) {
 fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBitmap>, onBack: () -> Unit, onRefresh: () -> Unit, onNeedAvatar: (String) -> Unit) {
     var tab by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle("الإشعارات", onBack)
-        SubTabs(listOf("النشاط", "المطوّر"), tab) { tab = it }
+        ScreenTitle(Str.s(R.string.merhabahomescr_005), onBack)
+        SubTabs(listOf(Str.s(R.string.profileui_019), Str.s(R.string.profileui_020)), tab) { tab = it }
         if (tab == 0) {
-            StateBox(state, notices.items.isEmpty(), "لا إشعارات بعد.", onRefresh) {
+            StateBox(state, notices.items.isEmpty(), Str.s(R.string.profileui_021), onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(notices.items) { n ->
                         n.actor?.let { a -> LaunchedEffect(a.id) { onNeedAvatar(a.id) } }
@@ -177,7 +179,7 @@ fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBi
                 }
             }
         } else {
-            StateBox(state, notices.developer.isEmpty(), "لا إشعارات من المطوّر حالياً.", onRefresh) {
+            StateBox(state, notices.developer.isEmpty(), Str.s(R.string.profileui_022), onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(notices.developer) { d -> SectionCard { Text(d.title, fontWeight = FontWeight.SemiBold); Text(d.body, fontSize = 13.sp) } }
                 }
@@ -187,12 +189,12 @@ fun NotificationsView(notices: Notices, state: Load, images: Map<String, ImageBi
 }
 
 fun noticeText(n: Notice): String {
-    val who = n.actor?.displayName ?: "مستخدم"
+    val who = n.actor?.displayName ?: Str.s(R.string.merhabasocials_004)
     return when (n.kind) {
         "friend_request" -> "$who أرسل لك طلب صداقة"
         "friend_accepted" -> "$who قبل طلب الصداقة"
         "like" -> "$who أعجبه منشورك"
         "comment" -> "$who علّق على منشورك"
-        else -> "إشعار جديد"
+        else -> Str.s(R.string.profileui_023)
     }
 }

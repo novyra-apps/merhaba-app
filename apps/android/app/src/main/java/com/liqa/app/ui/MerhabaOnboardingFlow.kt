@@ -30,17 +30,19 @@ import com.liqa.app.loadProfilePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * Interest cards, grouped by family. At most two from a family, so a profile cannot be five kinds of
  * sport: five interests means at least three different families.
  */
 private val INTEREST_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "فنون" to listOf("موسيقى", "أفلام", "فن", "تصوير"),
-    "رياضة" to listOf("كرة القدم", "الرياضة", "المشي", "سباحة"),
-    "تقنية" to listOf("تقنية", "ألعاب", "برمجة", "ذكاء اصطناعي"),
-    "حياة" to listOf("طبخ", "قراءة", "سفر", "قهوة"),
-    "مجتمع" to listOf("لغات", "موضة", "تطوع", "حيوانات"),
+    Str.s(R.string.merhabaonboard_001) to listOf(Str.s(R.string.merhabaonboard_002), Str.s(R.string.merhabaonboard_003), Str.s(R.string.merhabaonboard_004), Str.s(R.string.merhabaonboard_005)),
+    Str.s(R.string.merhabaonboard_006) to listOf(Str.s(R.string.merhabaonboard_007), Str.s(R.string.merhabaonboard_008), Str.s(R.string.merhabaonboard_009), Str.s(R.string.merhabaonboard_010)),
+    Str.s(R.string.merhabaonboard_011) to listOf(Str.s(R.string.merhabaonboard_011), Str.s(R.string.merhabaonboard_012), Str.s(R.string.merhabaonboard_013), Str.s(R.string.merhabaonboard_014)),
+    Str.s(R.string.merhabaonboard_015) to listOf(Str.s(R.string.merhabaonboard_016), Str.s(R.string.merhabaonboard_017), Str.s(R.string.merhabaonboard_018), Str.s(R.string.merhabaonboard_019)),
+    Str.s(R.string.merhabaonboard_020) to listOf(Str.s(R.string.merhabaonboard_021), Str.s(R.string.merhabaonboard_022), Str.s(R.string.merhabaonboard_023), Str.s(R.string.merhabaonboard_024)),
 )
 private const val MAX_PER_GROUP = 2
 private const val MIN_INTERESTS = 5
@@ -64,7 +66,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
     }
     val ctx = LocalContext.current
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-    val steps = listOf("معلوماتك", "تاريخ ميلادك", "جنسك", "اهتماماتك", "الأذونات")
+    val steps = listOf(Str.s(R.string.merhabaonboard_025), Str.s(R.string.merhabaonboard_026), Str.s(R.string.merhabaonboard_027), Str.s(R.string.merhabaonboard_028), Str.s(R.string.merhabaonboard_029))
     val canNext = when (step) {
         0 -> name.isNotBlank()
         1 -> day != null && month != null && year != null && (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - year!!) >= 18
@@ -86,26 +88,26 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
 
             when (step) {
                 0 -> {
-                    MerhabaScreenHeader("معلوماتك الأساسية", subtitle = "اسمك وصورتك من حساب Google، وتقدر تعدلهم.")
+                    MerhabaScreenHeader(Str.s(R.string.merhabaonboard_030), subtitle = Str.s(R.string.merhabaonboard_031))
                     Spacer(Modifier.height(16.dp))
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         MerhabaRingAvatar(name, if (useGooglePhoto) photo else null, size = 92)
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilterChip(selected = useGooglePhoto, onClick = { useGooglePhoto = true }, label = { Text("صورة Google") })
-                            FilterChip(selected = !useGooglePhoto, onClick = { useGooglePhoto = false }, label = { Text("بدون صورة") })
+                            FilterChip(selected = useGooglePhoto, onClick = { useGooglePhoto = true }, label = { Text(Str.s(R.string.merhabaonboard_032)) })
+                            FilterChip(selected = !useGooglePhoto, onClick = { useGooglePhoto = false }, label = { Text(Str.s(R.string.merhabaonboard_033)) })
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(name, { name = it.take(40) }, label = { Text(Str.s(R.string.merhabaauthui_017)) }, leadingIcon = { Icon(Icons.Filled.Person, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
                 1 -> {
-                    MerhabaScreenHeader("تاريخ ميلادك", subtitle = "التطبيق للبالغين فقط (18+). عمرك بيظهر للآخرين، مو تاريخ ميلادك الكامل.")
+                    MerhabaScreenHeader(Str.s(R.string.merhabaonboard_026), subtitle = Str.s(R.string.merhabaonboard_034))
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DobPicker("اليوم", day, (1..31).toList(), Modifier.weight(1f)) { day = it }
-                        DobPicker("الشهر", month, (1..12).toList(), Modifier.weight(1f)) { month = it }
-                        DobPicker("السنة", year, ((java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 100)..(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 18)).toList().reversed(), Modifier.weight(1.3f)) { year = it }
+                        DobPicker(Str.s(R.string.merhabaonboard_035), day, (1..31).toList(), Modifier.weight(1f)) { day = it }
+                        DobPicker(Str.s(R.string.merhabaonboard_036), month, (1..12).toList(), Modifier.weight(1f)) { month = it }
+                        DobPicker(Str.s(R.string.merhabaonboard_037), year, ((java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 100)..(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 18)).toList().reversed(), Modifier.weight(1.3f)) { year = it }
                     }
                     if (day != null && month != null && year != null) {
                         Spacer(Modifier.height(12.dp))
@@ -113,19 +115,19 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     }
                 }
                 2 -> {
-                    MerhabaScreenHeader("جنسك", subtitle = "بيُستخدم بفلاتر المطابقة. تقدر تخفيه عن الآخرين.")
+                    MerhabaScreenHeader(Str.s(R.string.merhabaonboard_027), subtitle = Str.s(R.string.merhabaonboard_038))
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GenderCard("ذكر", "male", Icons.Filled.Person, gender, Modifier.weight(1f)) { gender = it }
-                        GenderCard("أنثى", "female", Icons.Filled.Face, gender, Modifier.weight(1f)) { gender = it }
-                        GenderCard("آخر", "other", Icons.Filled.Star, gender, Modifier.weight(1f)) { gender = it }
+                        GenderCard(Str.s(R.string.peerinfo_001), "male", Icons.Filled.Person, gender, Modifier.weight(1f)) { gender = it }
+                        GenderCard(Str.s(R.string.peerinfo_002), "female", Icons.Filled.Face, gender, Modifier.weight(1f)) { gender = it }
+                        GenderCard(Str.s(R.string.commonui_001), "other", Icons.Filled.Star, gender, Modifier.weight(1f)) { gender = it }
                     }
                     // Said before the choice, not after: most people filter for male or female, so this
                     // choice narrows who can match with you.
                     if (gender == "other") {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "اختيار «آخر» بيقلل فرص المطابقة، لأن كتير ناس بيفلتروا ذكر أو أنثى.",
+                            Str.s(R.string.merhabaonboard_039),
                             fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.75f), textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -133,14 +135,14 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("أظهر جنسي للآخرين", fontSize = 14.sp)
-                            Text("إذا أطفيتها ما بيشوفها أحد بملفك", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Str.s(R.string.merhabaauthui_023), fontSize = 14.sp)
+                            Text(Str.s(R.string.merhabaauthui_024), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = genderVisible, onCheckedChange = { genderVisible = it }, colors = SwitchDefaults.colors(checkedTrackColor = MerhabaPrimary))
                     }
                 }
                 3 -> {
-                    MerhabaScreenHeader("اهتماماتك", subtitle = "اختار ٥ على الأقل. بتنحفظ بملفك.")
+                    MerhabaScreenHeader(Str.s(R.string.merhabaonboard_028), subtitle = Str.s(R.string.merhabaonboard_040))
                     Spacer(Modifier.height(12.dp))
                     INTEREST_GROUPS.forEach { (group, items) ->
                         val picked = items.count { interests.contains(it) }
@@ -173,7 +175,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                             }
                             Spacer(Modifier.height(8.dp))
                         }
-                        if (picked >= MAX_PER_GROUP) Text("تقدر تختار اثنين من كل مجموعة.", fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
+                        if (picked >= MAX_PER_GROUP) Text(Str.s(R.string.merhabaonboard_041), fontSize = 11.sp, color = MerhabaInk.copy(alpha = 0.6f))
                         Spacer(Modifier.height(6.dp))
                     }
                     Text(
@@ -182,22 +184,22 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     )
                 }
                 4 -> {
-                    MerhabaScreenHeader("الأذونات", subtitle = "كل الأذونات بمكان واحد، وكل واحد ليش.")
+                    MerhabaScreenHeader(Str.s(R.string.merhabaonboard_029), subtitle = Str.s(R.string.merhabaonboard_042))
                     Spacer(Modifier.height(16.dp))
-                    PermissionRow(Icons.Filled.PlayArrow, "الكاميرا", "مكالمات الفيديو بتشتغل بس مع الكاميرا.")
-                    PermissionRow(Icons.Filled.Settings, "الميكروفون", "صوتك بالمكالمة. تقدر تكتمه بأي وقت.")
-                    PermissionRow(Icons.Filled.Notifications, "الإشعارات", "رسائل الأصدقاء وطلبات الصداقة والإشعارات المهمة.")
-                    PermissionRow(Icons.Filled.Email, "الصور", "بتختارها بنفسك من المعرض وقت ما تبعت. ما بينطلب إذن للمعرض.")
+                    PermissionRow(Icons.Filled.PlayArrow, Str.s(R.string.merhabaonboard_043), Str.s(R.string.merhabaonboard_044))
+                    PermissionRow(Icons.Filled.Settings, Str.s(R.string.merhabaonboard_045), Str.s(R.string.merhabaonboard_046))
+                    PermissionRow(Icons.Filled.Notifications, Str.s(R.string.merhabahomescr_005), Str.s(R.string.merhabaonboard_047))
+                    PermissionRow(Icons.Filled.Email, Str.s(R.string.merhabaonboard_048), Str.s(R.string.merhabaonboard_049))
                     Spacer(Modifier.height(14.dp))
-                    Text("رح نطلبهم أول ما تبدأ تستعمل التطبيق، وكل إذن بيطلع بوقته.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(Str.s(R.string.merhabaonboard_050), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
-                    Text("موقعك ولغتك بينحددوا تلقائياً من إعدادات هاتفك، بدون أي إذن موقع.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(Str.s(R.string.merhabaonboard_051), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
             if (error != null) { Spacer(Modifier.height(8.dp)); Text(error, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (step > 0) OutlinedButton(onClick = { step -= 1 }, modifier = Modifier.weight(1f)) { Text("رجوع") } else OutlinedButton(onClick = onSignOut, modifier = Modifier.weight(1f)) { Text("خروج") }
+                if (step > 0) OutlinedButton(onClick = { step -= 1 }, modifier = Modifier.weight(1f)) { Text(Str.s(R.string.callui_012)) } else OutlinedButton(onClick = onSignOut, modifier = Modifier.weight(1f)) { Text(Str.s(R.string.callui_030)) }
                 Button(
                     onClick = {
                         if (step < 4) step += 1 else {
@@ -218,7 +220,7 @@ fun MerhabaOnboardingFlow(profile: MProfile, error: String?, onDone: (JSONObject
                     enabled = canNext,
                     colors = ButtonDefaults.buttonColors(containerColor = MerhabaPrimary, contentColor = MerhabaOnPrimary),
                     modifier = Modifier.weight(2f),
-                ) { Text(if (step < 4) "التالي" else "ابدأ") }
+                ) { Text(if (step < 4) Str.s(R.string.callui_024) else Str.s(R.string.merhabaonboard_052)) }
             }
         }
     }

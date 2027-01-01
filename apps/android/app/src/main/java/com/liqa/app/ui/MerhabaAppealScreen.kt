@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.sp
 import com.liqa.app.MSanction
 import com.liqa.app.MState
 import kotlinx.coroutines.launch
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Shown after a sign-in is refused because the account is restricted. Lists the active restriction and takes one appeal. */
 @Composable
@@ -19,24 +21,24 @@ fun MerhabaAppealScreen(state: MState.Restricted, error: String?, onAppeal: (san
     var why by remember { mutableStateOf("") }
     val s = state.sanctions.firstOrNull()
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        MerhabaScreenHeader("حسابك مقيّد")
+        MerhabaScreenHeader(Str.s(R.string.merhabaappeals_001))
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
             if (s != null) {
                 Text("السبب: ${s.reason}")
                 if (s.expiresAt != null) Text("ينتهي: ${s.expiresAt.take(16).replace('T', ' ')}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Text("لا نقدر نعرض تفاصيل التقييد الآن.")
+            } else Text(Str.s(R.string.merhabaappeals_002))
         }
         Spacer(Modifier.height(16.dp))
-        if (state.sent) Text("وصلنا اعتراضك وسنراجعه.", color = MerhabaPrimary)
+        if (state.sent) Text(Str.s(R.string.merhabaappeals_003), color = MerhabaPrimary)
         else if (s != null) {
-            OutlinedTextField(why, { why = it.take(2000) }, label = { Text("لماذا تعتقد أن القرار خاطئ؟") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            OutlinedTextField(why, { why = it.take(2000) }, label = { Text(Str.s(R.string.merhabaappeals_004)) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             Spacer(Modifier.height(10.dp))
-            MerhabaPrimaryButton("إرسال الاعتراض", { onAppeal(s.id, why) }, enabled = why.isNotBlank())
+            MerhabaPrimaryButton(Str.s(R.string.merhabaappeals_005), { onAppeal(s.id, why) }, enabled = why.isNotBlank())
         }
         if (error != null) { Spacer(Modifier.height(8.dp)); Text(error, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_012)) }
     }
 }
 
@@ -57,7 +59,7 @@ fun MerhabaAppealPage(api: () -> com.liqa.app.MerhabaApi?, onBack: () -> Unit) {
         when (r) {
             is com.liqa.app.Api.Ok -> sanctions = r.value
             is com.liqa.app.Api.Err -> error = com.liqa.app.apiErrorText(r)
-            null -> error = "تعذّر تجهيز الاتصال بالخادم."
+            null -> error = Str.s(R.string.merhabaappeals_006)
         }
     }
 
@@ -73,7 +75,7 @@ fun MerhabaAppealPage(api: () -> com.liqa.app.MerhabaApi?, onBack: () -> Unit) {
                 when (r) {
                     is com.liqa.app.Api.Ok -> { sent = true; error = null }
                     is com.liqa.app.Api.Err -> error = com.liqa.app.apiErrorText(r)
-                    null -> error = "تعذّر إرسال الاعتراض."
+                    null -> error = Str.s(R.string.merhabaappeals_007)
                 }
             }
         },

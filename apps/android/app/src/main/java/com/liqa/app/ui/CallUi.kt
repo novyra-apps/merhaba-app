@@ -97,40 +97,42 @@ import com.liqa.app.HeartFx
 import com.liqa.app.PeerInfo
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Seconds of "connecting" after which the call screen offers to skip to someone else. */
 const val SLOW_CALL_SECONDS = 15
 
-val ReportReasons = listOf("محتوى مخالف", "تحرش أو إساءة", "انتحال", "قاصر", "احتيال", "سبب آخر")
+val ReportReasons = listOf(Str.s(R.string.merhabaapi_001), Str.s(R.string.merhabaapi_002), Str.s(R.string.merhabaapi_003), Str.s(R.string.merhabaapi_004), Str.s(R.string.merhabaapi_005), Str.s(R.string.callui_001))
 
 fun callOverlayTitle(phase: CallPhase, peerName: String): String? = when (phase) {
     CallPhase.Connected -> null
-    CallPhase.PeerLeft -> "غادر الطرف الآخر"
+    CallPhase.PeerLeft -> Str.s(R.string.callui_002)
     CallPhase.Connecting -> "جارِ الاتصال بـ ${peerName.ifBlank { "الطرف الآخر" }}..."
-    CallPhase.Idle -> "ندور على شخص جديد..."
+    CallPhase.Idle -> Str.s(R.string.callui_003)
 }
 
 fun callOverlayHint(phase: CallPhase, slow: Boolean): String? = when {
-    phase == CallPhase.PeerLeft -> "ننتقل تلقائياً لشخص آخر."
-    phase == CallPhase.Connecting && slow -> "الاتصال بطيء. انتظر قليلاً أو انتقل لشخص آخر."
-    phase == CallPhase.Connecting -> "ننتظر ظهور الفيديو."
+    phase == CallPhase.PeerLeft -> Str.s(R.string.callui_004)
+    phase == CallPhase.Connecting && slow -> Str.s(R.string.callui_005)
+    phase == CallPhase.Connecting -> Str.s(R.string.callui_006)
     else -> null
 }
 
 /**
- * "Sara · 24 سنة · ♀ · 🇹🇷": the one-line identity shown on top of the call. Age and flag appear only
+ * Str.s(R.string.callui_007): the one-line identity shown on top of the call. Age and flag appear only
  * when the server sent them, and a person who did not say their gender gets no mark at all.
  *
  * The mark is the symbol, not the word. The bundled Arabic fonts have no ♀/♂ glyph, so the symbol is
  * drawn with the system font through [peerHeadlineText]; a screen reader still hears the word.
  */
 fun peerHeadline(peer: PeerInfo, fallbackName: String, spoken: Boolean = false): String {
-    val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
+    val name = peer.name.ifBlank { fallbackName.ifBlank { Str.s(R.string.appviewmodel_016) } }
     val parts = mutableListOf<String>()
     if (peer.age > 0) parts += "${peer.age} سنة"
     when (peer.gender) {
-        "female" -> parts += if (spoken) "أنثى" else "\u2640"
-        "male" -> parts += if (spoken) "ذكر" else "\u2642"
+        "female" -> parts += if (spoken) Str.s(R.string.peerinfo_002) else "\u2640"
+        "male" -> parts += if (spoken) Str.s(R.string.peerinfo_001) else "\u2642"
     }
     flagEmoji(peer.country).takeIf { it.isNotEmpty() }?.let { parts += it }
     return if (parts.isEmpty()) name else name + " · " + parts.joinToString(" · ")
@@ -155,7 +157,7 @@ fun peerHeadlineText(peer: PeerInfo, fallbackName: String): AnnotatedString {
 fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitmap?, selfView: (@Composable () -> Unit)? = null, onCancel: () -> Unit, showTips: Boolean = true, stateLine: String? = null) {
     var elapsed by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); elapsed++ } }
-    val tips = remember { listOf("ابتسم، أول ثانيتين تحدد الانطباع.", "تقدر تضيف صديق إذا ارتحت للشخص.", "اسحب يميناً أو اضغط «التالي» للانتقال.", "أي إساءة: اضغط «إبلاغ» وننتقل لغيره.") }
+    val tips = remember { listOf(Str.s(R.string.callui_008), Str.s(R.string.callui_009), Str.s(R.string.callui_010), Str.s(R.string.callui_011)) }
     val tip = tips[(elapsed / 4) % tips.size]
     val t = rememberInfiniteTransition(label = "rings")
     val sweep = t.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
@@ -167,7 +169,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(MerhabaCard).border(2.dp, MerhabaInk, CircleShape).clickable { onCancel() },
                     contentAlignment = Alignment.Center,
-                ) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
+                ) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012), tint = MerhabaInk, modifier = Modifier.size(20.dp)) }
             }
             Spacer(Modifier.height(12.dp))
             MerhabaCard {
@@ -215,7 +217,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                     DecoyFace(Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 26.dp), MerhabaDanger)
                     DecoyFace(Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 44.dp), Color(0xFFB9A0E8))
                 }
-                Text("نبحث لك عن شريك مناسب", style = MaterialTheme.typography.titleLarge, color = MerhabaInk,
+                Text(Str.s(R.string.callui_013), style = MaterialTheme.typography.titleLarge, color = MerhabaInk,
                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))
                 Text(hint, fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.7f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -228,7 +230,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                 Spacer(Modifier.height(12.dp))
                 MerhabaCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("فلاتر البحث", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = MerhabaInk)
+                        Text(Str.s(R.string.callui_014), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = MerhabaInk)
                         Spacer(Modifier.width(8.dp))
                         Text(stateLine, fontSize = 12.sp, color = MerhabaInk.copy(alpha = 0.7f), modifier = Modifier.weight(1f), maxLines = 1)
                     }
@@ -242,7 +244,7 @@ fun WaitingScreen(title: String, hint: String, myName: String, avatar: ImageBitm
                     Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(MerhabaDanger)
                         .border(2.5.dp, MerhabaInk, RoundedCornerShape(50)).clickable { onCancel() },
                     contentAlignment = Alignment.Center,
-                ) { Text("إلغاء البحث", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = com.liqa.app.ui.theme.Blat.t.onVideo) }
+                ) { Text(Str.s(R.string.callui_015), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = com.liqa.app.ui.theme.Blat.t.onVideo) }
             }
             if (showTips) {
                 Spacer(Modifier.height(10.dp))
@@ -328,11 +330,11 @@ fun CallSideRails(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (friendStatus) {
-                "friends" -> RoundAction(MIcons.Heart, "صديق", {}, p.accent)
-                "requested" -> RoundAction(MIcons.Check, "طلب مُرسل", {}, p.muted)
-                else -> RoundAction(MIcons.AddFriend, "إضافة صديق", onFriend, p.primary)
+                "friends" -> RoundAction(MIcons.Heart, Str.s(R.string.push_023), {}, p.accent)
+                "requested" -> RoundAction(MIcons.Check, Str.s(R.string.callui_016), {}, p.muted)
+                else -> RoundAction(MIcons.AddFriend, Str.s(R.string.callui_017), onFriend, p.primary)
             }
-            RoundAction(MIcons.Gift, "هدية", onGift, p.onVideo)
+            RoundAction(MIcons.Gift, Str.s(R.string.msocial_003), onGift, p.onVideo)
         }
         Column(
             modifier = Modifier.align(Alignment.CenterEnd).heightIn(max = railHeight)
@@ -340,9 +342,9 @@ fun CallSideRails(
             verticalArrangement = Arrangement.spacedBy(RailGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RoundAction(MIcons.Flag, "إبلاغ", onReport, p.danger)
-            RoundAction(MIcons.Flip, "تبديل", onFlip, p.onVideo)
-            if (onToggleFilters != null) RoundAction(MIcons.Sparkle, "فلاتر", onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
+            RoundAction(MIcons.Flag, Str.s(R.string.callui_018), onReport, p.danger)
+            RoundAction(MIcons.Flip, Str.s(R.string.callui_019), onFlip, p.onVideo)
+            if (onToggleFilters != null) RoundAction(MIcons.Sparkle, Str.s(R.string.callui_020), onToggleFilters, if (filter != com.liqa.app.MFilter.NONE) p.primary else p.accent)
         }
     }
 }
@@ -465,7 +467,7 @@ fun CallChrome(
                 if (phase == CallPhase.Connected) {
                     CallAvatar(peer.name.ifBlank { peerName }, peerAvatar, size = 96.dp)
                     Spacer(Modifier.height(12.dp))
-                    Text("الكاميرا مطفأة", color = p.muted, fontSize = 13.sp)
+                    Text(Str.s(R.string.callui_021), color = p.muted, fontSize = 13.sp)
                 } else {
                     if (phase != CallPhase.PeerLeft) CircularProgressIndicator(color = p.primary, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.height(12.dp))
@@ -501,7 +503,7 @@ fun CallChrome(
                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))) { selfView() }
                         } else {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("كاميراك مطفأة", color = p.onVideo2, fontSize = 11.sp, textAlign = TextAlign.Center)
+                                Text(Str.s(R.string.callui_022), color = p.onVideo2, fontSize = 11.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -540,7 +542,7 @@ fun CallChrome(
                                 )
                             )
                             Text(
-                                text = "الملف الشخصي",
+                                text = Str.s(R.string.callui_023),
                                 color = p.onVideo2,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -614,11 +616,11 @@ fun CallChrome(
                 // Bottom control bar
                 Surface(color = p.chrome, shape = RoundedCornerShape(32.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.onVideo.copy(alpha = 0.22f)), shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        RoundAction(MIcons.Next, "التالي", onNext, p.accent, size = 56, labelColor = p.onVideo, filled = true)
-                        RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) "كاميرا" else "إيقاف", onCam, if (camOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !camOn)
-                        RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) "مايك" else "كتم", onMic, if (micOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !micOn)
-                        RoundAction(MIcons.Chat, "محادثة", onChat, if (chatOpen) p.primary else p.onVideo, badge = chatUnread, labelColor = p.onVideo, filled = chatOpen)
-                        RoundAction(MIcons.Close, "خروج", onEnd, p.danger, labelColor = p.onVideo, filled = true)
+                        RoundAction(MIcons.Next, Str.s(R.string.callui_024), onNext, p.accent, size = 56, labelColor = p.onVideo, filled = true)
+                        RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) Str.s(R.string.callui_025) else Str.s(R.string.callui_026), onCam, if (camOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !camOn)
+                        RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) Str.s(R.string.callui_027) else Str.s(R.string.callui_028), onMic, if (micOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !micOn)
+                        RoundAction(MIcons.Chat, Str.s(R.string.callui_029), onChat, if (chatOpen) p.primary else p.onVideo, badge = chatUnread, labelColor = p.onVideo, filled = chatOpen)
+                        RoundAction(MIcons.Close, Str.s(R.string.callui_030), onEnd, p.danger, labelColor = p.onVideo, filled = true)
                     }
                 }
             }
@@ -668,7 +670,7 @@ fun CallChrome(
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (m.mine) "أنت: " else "الشريك: ",
+                                    text = if (m.mine) Str.s(R.string.callui_031) else Str.s(R.string.callui_032),
                                     color = if (m.mine) p.primary else p.accent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -710,7 +712,7 @@ fun CallChrome(
                     value = text,
                     onValueChange = { text = it.take(CallWire.MAX_CHAT) },
                     singleLine = true,
-                    placeholder = { Text("اكتب رسالة...", fontSize = 13.sp, color = p.onVideo2) },
+                    placeholder = { Text(Str.s(R.string.callui_033), fontSize = 13.sp, color = p.onVideo2) },
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = p.onVideo,
@@ -741,7 +743,7 @@ fun CallChrome(
                     color = p.primary
                 ) {
                     Text(
-                        "إرسال",
+                        Str.s(R.string.callui_034),
                         color = p.onPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -750,7 +752,7 @@ fun CallChrome(
                 }
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = p.onVideo)
+                    Icon(Icons.Filled.Close, contentDescription = Str.s(R.string.mainactivity_003), tint = p.onVideo)
                 }
             }
         }
@@ -764,7 +766,7 @@ private fun GiftAnimation(g: GiftBurst) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-220 * p.value).dp).alpha(1f - p.value * p.value).scale(0.8f + 0.7f * p.value)) {
             Text(g.emoji, fontSize = 88.sp)
             Surface(color = Color(0xAA000000), shape = RoundedCornerShape(14.dp)) {
-                Text(if (g.mine) "أرسلت هدية" else "وصلتك هدية", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                Text(if (g.mine) Str.s(R.string.callui_035) else Str.s(R.string.callui_036), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
             }
         }
     }
@@ -774,10 +776,10 @@ private fun GiftAnimation(g: GiftBurst) {
 fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("أرسل هدية") },
+        title = { Text(Str.s(R.string.callui_037)) },
         text = {
             Column {
-                Text("الهدية بتظهر على شاشة الطرف الآخر وبتنخصم من رصيدك بالعملات.", fontSize = 12.sp, color = MerhabaMuted)
+                Text(Str.s(R.string.callui_038), fontSize = 12.sp, color = MerhabaMuted)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     CallWire.Gifts.forEach { e ->
@@ -790,7 +792,7 @@ fun GiftDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.mainactivity_003)) } }
     )
 }
 
@@ -812,7 +814,7 @@ fun PeerProfileDialog(
         title = null,
         text = { PeerProfileCard(peer, fallbackName, avatar, friendStatus, onFriend, onMessage, onBlock, onOpenProfile) },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = MerhabaInk) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.mainactivity_003), color = MerhabaInk) } },
     )
 }
 
@@ -828,14 +830,14 @@ fun PeerProfileCard(
     onBlock: () -> Unit,
     onOpenProfile: (() -> Unit)? = null,
 ) {
-    val name = peer.name.ifBlank { fallbackName.ifBlank { "ضيف" } }
+    val name = peer.name.ifBlank { fallbackName.ifBlank { Str.s(R.string.appviewmodel_016) } }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         MerhabaRingAvatar(name, avatar, 96)
         Spacer(Modifier.height(10.dp))
         Text(name, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaInk, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         if (!peer.hasProfile) {
-            Text("هذا المستخدم ما حفظ ملفه الشخصي بعد.", fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+            Text(Str.s(R.string.callui_039), fontSize = 14.sp, color = MerhabaInk.copy(alpha = 0.6f), textAlign = TextAlign.Center)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 peer.gender?.let { if (genderWord(it).isNotBlank()) MerhabaBadge(genderWord(it), MerhabaPrimary) }
@@ -844,15 +846,15 @@ fun PeerProfileCard(
             }
             if (peer.interests.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Text("الاهتمامات: " + peer.interests.joinToString("، "), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                Text(Str.s(R.string.callui_040) + peer.interests.joinToString("، "), fontSize = 13.sp, color = MerhabaInk.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             }
         }
         Spacer(Modifier.height(14.dp))
         val (label, enabled) = when (friendStatus) {
-            "friends" -> ("صديق ✓" to false)
-            "requested" -> ("تم إرسال الطلب ✓" to false)
-            "incoming" -> ("قبول طلب الصداقة" to true)
-            else -> ("إضافة صديق" to true)
+            "friends" -> (Str.s(R.string.callui_041) to false)
+            "requested" -> (Str.s(R.string.callui_042) to false)
+            "incoming" -> (Str.s(R.string.callui_043) to true)
+            else -> (Str.s(R.string.callui_017) to true)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -862,14 +864,14 @@ fun PeerProfileCard(
                 modifier = Modifier.weight(1f),
             ) { Text(label, fontWeight = FontWeight.ExtraBold) }
             if (onMessage != null && friendStatus == "friends") {
-                OutlinedButton(onClick = onMessage, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text("مراسلة", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
+                OutlinedButton(onClick = onMessage, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text(Str.s(R.string.callui_044), color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
             }
         }
         // The full page has the posts, the report and the block in one place; this card is only the call summary.
         if (onOpenProfile != null) {
-            TextButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text("عرض الملف الكامل", color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
+            TextButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_045), color = MerhabaInk, fontWeight = FontWeight.ExtraBold) }
         }
-        TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", color = MerhabaDanger) }
+        TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_046), color = MerhabaDanger) }
     }
 }
 
@@ -877,15 +879,15 @@ fun PeerProfileCard(
 fun MoreDialog(peerName: String, onReport: () -> Unit, onBlock: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(peerName.ifBlank { "هذا الشخص" }) },
+        title = { Text(peerName.ifBlank { Str.s(R.string.callui_047) }) },
         text = {
             Column {
-                TextButton(onClick = onReport, modifier = Modifier.fillMaxWidth()) { Text("إبلاغ عن مخالفة", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp) }
-                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text("حظر", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp, color = MerhabaDanger) }
+                TextButton(onClick = onReport, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_048), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp) }
+                TextButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) { Text(Str.s(R.string.callui_046), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontSize = 16.sp, color = MerhabaDanger) }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.mainactivity_003)) } }
     )
 }
 
@@ -897,7 +899,7 @@ fun ReportDialog(peerName: String, onPick: (String) -> Unit, onDismiss: () -> Un
         text = {
             Column {
                 Text(
-                    "يُسجَّل البلاغ على الخادم. وصول بلاغات من عدة أشخاص مختلفين يوقف الحساب مؤقتاً بشكل تلقائي. بعد الإبلاغ ننتقل لشخص آخر.",
+                    Str.s(R.string.callui_049),
                     fontSize = 13.sp, color = MerhabaMuted
                 )
                 Spacer(Modifier.height(8.dp))
@@ -909,7 +911,7 @@ fun ReportDialog(peerName: String, onPick: (String) -> Unit, onDismiss: () -> Un
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.callui_050)) } }
     )
 }
 
@@ -920,11 +922,11 @@ fun BlockDialog(peerName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) 
         title = { Text("حظر ${peerName.ifBlank { "هذا الشخص" }}؟") },
         text = {
             Text(
-                "لن تتم مطابقتك معه مرة أخرى، وننتقل لشخص آخر. يُحفظ الحظر على جهازك ويُرسل للخادم عند كل اتصال.",
+                Str.s(R.string.callui_051),
                 fontSize = 14.sp
             )
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("حظر", color = MerhabaDanger, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        confirmButton = { TextButton(onClick = onConfirm) { Text(Str.s(R.string.callui_046), color = MerhabaDanger, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Str.s(R.string.callui_050)) } }
     )
 }

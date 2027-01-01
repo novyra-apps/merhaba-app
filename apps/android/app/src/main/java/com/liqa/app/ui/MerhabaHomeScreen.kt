@@ -48,6 +48,8 @@ import com.liqa.app.ui.theme.BlatTokens
 import com.liqa.app.ui.theme.BlatType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /**
  * Merhaba home: the live front camera as the canvas, the start button in the middle, the corner
@@ -156,9 +158,9 @@ fun MerhabaHomeContent(
                 Box {
                     BlatAvatar(profile.displayName, avatar, size = 46, onClick = onProfile)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("الدعم") }, onClick = { menu = false; onSupport() })
-                        DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { menu = false; signOut() })
-                        DropdownMenuItem(text = { Text("حذف حسابي", color = t.danger) }, onClick = { menu = false; confirmDelete = true })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabahomescr_001)) }, onClick = { menu = false; onSupport() })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabaauthui_029)) }, onClick = { menu = false; signOut() })
+                        DropdownMenuItem(text = { Text(Str.s(R.string.merhabaauthui_030), color = t.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
                 Spacer(Modifier.width(BlatTokens.gapSm))
@@ -170,20 +172,20 @@ fun MerhabaHomeContent(
                         color = t.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "الملف الشخصي والإعدادات",
+                        Str.s(R.string.merhabahomescr_002),
                         style = BlatType.caption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f)),
                         color = t.onPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(BlatTokens.gapSm))
                 BlatPill(onClick = onCoins) {
-                    Icon(Icons.Filled.Star, contentDescription = "العملات", tint = t.ink, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Star, contentDescription = Str.s(R.string.merhabahomescr_003), tint = t.ink, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
                     Text("0", style = BlatType.label, color = t.ink)
                 }
                 Spacer(Modifier.width(BlatTokens.gapSm))
                 BlatSquareButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "القائمة", tint = t.ink, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Filled.MoreVert, contentDescription = Str.s(R.string.merhabahomescr_004), tint = t.ink, modifier = Modifier.size(19.dp))
                 }
             }
 
@@ -191,13 +193,13 @@ fun MerhabaHomeContent(
             Column(Modifier.align(Alignment.TopEnd).padding(BlatTokens.gapSm), horizontalAlignment = Alignment.CenterHorizontally) {
                 BlatSquareButton(onClick = onNotices) {
                     BadgedBox(badge = { if (unread > 0) Badge(containerColor = t.danger, contentColor = t.onPrimary) { Text(if (unread > 9) "9+" else unread.toString()) } }) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "الإشعارات", tint = t.primary, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Filled.Notifications, contentDescription = Str.s(R.string.merhabahomescr_005), tint = t.primary, modifier = Modifier.size(19.dp))
                     }
                 }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onPhotoFilters) { Icon(MIcons.Cam, contentDescription = "فلاتر الكاميرا", tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onPhotoFilters) { Icon(MIcons.Cam, contentDescription = Str.s(R.string.merhabahomescr_006), tint = t.primary, modifier = Modifier.size(19.dp)) }
                 Spacer(Modifier.height(BlatTokens.gapSm))
-                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.DateRange, contentDescription = "سجل المطابقة", tint = t.primary, modifier = Modifier.size(19.dp)) }
+                BlatSquareButton(onClick = onHistory) { Icon(Icons.Filled.DateRange, contentDescription = Str.s(R.string.merhabahomescr_007), tint = t.primary, modifier = Modifier.size(19.dp)) }
             }
 
             // Centre: the live count and the connection notice. The start action itself moved down to
@@ -226,7 +228,7 @@ fun MerhabaHomeContent(
                         .clickable { onStart() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("ابدأ المطابقة", style = BlatType.label, color = t.onPrimary)
+                    Text(Str.s(R.string.merhabahomescr_008), style = BlatType.label, color = t.onPrimary)
                 }
             }
         }
@@ -234,16 +236,16 @@ fun MerhabaHomeContent(
         if (confirmDelete) AlertDialog(
             onDismissRequest = { confirmDelete = false },
             containerColor = t.card,
-            title = { Text("حذف الحساب", style = BlatType.section, color = t.ink) },
-            text = { Text("بينحذف حسابك نهائياً بعد 14 يوم. متأكد؟", style = BlatType.body, color = t.ink2) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text("حذف", color = t.danger) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء", color = t.primary) } },
+            title = { Text(Str.s(R.string.merhabahomescr_009), style = BlatType.section, color = t.ink) },
+            text = { Text(Str.s(R.string.merhabahomescr_010), style = BlatType.body, color = t.ink2) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; deleteAccount() }) { Text(Str.s(R.string.merhabafriends_006), color = t.danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(Str.s(R.string.callui_050), color = t.primary) } },
         )
     }
 }
 
 
-/** "١٢٤ متصل الآن" with a pulsing green dot: the room is real and it is moving. */
+/** Str.s(R.string.merhabahomescr_011) with a pulsing green dot: the room is real and it is moving. */
 @Composable
 private fun OnlineBadge(online: Int, t: com.liqa.app.ui.theme.BlatPalette) {
     val pulse = rememberInfiniteTransition(label = "online")
@@ -260,14 +262,14 @@ private fun OnlineBadge(online: Int, t: com.liqa.app.ui.theme.BlatPalette) {
 
 /** The three filter chips, each showing its current value rather than a question. */
 private fun filterChips(f: MatchFilters, profile: MProfile): List<Pair<String, Boolean>> {
-    val gender = when (f.gender) { "male" -> "ذكور"; "female" -> "إناث"; else -> "الكل" }
+    val gender = when (f.gender) { "male" -> Str.s(R.string.homeui_007); "female" -> Str.s(R.string.homeui_008); else -> Str.s(R.string.homeui_009) }
     val one = f.countriesInclude.firstOrNull()
     val country = when {
-        f.localOnly -> "بلدي"
+        f.localOnly -> Str.s(R.string.merhabahomescr_012)
         one != null -> com.liqa.app.flagEmoji(one) + " " + com.liqa.app.ui.countryName(one)
-        else -> "كل الدول"
+        else -> Str.s(R.string.merhabahomescr_013)
     }
-    val lang = f.languages.firstOrNull()?.let { com.liqa.app.LocaleInference.languageName(it) } ?: "أي لغة"
+    val lang = f.languages.firstOrNull()?.let { com.liqa.app.LocaleInference.languageName(it) } ?: Str.s(R.string.merhabahomescr_014)
     return listOf(gender to (f.gender != "any"), country to (f.localOnly || one != null), lang to f.languages.isNotEmpty())
 }
 

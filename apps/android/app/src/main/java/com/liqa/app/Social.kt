@@ -12,21 +12,21 @@ import java.util.concurrent.Executors
 
 /** Arabic text for an API failure. Never shows raw exceptions. */
 fun apiErrorText(e: Api.Err): String = when {
-    e.status == -1 -> "تعذر الاتصال بالخادم. الخادم المجاني قد يحتاج حوالي دقيقة ليستيقظ، حاول مرة أخرى."
-    e.status == 401 -> "انتهت الجلسة. سجّل الدخول من جديد."
-    e.error == "storage_unavailable" -> "تعذّر حفظ التغيير الآن. أعد المحاولة بعد قليل، ولن يتكرر."
-    e.error == "not_allowed" -> "هذه تجربة خاصة وحسابك غير مصرّح له بعد."
-    e.error == "underage" -> "يجب أن يكون عمرك 18 سنة أو أكثر لاستخدام التطبيق."
-    e.error == "bad_birth_date" -> "تاريخ الميلاد غير صحيح."
-    e.error == "birth_date_locked" -> "لا يمكن تغيير تاريخ الميلاد بعد حفظه."
-    e.error == "bad_name" -> "الاسم يجب أن يكون بين 1 و24 حرفاً."
-    e.error == "missing_required" -> "أكمل الاسم وتاريخ الميلاد والجنس."
-    e.error == "unsupported_image" -> "الصورة غير مدعومة."
-    e.error == "too_large" -> "الصورة كبيرة جداً."
-    e.error == "rate_limited" -> "عمليات كثيرة، حاول بعد قليل."
-    e.error == "no_profile" -> "أكمل ملفك الشخصي أولاً."
-    e.error == "not_friends" -> "المراسلة بين الأصدقاء فقط."
-    else -> "حدث خطأ. حاول مرة أخرى."
+    e.status == -1 -> Str.s(R.string.social_001)
+    e.status == 401 -> Str.s(R.string.social_002)
+    e.error == "storage_unavailable" -> Str.s(R.string.social_003)
+    e.error == "not_allowed" -> Str.s(R.string.social_004)
+    e.error == "underage" -> Str.s(R.string.appviewmodel_031)
+    e.error == "bad_birth_date" -> Str.s(R.string.appviewmodel_030)
+    e.error == "birth_date_locked" -> Str.s(R.string.social_005)
+    e.error == "bad_name" -> Str.s(R.string.social_006)
+    e.error == "missing_required" -> Str.s(R.string.social_007)
+    e.error == "unsupported_image" -> Str.s(R.string.social_008)
+    e.error == "too_large" -> Str.s(R.string.social_009)
+    e.error == "rate_limited" -> Str.s(R.string.social_010)
+    e.error == "no_profile" -> Str.s(R.string.social_011)
+    e.error == "not_friends" -> Str.s(R.string.social_012)
+    else -> Str.s(R.string.social_013)
 }
 
 sealed class Load { object Idle : Load(); object Busy : Load(); data class Failed(val message: String) : Load(); object Ready : Load() }
@@ -117,7 +117,7 @@ class SocialController(
     }
 
     fun publish(bytes: ByteArray, caption: String, onDone: (Boolean) -> Unit) = bg({ it.createPost(bytes, caption) }) { r ->
-        handle(r, { toast = "تم النشر."; refreshPosts(); onDone(true) }, { toast = it; onDone(false) })
+        handle(r, { toast = Str.s(R.string.msocial_010); refreshPosts(); onDone(true) }, { toast = it; onDone(false) })
     }
 
     fun toggleLike(p: Post) = bg({ it.like(p.id, !p.likedByMe) }) { r ->
@@ -127,18 +127,18 @@ class SocialController(
     fun deletePost(p: Post) = bg({ it.deletePost(p.id) }) { r -> handle(r, { posts = posts.filter { x -> x.id != p.id } }) }
 
     fun reportPost(p: Post, reason: String) = bg({ it.reportPost(p.id, reason) }) { r ->
-        handle(r, { toast = "سُجّل البلاغ. بعد ثلاثة بلاغات من أشخاص مختلفين تُخفى الصورة تلقائياً." })
+        handle(r, { toast = Str.s(R.string.msocial_011) })
     }
 
     fun block(userId: String) = bg({ it.block(userId) }) { r ->
-        handle(r, { toast = "تم الحظر."; refreshPosts(); refreshMessages() })
+        handle(r, { toast = Str.s(R.string.msocial_013); refreshPosts(); refreshMessages() })
     }
 
     fun addFriend(userId: String) = bg({ it.requestFriend(userId) }) { r ->
-        handle(r, { s -> toast = if (s == "accepted") "أصبحتما صديقين." else "أُرسل طلب الصداقة."; refreshMessages() })
+        handle(r, { s -> toast = if (s == "accepted") Str.s(R.string.appviewmodel_017) else Str.s(R.string.appviewmodel_041); refreshMessages() })
     }
 
-    fun acceptFriend(userId: String) = bg({ it.acceptFriend(userId) }) { r -> handle(r, { toast = "أصبحتما صديقين."; refreshMessages() }) }
+    fun acceptFriend(userId: String) = bg({ it.acceptFriend(userId) }) { r -> handle(r, { toast = Str.s(R.string.appviewmodel_017); refreshMessages() }) }
     fun removeFriend(userId: String) = bg({ it.removeFriend(userId) }) { r -> handle(r, { refreshMessages() }) }
 
     fun refreshMessages() {

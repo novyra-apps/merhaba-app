@@ -9,11 +9,11 @@ import java.io.ByteArrayOutputStream
 
 /** Simple colour filters applied to a photo on this phone before it is uploaded. */
 enum class PhotoFilter(val label: String, val matrix: FloatArray?) {
-    None("بدون", null),
-    Mono("أبيض وأسود", ColorMatrix().also { it.setSaturation(0f) }.array),
-    Warm("دافئ", floatArrayOf(1.1f, 0f, 0f, 0f, 8f, 0f, 1.0f, 0f, 0f, 0f, 0f, 0f, 0.88f, 0f, -6f, 0f, 0f, 0f, 1f, 0f)),
-    Cool("بارد", floatArrayOf(0.9f, 0f, 0f, 0f, -6f, 0f, 1.0f, 0f, 0f, 0f, 0f, 0f, 1.12f, 0f, 8f, 0f, 0f, 0f, 1f, 0f)),
-    Vivid("حيوي", ColorMatrix().also { it.setSaturation(1.5f) }.array),
+    None(Str.s(R.string.beautyfilters_001), null),
+    Mono(Str.s(R.string.beautyfilters_005), ColorMatrix().also { it.setSaturation(0f) }.array),
+    Warm(Str.s(R.string.beautyfilters_004), floatArrayOf(1.1f, 0f, 0f, 0f, 8f, 0f, 1.0f, 0f, 0f, 0f, 0f, 0f, 0.88f, 0f, -6f, 0f, 0f, 0f, 1f, 0f)),
+    Cool(Str.s(R.string.photofilters_001), floatArrayOf(0.9f, 0f, 0f, 0f, -6f, 0f, 1.0f, 0f, 0f, 0f, 0f, 0f, 1.12f, 0f, 8f, 0f, 0f, 0f, 1f, 0f)),
+    Vivid(Str.s(R.string.photofilters_002), ColorMatrix().also { it.setSaturation(1.5f) }.array),
 }
 
 object PhotoPipeline {

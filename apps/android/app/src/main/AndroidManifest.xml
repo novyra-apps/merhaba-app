@@ -15,6 +15,7 @@
     <!-- Cleartext is on only in debug/pilot builds (placeholder set in build.gradle.kts) so a ws:// LAN test server works.
          Release builds refuse cleartext. Backups are off: sign-in tokens must not leave the phone. -->
     <application
+        android:name=".MarhabaApp"
         android:usesCleartextTraffic="${cleartext}"
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

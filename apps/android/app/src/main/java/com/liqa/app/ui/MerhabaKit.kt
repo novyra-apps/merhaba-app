@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liqa.app.Str
+import com.liqa.app.R
 
 /** Shared Merhaba components: one look on every screen. Colors come from MerhabaTheme. */
 
@@ -145,7 +147,7 @@ fun MerhabaBrandMark(tagline: String? = null, large: Boolean = false) {
             FaceBadge(MerhabaPrimary, large)
         }
         Spacer(Modifier.height(18.dp))
-        Text("مرحبا", fontSize = if (large) 54.sp else 40.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaOnBg)
+        Text(Str.s(R.string.push_001), fontSize = if (large) 54.sp else 40.sp, fontWeight = FontWeight.ExtraBold, color = MerhabaOnBg)
         if (tagline != null) {
             Spacer(Modifier.height(6.dp))
             Text(tagline, style = MaterialTheme.typography.bodyMedium, color = MerhabaOnBg.copy(alpha = 0.85f), textAlign = TextAlign.Center)
@@ -176,7 +178,7 @@ fun MerhabaScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: S
                     .border(com.liqa.app.ui.theme.BlatTokens.border, t.primary, RoundedCornerShape(com.liqa.app.ui.theme.BlatTokens.radius))
                     .clickable { onBack() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = t.ink, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Str.s(R.string.callui_012), tint = t.ink, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(10.dp))
         }
         Column {
@@ -215,10 +217,10 @@ fun relTime(iso: String): String {
     val t = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull() ?: return iso.take(16).replace('T', ' ')
     val m = (System.currentTimeMillis() - t) / 60000
     return when {
-        m < 1 -> "الآن"
+        m < 1 -> Str.s(R.string.merhabakit_001)
         m < 60 -> "قبل $m د"
         m < 60 * 24 -> "قبل ${m / 60} س"
-        m < 60 * 48 -> "أمس"
+        m < 60 * 48 -> Str.s(R.string.merhabakit_002)
         else -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(t))
     }
 }
@@ -249,7 +251,7 @@ fun MerhabaSubTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit)
     com.liqa.app.ui.theme.BlatSegTabs(labels, selected, onSelect)
 }
 
-/** Small status pill, e.g. "صديق". */
+/** Small status pill, e.g. Str.s(R.string.push_023). */
 @Composable
 fun MerhabaBadge(text: String, color: Color = MerhabaGold) {
     com.liqa.app.ui.theme.BlatBadge(text, accent = color != MerhabaCard)

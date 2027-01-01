@@ -24,11 +24,13 @@ import com.liqa.app.CallWire
 import com.liqa.app.MHistory
 import com.liqa.app.flagEmoji
 import com.liqa.app.genderMark
+import com.liqa.app.Str
+import com.liqa.app.R
 
 
 @Composable
 fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBack: () -> Unit) {
-    MerhabaScreen("العملات", onBack = onBack) {
+    MerhabaScreen(Str.s(R.string.merhabahomescr_003), onBack = onBack) {
         MerhabaCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(64.dp).clip(CircleShape).background(MerhabaGold.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
@@ -36,22 +38,22 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(coins.toString(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MerhabaGold)
-                Text("رصيدك الحالي", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Str.s(R.string.merhabamorescr_001), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
-            Text("مكافأة يومية", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(Str.s(R.string.merhabamorescr_002), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Text("اجمع 25 عملة مجاناً كل يوم واستخدمها بإرسال الهدايا أثناء المكالمة.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Str.s(R.string.merhabamorescr_003), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             Button(onClick = onClaim, enabled = !claiming, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MerhabaGold, contentColor = MerhabaOnPrimary), modifier = Modifier.fillMaxWidth()) {
-                Text(if (claiming) "لحظة…" else "اجمع 25 عملة", fontWeight = FontWeight.Bold)
+                Text(if (claiming) Str.s(R.string.merhabafriends_012) else Str.s(R.string.merhabamorescr_004), fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
-            Text("أسعار الهدايا", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(Str.s(R.string.merhabamorescr_005), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 CallWire.Gifts.forEach { g ->
@@ -64,9 +66,9 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
         }
         Spacer(Modifier.height(12.dp))
         MerhabaCard {
-            Text("الشراء غير متوفر", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(Str.s(R.string.merhabamorescr_006), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Text("مرحبا تطبيق مجاني بالكامل: لا توجد مشتريات ولا اشتراكات. العملات تنحصل فقط من المكافأة اليومية.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Str.s(R.string.merhabamorescr_007), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -74,22 +76,22 @@ fun MerhabaCoinsScreen(coins: Int, claiming: Boolean, onClaim: () -> Unit, onBac
 /** Match history: who you connected with, when, and for how long. */
 @Composable
 fun MerhabaHistoryScreen(items: List<MHistory>?, onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
-    MerhabaScreen("سجل المطابقة", onBack = onBack) {
+    MerhabaScreen(Str.s(R.string.merhabahomescr_007), onBack = onBack) {
         when {
             items == null -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MerhabaPrimary) }
-            items.isEmpty() -> MerhabaEmptyState(Icons.Filled.List, "لا يوجد سجل بعد", "الأشخاص الذين تطابقت معهم بيظهرو هون.")
+            items.isEmpty() -> MerhabaEmptyState(Icons.Filled.List, Str.s(R.string.merhabamorescr_008), Str.s(R.string.merhabamorescr_009))
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(items) { h ->
                     MerhabaCard {
                         Row(Modifier.fillMaxWidth().clickable(enabled = h.peerId != null) { h.peerId?.let(onOpenProfile) }, verticalAlignment = Alignment.CenterVertically) {
-                            MerhabaRingAvatar(h.peerName ?: "ضيف", null, size = 40)
+                            MerhabaRingAvatar(h.peerName ?: Str.s(R.string.appviewmodel_016), null, size = 40)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 val parts = mutableListOf<String>()
                                 h.peerBirthYear?.let { val age = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - it; if (age in 18..120) parts += age.toString() }
                                 h.peerGender?.let { genderWord(it).takeIf { m -> m.isNotEmpty() }?.let { m -> parts += m } }
                                 h.peerCountry?.let { flagEmoji(it).takeIf { f -> f.isNotEmpty() }?.let { f -> parts += f } }
-                                Text((h.peerName ?: "ضيف") + if (parts.isEmpty()) "" else "، " + parts.joinToString(" "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text((h.peerName ?: Str.s(R.string.appviewmodel_016)) + if (parts.isEmpty()) "" else "، " + parts.joinToString(" "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(2.dp))
                                 Text(relTime(h.connectedAt) + (h.durationSeconds?.let { " · ${it / 60}:${"%02d".format(it % 60)}" } ?: ""), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -116,9 +118,9 @@ fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit)
             renderer.release()
         }
     }
-    MerhabaScreen("فلاتر الكاميرا", onBack = onBack) {
+    MerhabaScreen(Str.s(R.string.merhabahomescr_006), onBack = onBack) {
         Text(
-            "جرّب الفلتر على كاميرتك هنا. الفلتر المختار بيظهر للطرف الآخر وقت المكالمة.",
+            Str.s(R.string.merhabamorescr_010),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -148,7 +150,7 @@ fun MerhabaPhotoFiltersScreen(vm: com.liqa.app.AppViewModel, onBack: () -> Unit)
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "الفلاتر تشتغل على جهازك وما بتنرفع أي صورة لأي مكان.",
+            Str.s(R.string.merhabamorescr_011),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
