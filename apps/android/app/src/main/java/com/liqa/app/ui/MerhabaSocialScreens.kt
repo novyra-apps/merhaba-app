@@ -318,7 +318,11 @@ fun MerhabaPostsScreen(
             dismissButton = { TextButton(onClick = { blockTarget = null }) { Text(Str.s(R.string.callui_050)) } })
     }
     social.commentsFor?.let { p ->
-        CommentsSheet(social.comments, onSend = { social.addComment(it) }, onDismiss = { social.closeComments() })
+        CommentsSheet(
+            social.comments, onSend = { social.addComment(it) }, onDismiss = { social.closeComments() },
+            onLike = { social.likeComment(it) }, onReply = { social.replyToComment(it) },
+            replyTo = social.commentReplyTo, onCancelReply = { social.cancelCommentReply() },
+        )
     }
 }
 
@@ -414,7 +418,11 @@ private fun PostCard(
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun CommentsSheet(comments: List<MComment>, onSend: (String) -> Unit, onDismiss: () -> Unit) {
+private fun CommentsSheet(
+    comments: List<MComment>, onSend: (String) -> Unit, onDismiss: () -> Unit,
+    onLike: (MComment) -> Unit = {}, onReply: (MComment) -> Unit = {}, replyTo: MComment? = null,
+    onCancelReply: () -> Unit = {},
+) {
     var text by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -432,9 +440,56 @@ private fun CommentsSheet(comments: List<MComment>, onSend: (String) -> Unit, on
                                 Spacer(Modifier.width(6.dp))
                                 Text(relTime(c.at), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            // A reply names the comment it answers, one line, before its own words.
+                            c.parentId?.let { pid ->
+                                comments.firstOrNull { it.id == pid }?.let { parent ->
+                                    Text(
+                                        (parent.author?.displayName ?: "") + ": " + parent.text,
+                                        fontSize = 12.sp, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                             Text(c.text, fontSize = 14.sp, lineHeight = 19.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // The heart is the like, with the count beside it.
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(50)).clickable { onLike(c) }.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        if (c.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                        contentDescription = Str.s(R.string.comments_like), tint = if (c.likedByMe) MerhabaDanger else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    if (c.likes > 0) { Spacer(Modifier.width(3.dp)); Text(c.likes.toString(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    Str.s(R.string.comments_reply), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                    color = MerhabaPrimary,
+                                    modifier = Modifier.clickable { onReply(c) }.padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
+                }
+            }
+            replyTo?.let { parent ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        Str.s(R.string.comments_reply) + ": " + (parent.author?.displayName ?: "") + " · " + parent.text,
+                        fontSize = 12.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                    )
+                    Icon(Icons.Filled.Close, contentDescription = Str.s(R.string.chatreply_cancel), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp).clickable { onCancelReply() })
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -655,6 +710,14 @@ fun MerhabaThreadScreen(
     }
     playingVideo?.let { url -> InAppVideoDialog(url) { playingVideo = null } }
     LaunchedEffect(with.id) { social.loadAvatar(with.id, with.profileImage) }
+    // The conversation holds a live socket while it is open, for the typing hint both ways.
+    DisposableEffect(with.id) {
+        social.onThreadOpen?.invoke(with.id)
+        onDispose { social.onThreadClose?.invoke() }
+    }
+    // Re-reads the typing state once a second so the line disappears on its own.
+    var typingTick by remember { mutableStateOf(0) }
+    LaunchedEffect(with.id) { while (true) { delay(1_000); typingTick++ } }
     LaunchedEffect(with.id) { social.loadCallLog() }
     LaunchedEffect(with.id) { while (true) { social.refreshThread(); delay(5000) } }
     LaunchedEffect(social.thread.size) { if (social.thread.isNotEmpty()) listState.animateScrollToItem(social.thread.size - 1) }
@@ -671,7 +734,11 @@ fun MerhabaThreadScreen(
                     Text(with.displayName, style = MaterialTheme.typography.titleMedium, color = bt.ink)
                     Text(listOfNotNull(with.country?.let { flagEmoji(it) }, genderWord(with.gender ?: "").takeIf { it.isNotEmpty() }).joinToString(" ").ifBlank { Str.s(R.string.push_023) },
                         fontSize = 12.sp, color = bt.muted)
-                    PresenceLine(social.peerOnline, social.peerLastSeenAt)
+                    if (social.peerIsTyping()) {
+                        Text(Str.s(R.string.typing_now), fontSize = 12.sp, color = bt.primary, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        PresenceLine(social.peerOnline, social.peerLastSeenAt)
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 ThreadAvatar(with.displayName, social.images["u:${with.id}"], onClick = { mediaOpen = true; social.loadSharedMedia() })
@@ -852,7 +919,7 @@ fun MerhabaThreadScreen(
                 }
                 Spacer(Modifier.width(6.dp))
                 OutlinedTextField(
-                    value = text, onValueChange = { text = it.take(500) },
+                    value = text, onValueChange = { text = it.take(500); if (it.isNotBlank()) social.notifyTyping(with.id) },
                     placeholder = { Text(Str.s(R.string.merhabasocials_061), fontSize = 14.sp, color = bt.ink.copy(alpha = 0.5f)) },
                     modifier = Modifier.weight(1f), maxLines = 3,
                     shape = RoundedCornerShape(24.dp),

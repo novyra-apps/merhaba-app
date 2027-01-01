@@ -331,7 +331,24 @@ class MerhabaSocial(
         }
     }
 
-    fun openComments(p: MPost) { commentsFor = p; comments = emptyList(); reloadComments() }
+    /** The comment the composer is answering, if any. */
+    var commentReplyTo by mutableStateOf<MComment?>(null); private set
+
+    fun replyToComment(c: MComment) { commentReplyTo = c }
+
+    fun cancelCommentReply() { commentReplyTo = null }
+
+    /** Likes one comment and folds the answer into the open list, so the count moves at once. */
+    fun likeComment(c: MComment) {
+        val p = commentsFor ?: return
+        comments = comments.map { if (it.id == c.id) it.copy(likedByMe = !it.likedByMe, likes = (it.likes + if (it.likedByMe) -1 else 1).coerceAtLeast(0)) else it }
+        bg({ it.likeComment(p.id, c.id) }) { r ->
+            handle(r, { (liked, n) -> comments = comments.map { if (it.id == c.id) it.copy(likedByMe = liked, likes = n) else it } },
+                { toast = it; reloadComments() })
+        }
+    }
+
+    fun openComments(p: MPost) { commentsFor = p; comments = emptyList(); commentReplyTo = null; reloadComments() }
     fun closeComments() { commentsFor = null; comments = emptyList() }
     private fun reloadComments() {
         val p = commentsFor ?: return
@@ -340,7 +357,9 @@ class MerhabaSocial(
     fun addComment(text: String) {
         val p = commentsFor ?: return
         if (text.isBlank()) return
-        bg({ it.addComment(p.id, text.trim()) }) { r -> handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(comments = x.comments + 1) else x }; reloadComments() }) }
+        val reply = commentReplyTo
+        commentReplyTo = null
+        bg({ it.addComment(p.id, text.trim(), reply?.id) }) { r -> handle(r, { posts = posts.map { x -> if (x.id == p.id) x.copy(comments = x.comments + 1) else x }; reloadComments() }) }
     }
 
     // ---- messaging
@@ -414,6 +433,16 @@ class MerhabaSocial(
     var onTypingSent: ((String) -> Unit)? = null
 
     fun peerTyping() { peerTypingAt = System.currentTimeMillis() }
+
+    private var lastTypingSentAt = 0L
+
+    /** Tells the other phone I am typing, at most once every three seconds. */
+    fun notifyTyping(peerId: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSentAt < 3_000) return
+        lastTypingSentAt = now
+        onTypingSent?.invoke(peerId)
+    }
 
     /** True while the other person typed in the last four seconds. */
     fun peerIsTyping(now: Long = System.currentTimeMillis()): Boolean = peerTypingAt > 0 && now - peerTypingAt < 4_000

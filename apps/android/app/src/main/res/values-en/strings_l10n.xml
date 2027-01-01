@@ -625,4 +625,8 @@
     <string name="settings_about">About the app</string>
     <string name="settings_version">Marhaba · version 0.9.6</string>
     <string name="settings_about_note">Completely free: no purchases and no subscriptions.</string>
+    <string name="comments_like">Like the comment</string>
+    <string name="comments_reply">Reply</string>
+    <string name="settings_version_fmt">Marhaba · version %s</string>
+    <string name="typing_now">typing…</string>
 </resources>

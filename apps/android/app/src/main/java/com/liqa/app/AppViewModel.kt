@@ -294,6 +294,38 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         },
     )
 
+    /** True while the socket exists only for the open conversation, not for matching. */
+    private var chatOnly = false
+
+    /**
+     * The conversation needs a live socket for two things a poll cannot do: the typing hint in both
+     * directions. It is opened when a thread opens and closed when it closes, and it never queues.
+     */
+    /** A conversation opened: make sure a socket exists for the typing hint. */
+    fun chatOpened(peerId: String) = openChatSocket(peerId)
+
+    /** The conversation closed: drop the socket if it was only for the chat. */
+    fun chatClosed() = closeChatSocket()
+
+    /** I am typing to this friend. Nothing is stored. */
+    fun typing(peerId: String) { if (signaling.isConnected) signaling.typing(peerId) }
+
+    /** Set by the screen layer: the open conversation learns that the other person is typing. */
+    var onPeerTyping: (() -> Unit)? = null
+
+    private fun openChatSocket(peerId: String) {
+        if (signaling.isConnected) return
+        val url = signalingUrl()
+        if (url.isBlank()) return
+        pendingUrl = url
+        chatOnly = true
+        flow.start()
+    }
+
+    private fun closeChatSocket() {
+        if (chatOnly) { chatOnly = false; flow.cancel(); signaling.disconnect() }
+    }
+
     private var room: String? = null
     private var initiator = false
 
@@ -328,6 +360,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             store.blockedSubs().forEach { signaling.block(it) }
             // A healed socket during a call must not put us back in the queue.
             if (flow.resumingCall) return
+            // A socket opened only to carry typing hints never joins the queue.
+            if (chatOnly) { chatOnly = false; return }
             // A friend call asks the server for a room instead of the queue.
             val join = joinCallId
             val invite = inviteTo
@@ -439,6 +473,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onCallWaiting() {
             mainHandler.post { callPhase = CallPhase.Connecting }
+        }
+
+        override fun onPeerTyping(withId: String) {
+            mainHandler.post { onPeerTyping?.invoke() }
         }
 
         override fun onError(message: String) {

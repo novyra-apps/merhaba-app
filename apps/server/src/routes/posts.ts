@@ -234,31 +234,60 @@ export function postRoutes(app: FastifyInstance, db: Db, secret: string, reviewP
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
     const rows = (await db.query(
-      `SELECT c.text, c.created_at, u.${PCOLS.replace(/, /g, ', u.')}
+      `SELECT c.id, c.text, c.created_at, c.parent_id,
+              (SELECT count(*) FROM post_comment_likes l WHERE l.comment_id=c.id) AS likes,
+              EXISTS (SELECT 1 FROM post_comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked,
+              u.${PCOLS.replace(/, /g, ', u.')}
        FROM post_comments c JOIN users u ON u.id=c.user_id JOIN posts p ON p.id=c.post_id
        WHERE c.post_id=$2 AND NOT p.hidden AND ${BLOCK_EXCLUSION.replace(/p\.user_id/g, 'c.user_id')}
        ORDER BY c.created_at ASC LIMIT 200`,
       [uid, req.params.id])).rows;
-    return { ok: true, data: { comments: rows.map((r) => ({ author: publicProfile(r), text: r.text, at: new Date(r.created_at).toISOString() })) } };
+    return { ok: true, data: { comments: rows.map((r) => ({
+      id: String(r.id), author: publicProfile(r), text: r.text, at: new Date(r.created_at).toISOString(),
+      parentId: r.parent_id ? String(r.parent_id) : null,
+      likes: Number(r.likes ?? 0), likedByMe: !!r.liked,
+    })) } };
   });
 
   app.post<{ Params: { id: string } }>('/v1/posts/:id/comments', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid post');
-    const b = z.object({ text: z.string().trim().min(1).max(500) }).strict().safeParse(req.body);
+    const b = z.object({ text: z.string().trim().min(1).max(500), replyTo: z.string().uuid().optional() })
+      .strict().safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'Comment text must be 1-500 characters');
     const p = (await db.query(`SELECT p.user_id, p.comments_enabled FROM posts p WHERE p.id=$2 AND NOT p.hidden AND ${BLOCK_EXCLUSION}`, [uid, req.params.id])).rows[0];
     if (!p) return fail(reply, 404, 'not_found', 'Post not found');
     // A closed post takes no new comments. The owner can still delete any that are there.
     if (p.comments_enabled === false) return fail(reply, 403, 'comments_closed', 'Comments are closed on this post');
+    // A reply must point at a comment on this same post, never at another post's comment.
+    let parentId: string | null = null;
+    if (b.data.replyTo) {
+      const parent = (await db.query('SELECT id FROM post_comments WHERE id=$1 AND post_id=$2', [b.data.replyTo, req.params.id])).rows[0];
+      if (!parent) return fail(reply, 400, 'invalid_request', 'That comment is not on this post');
+      parentId = String(parent.id);
+    }
     const added = (await db.query(
-      'INSERT INTO post_comments (post_id, user_id, text) VALUES ($1,$2,$3) RETURNING id, created_at',
-      [req.params.id, uid, b.data.text])).rows[0];
+      'INSERT INTO post_comments (post_id, user_id, text, parent_id) VALUES ($1,$2,$3,$4) RETURNING id, created_at',
+      [req.params.id, uid, b.data.text, parentId])).rows[0];
     if (p.user_id !== uid) {
       const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
       await notify(db, p.user_id, 'post_comment', 'تعليق جديد', `${me.display_name} علّق على منشورك.`, { dedupeKey: 'post:' + req.params.id, windowMinutes: 10, data: { postId: String(req.params.id) } });
     }
     return { ok: true, data: { id: added.id, text: b.data.text, createdAt: new Date(added.created_at).toISOString() } };
+  });
+
+  /** Like or unlike one comment. One row per person, so the count cannot drift. */
+  app.post<{ Params: { id: string; cid: string } }>('/v1/posts/:id/comments/:cid/like', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id) || !UUID.test(req.params.cid)) return fail(reply, 400, 'invalid_request', 'Invalid id');
+    const c = (await db.query('SELECT id FROM post_comments WHERE id=$1 AND post_id=$2', [req.params.cid, req.params.id])).rows[0];
+    if (!c) return fail(reply, 404, 'not_found', 'Comment not found');
+    const gone = (await db.query('DELETE FROM post_comment_likes WHERE comment_id=$1 AND user_id=$2 RETURNING comment_id', [c.id, uid])).rows[0];
+    if (!gone) {
+      await db.query('INSERT INTO post_comment_likes (comment_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [c.id, uid]);
+    }
+    const n = (await db.query('SELECT count(*)::int AS n FROM post_comment_likes WHERE comment_id=$1', [c.id])).rows[0];
+    return { ok: true, data: { liked: !gone, likes: Number(n?.n ?? 0) } };
   });
 
   /** The comment's author, or the post's owner, may delete it. */

@@ -208,7 +208,14 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
     var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
-    val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { it.restorePostsFilter() } }
+    val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { ms ->
+        ms.restorePostsFilter()
+        // The conversation keeps one live socket for the typing hint, opened and closed with it.
+        ms.onThreadOpen = { id -> vm.chatOpened(id) }
+        ms.onThreadClose = { vm.chatClosed() }
+        ms.onTypingSent = { id -> vm.typing(id) }
+        vm.onPeerTyping = { ms.peerTyping() }
+    } }
     val signOut: () -> Unit = { social.clearAll(); model.signOut() }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     social.toast?.let { t -> LaunchedEffect(t) { snackbar.showSnackbar(t); social.toast = null } }

@@ -625,4 +625,8 @@
     <string name="settings_about">عن التطبيق</string>
     <string name="settings_version">مرحبا · نسخة 0.9.6</string>
     <string name="settings_about_note">تطبيق مجاني بالكامل: بلا مشتريات وبلا اشتراكات.</string>
+    <string name="comments_like">إعجاب بالتعليق</string>
+    <string name="comments_reply">رد</string>
+    <string name="settings_version_fmt">مرحبا · نسخة %s</string>
+    <string name="typing_now">عم يكتب…</string>
 </resources>

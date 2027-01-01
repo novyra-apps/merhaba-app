@@ -39,7 +39,12 @@ data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val out
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
-data class MComment(val author: MPeer?, val text: String, val at: String)
+data class MComment(
+    val id: String, val author: MPeer?, val text: String, val at: String,
+    /** The comment this one answers, if it is a reply. */
+    val parentId: String? = null,
+    val likes: Int = 0, val likedByMe: Boolean = false,
+)
 /** Another person's page: the public fields, their interests, and how I relate to them. */
 data class MUserView(
     val id: String, val displayName: String, val bio: String?, val country: String?, val language: String?,
@@ -361,11 +366,25 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         return authed("PATCH", "/v1/posts/$id", body) { true }
     }
     fun likePost(id: String, on: Boolean): Api<Int> = authed(if (on) "POST" else "DELETE", "/v1/posts/$id/like") { it.getJSONObject("data").getInt("likes") }
+    /** Like or unlike one comment. Returns the new count and whether I like it now. */
+    fun likeComment(postId: String, commentId: String): Api<Pair<Boolean, Int>> =
+        authed("POST", "/v1/posts/$postId/comments/$commentId/like", JSONObject()) { o ->
+            val d = o.getJSONObject("data"); d.getBoolean("liked") to d.getInt("likes")
+        }
+
     fun comments(id: String): Api<List<MComment>> = authed("GET", "/v1/posts/$id/comments") { o ->
         val a = o.getJSONObject("data").getJSONArray("comments")
-        (0 until a.length()).map { i -> val x = a.getJSONObject(i); MComment(x.optJSONObject("author")?.let { peer(it) }, x.getString("text"), x.getString("at")) }
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MComment(x.optString("id"), x.optJSONObject("author")?.let { peer(it) }, x.getString("text"), x.getString("at"),
+                x.optString("parentId").takeIf { it.isNotBlank() && it != "null" }, x.optInt("likes", 0), x.optBoolean("likedByMe", false))
+        }
     }
-    fun addComment(id: String, text: String): Api<Boolean> = authed("POST", "/v1/posts/$id/comments", JSONObject().put("text", text)) { true }
+    fun addComment(id: String, text: String, replyTo: String? = null): Api<Boolean> {
+        val body = JSONObject().put("text", text)
+        if (replyTo != null) body.put("replyTo", replyTo)
+        return authed("POST", "/v1/posts/$id/comments", body) { true }
+    }
     fun reportPost(id: String, reason: String): Api<Boolean> = authed("POST", "/v1/posts/$id/report", JSONObject().put("reason", reason)) { true }
 
     // ---- friend-to-friend messaging
