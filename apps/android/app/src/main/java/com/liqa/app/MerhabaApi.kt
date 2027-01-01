@@ -55,7 +55,11 @@ data class MMessage(
     val id: Long, val mine: Boolean, val text: String, val at: String,
     val kind: String = "text", val gift: String? = null,
     val mediaUrl: String? = null, val mediaMime: String? = null, val mediaSize: Int? = null,
+    /** Taken back by its sender: the line stays, the words and the media are gone. */
+    val deleted: Boolean = false,
 )
+/** One photo or video in a conversation, for the shared media screen. */
+data class MChatMedia(val id: Long, val mine: Boolean, val kind: String, val mime: String?, val size: Int, val at: String, val url: String)
 /** One poll of a conversation: the messages, how far the other side has read, and their presence. */
 data class MThread(val messages: List<MMessage>, val peerLastReadId: Long = 0, val peerOnline: Boolean = false, val peerLastSeenAt: String? = null)
 /** A friend call invite: ringing, accepted, declined, expired or cancelled. */
@@ -366,7 +370,7 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
                 val x = a.getJSONObject(i)
                 MMessage(x.getLong("id"), x.getBoolean("mine"), x.getString("text"), x.getString("at"),
                     x.optString("kind").ifBlank { "text" }, s(x, "gift"), s(x, "mediaUrl"), s(x, "mediaMime"),
-                    if (x.isNull("mediaSize")) null else x.optInt("mediaSize"))
+                    if (x.isNull("mediaSize")) null else x.optInt("mediaSize"), x.optBoolean("deleted", false))
             },
             d.optLong("peerLastReadId", 0),
             d.optBoolean("peerOnline", false),
@@ -374,6 +378,20 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
         )
     }
     fun sendMessage(withId: String, text: String): Api<Boolean> = authed("POST", "/v1/chats/$withId/messages", JSONObject().put("text", text)) { true }
+
+    /** Deletes a message for both sides (the sender, inside the window) or only for me. */
+    fun deleteMessage(withId: String, mid: Long, forEveryone: Boolean): Api<Boolean> =
+        authed("DELETE", "/v1/chats/$withId/messages/$mid?scope=${if (forEveryone) "all" else "me"}") { true }
+
+    /** Every photo and video exchanged with one person, newest first. */
+    fun chatMedia(withId: String): Api<List<MChatMedia>> = authed("GET", "/v1/chats/$withId/media") { o ->
+        val a = o.getJSONObject("data").getJSONArray("media")
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MChatMedia(x.getLong("id"), x.getBoolean("mine"), x.getString("kind"), s(x, "mime"),
+                x.optInt("size", 0), x.getString("at"), x.getString("url"))
+        }
+    }
 
     /**
      * A photo or a short video in the conversation: raw bytes, caption in a header, exactly like a post photo.

@@ -9,6 +9,7 @@ import com.liqa.app.ui.theme.BlatCanvas
 import com.liqa.app.ui.theme.BlatShamiTheme
 import com.liqa.app.ui.theme.BlatTokens
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -605,6 +606,7 @@ private fun ThreadAvatar(name: String, image: androidx.compose.ui.graphics.Image
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MerhabaThreadScreen(
     social: MerhabaSocial, with: MPeer, onBack: () -> Unit, onCall: () -> Unit = {}, onOpenProfile: (MPeer) -> Unit = {},
@@ -629,6 +631,8 @@ fun MerhabaThreadScreen(
         }
     }
     var playingVideo by remember { mutableStateOf<String?>(null) }
+    // The message a long press picked, waiting for "for everyone" or "for me".
+    var deleteTarget by remember { mutableStateOf<com.liqa.app.MMessage?>(null) }
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val declared = uriSize(context, uri)
@@ -701,7 +705,14 @@ fun MerhabaThreadScreen(
                         }
                         // RTL convention (WhatsApp): my messages on the left, theirs on the right.
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
-                            Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+                            Column(
+                                horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
+                                // Long press picks the message; a tombstone has nothing left to delete.
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {},
+                                    onLongClick = { if (m.kind != "deleted") deleteTarget = m },
+                                ),
+                            ) {
                                 val shape = RoundedCornerShape(
                                     topStart = if (m.mine) 16.dp else 4.dp, topEnd = if (m.mine) 4.dp else 16.dp,
                                     bottomStart = 16.dp, bottomEnd = 16.dp)
@@ -716,6 +727,11 @@ fun MerhabaThreadScreen(
                                             m.text, fontSize = 14.sp, lineHeight = 20.sp, color = ink,
                                             modifier = Modifier.widthIn(max = 220.dp).padding(top = 4.dp, start = 4.dp, end = 4.dp),
                                         )
+                                    }
+                                    // A message its sender took back keeps its place and says so.
+                                    m.kind == "deleted" -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(bt.card2).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                        Text("تم حذف هذه الرسالة", fontSize = 14.sp, lineHeight = 20.sp, color = bt.muted,
+                                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                                     }
                                     else -> Box(Modifier.widthIn(max = 280.dp).clip(shape).background(if (m.mine) bt.primary else bt.card2).padding(horizontal = 12.dp, vertical = 9.dp)) {
                                         Text(m.text, fontSize = 15.sp, lineHeight = 21.sp, color = ink)
@@ -753,6 +769,24 @@ fun MerhabaThreadScreen(
                         }
                     }
                 }
+            }
+            deleteTarget?.let { target ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { deleteTarget = null },
+                    title = { Text("حذف الرسالة", fontSize = 16.sp) },
+                    text = {
+                        Column {
+                            // Only the sender can take it back from the other side, and only inside the window.
+                            if (target.mine) TextButton(onClick = { deleteTarget = null; social.deleteMessage(target, forEveryone = true) }) {
+                                Text("حذف للجميع", color = bt.ink)
+                            }
+                            TextButton(onClick = { deleteTarget = null; social.deleteMessage(target, forEveryone = false) }) {
+                                Text("حذف لدي", color = bt.ink)
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { deleteTarget = null }) { Text("إلغاء") } },
+                )
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 // One attach button for everything a message can carry besides text.

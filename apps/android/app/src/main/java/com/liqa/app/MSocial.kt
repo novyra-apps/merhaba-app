@@ -315,6 +315,23 @@ class MerhabaSocial(
         val last = thread.lastOrNull()?.id ?: return
         bg({ it.markChatRead(u.id, last) }) { r -> handle(r, { refreshChats() }, { Diag.event("read_fail:" + it.take(40)) }) }
     }
+    /**
+     * Deletes one message: for both sides it becomes a tombstone, for me it leaves my list. The server
+     * is the record either way, so the thread is re-read after the answer lands.
+     */
+    fun deleteMessage(m: MMessage, forEveryone: Boolean) {
+        val u = threadWith ?: return
+        bg({ it.deleteMessage(u.id, m.id, forEveryone) }) { r ->
+            handle(r, {
+                thread = if (forEveryone)
+                    thread.map { if (it.id == m.id) it.copy(text = "", kind = "deleted", gift = null, mediaUrl = null, mediaMime = null, mediaSize = null, deleted = true) else it }
+                else thread.filterNot { it.id == m.id }
+                translations.remove(m.id)
+                refreshThread(force = true)
+            }, { toast = "ما انحذفت الرسالة. جرّب مرة تانية." })
+        }
+    }
+
     fun closeThread() { threadWith = null; thread = emptyList(); peerLastReadId = 0; peerOnline = false; peerLastSeenAt = null }
     /** One poll at a time is enough: a burst of them all ask for the same window. */
     private var lastPollAt = 0L
