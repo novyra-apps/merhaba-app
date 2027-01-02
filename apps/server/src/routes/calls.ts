@@ -4,7 +4,7 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { publicProfile } from './profile.js';
 import { notify } from '../notify.js';
-import { armAcceptTimer, emitToUser, INVITE_TTL_SECONDS, MAX_RINGS_PER_DAY, RING_COOLDOWN_MS } from '../calls.js';
+import { armAcceptTimer, emitToUser, endCallRoom, INVITE_TTL_SECONDS, MAX_RINGS_PER_DAY, RING_COOLDOWN_MS } from '../calls.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
@@ -162,8 +162,7 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
        WHERE id=$1 AND (caller_id=$2 OR callee_id=$2) AND status IN ('accepted','active')
        RETURNING *`, [req.params.id, uid])).rows[0];
     if (!won) return settled(reply, db, req.params.id, uid);
-    const other = won.caller_id === uid ? won.callee_id : won.caller_id;
-    emitToUser(String(other), { type: 'call_ended', callId: won.id, reason: 'hangup' });
+    endCallRoom(won.id, 'hangup');
     return { ok: true, data: { id: won.id, status: 'ended' } };
   });
 

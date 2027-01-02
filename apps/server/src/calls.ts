@@ -73,6 +73,14 @@ export async function sweepCalls(db: { query: (s: string, p?: unknown[]) => Prom
 export const callEvents = new EventEmitter();
 callEvents.setMaxListeners(50);
 
+/**
+ * The HTTP hangup path. The route owns the row; the sockets are held by the realtime layer, so the
+ * end is announced on the same bus the rings use and that layer clears both phones.
+ */
+export function endCallRoom(callId: string, reason: string) {
+  callEvents.emit('end', { callId, reason });
+}
+
 /** Tell one connected user something happened to a call. No-op when they have no socket. */
 export function emitToUser(userId: string, payload: Record<string, unknown>) {
   callEvents.emit('call', { userId, payload });

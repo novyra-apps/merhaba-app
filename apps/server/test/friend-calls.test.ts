@@ -210,6 +210,26 @@ describe('friend calls', () => {
     ac.close(); bc.close();
   });
 
+  it('an HTTP hangup also frees the sockets that were in the room', async () => {
+    const a = await account('fc_h8'); const b = await account('fc_h9');
+    await friends(a, b);
+    const ac = new Client(a.token); const bc = new Client(b.token);
+    await ac.next('ready'); await bc.next('ready');
+    const id = (await invite(a, b)).json().data.id;
+    await bc.next('call_invite');
+    await act(b, id, 'accept');
+    await ac.next('call_accepted');
+    ac.send({ type: 'call_join', callId: id }); await ac.next('call_waiting');
+    bc.send({ type: 'call_join', callId: id }); await ac.next('call_ready'); await bc.next('call_ready');
+    const end = await app.inject({ method: 'POST', url: `/v1/calls/${id}/end`, headers: H(a.token) });
+    expect(end.statusCode).toBe(200);
+    expect((await bc.next('call_ended')).callId).toBe(id);
+    // The sockets are free again: the search that a ringing or running call refuses now goes through.
+    ac.send({ type: 'find' });
+    await ac.next('queued');
+    ac.close(); bc.close();
+  });
+
   it('a cancel and an accept that cross each other have one winner, on both sides', async () => {
     const a = await account('fc_j'); const b = await account('fc_k');
     await friends(a, b);

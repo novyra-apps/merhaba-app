@@ -69,7 +69,10 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     send(c.ws, payload);
   };
   callEvents.on('call', onCallEvent);
-  wss.on('close', () => callEvents.off('call', onCallEvent));
+  /** The HTTP hangup ended the row; this side clears the two sockets that were holding the room. */
+  const onCallEnd = ({ callId, reason }: { callId: string; reason: string }) => { void finishCall(callId, reason).catch(() => undefined); };
+  callEvents.on('end', onCallEnd);
+  wss.on('close', () => { callEvents.off('call', onCallEvent); callEvents.off('end', onCallEnd); });
   const queue: Client[] = [];
   /**
    * Pairs that a search skipped only because of the rematch block. Nothing else re-examines the
@@ -174,10 +177,13 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
 
   /** Ends the call once, and tells whichever phones still hold it that it is over. */
   async function finishCall(callId: string, reason: string) {
+    // The row may already be closed by the HTTP hangup route. The phones still have to be cleared
+    // either way, or a socket would keep thinking it is in a call and refuse every search.
     const row = (await db.query(
       `UPDATE call_invites SET status='ended', ended_at=COALESCE(ended_at, now()), end_reason=COALESCE(end_reason, $2)
        WHERE id=$1 AND status IN ('accepted','active') RETURNING caller_id, callee_id`,
-      [callId, reason])).rows[0];
+      [callId, reason])).rows[0]
+      ?? (await db.query('SELECT caller_id, callee_id FROM call_invites WHERE id=$1', [callId])).rows[0];
     const room = callRooms.get(callId);
     if (room?.grace) { clearTimeout(room.grace); room.grace = null; }
     callRooms.delete(callId);
