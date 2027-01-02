@@ -60,6 +60,9 @@ describe('a coffee is a message request', () => {
     expect(blocked.statusCode).toBe(403);
     expect(blocked.json().error.code).toBe('not_friends');
     expect((await act(b, id, 'accept')).statusCode).toBe(200);
+    // Answered coffees leave the inbox: what waits there is only what still needs an answer.
+    expect((await inbox(b)).json().data.incoming).toHaveLength(0);
+    expect((await inbox(a)).json().data.outgoing[0].status).toBe('accepted');
     const sent = await app.inject({ method: 'POST', url: `/v1/chats/${b.id}/messages`, headers: H(a.token), payload: { text: 'hi' } });
     expect(sent.statusCode).toBe(200);
     // And they are still not friends: a coffee opens a conversation, it does not add anyone.

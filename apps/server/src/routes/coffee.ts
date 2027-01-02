@@ -58,7 +58,8 @@ export function coffeeRoutes(app: FastifyInstance, db: Db, secret: string) {
     const q = (dir: 'in' | 'out') => db.query(
       `SELECT c.id AS coffee_id, c.status, c.created_at, u.${PCOLS.replace(/, /g, ', u.')}
          FROM coffee_requests c JOIN users u ON u.id = ${dir === 'in' ? 'c.from_id' : 'c.to_id'}
-        WHERE ${dir === 'in' ? 'c.to_id' : 'c.from_id'} = $1 AND c.status IN ('pending','accepted')
+        WHERE ${dir === 'in' ? 'c.to_id' : 'c.from_id'} = $1
+          AND c.status = ${dir === 'in' ? "'pending'" : "'pending' OR c.status = 'accepted'"}
         ORDER BY c.created_at DESC LIMIT 50`, [uid]).then((r) => r.rows.map((x: any) => ({
           id: x.coffee_id, status: x.status, at: new Date(x.created_at).toISOString(), peer: publicProfile(x),
         })));
