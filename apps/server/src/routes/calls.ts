@@ -14,6 +14,11 @@ const view = (r: any, meId: string, peer: any) => ({
   id: r.id, status: r.status, mine: r.caller_id === meId,
   expiresAt: new Date(r.expires_at).toISOString(), peer: publicProfile(peer),
   startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
+  // The delivery trace: did the phone see the ring, and if it dropped it, why. Both null means the
+  // push never reached the phone at all, which is a different bug from a phone that refused to draw it.
+  firstSeenAt: r.first_seen_at ? new Date(r.first_seen_at).toISOString() : null,
+  pushBlockedAt: r.push_blocked_at ? new Date(r.push_blocked_at).toISOString() : null,
+  pushBlockedReason: r.push_blocked_reason ?? null,
 });
 
 export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
@@ -164,6 +169,42 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!won) return settled(reply, db, req.params.id, uid);
     endCallRoom(won.id, 'hangup');
     return { ok: true, data: { id: won.id, status: 'ended' } };
+  });
+
+  /**
+   * The phone got the ring. Sent by the app the moment a call_invite push arrives, before it draws
+   * anything: a ring with no first_seen_at is a push that never made it to the device.
+   */
+  app.post<{ Params: { id: string } }>('/v1/calls/:id/seen', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid call');
+    const row = (await db.query(
+      'UPDATE call_invites SET first_seen_at = COALESCE(first_seen_at, now()) WHERE id=$1 AND callee_id=$2 RETURNING id, caller_id, first_seen_at',
+      [req.params.id, uid])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'Call not found');
+    // The caller watches this land: it is how a ring that never reached a phone is told apart live.
+    emitToUser(String(row.caller_id), { type: 'call_seen', callId: row.id });
+    return { ok: true, data: { id: row.id, firstSeenAt: new Date(row.first_seen_at).toISOString() } };
+  });
+
+  /**
+   * The phone got the ring and could not draw it: no notification permission, the channel muted, or
+   * the app restricted by the system. Recorded with the reason, so the next test names the cause.
+   */
+  app.post<{ Params: { id: string } }>('/v1/calls/:id/blocked', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid call');
+    const b = z.object({ reason: z.enum(['no_permission', 'channel_off', 'app_restricted']) }).strict().safeParse(req.body);
+    if (!b.success) return fail(reply, 400, 'invalid_request', 'reason is required');
+    const row = (await db.query(
+      `UPDATE call_invites SET first_seen_at = COALESCE(first_seen_at, now()),
+              push_blocked_at = COALESCE(push_blocked_at, now()),
+              push_blocked_reason = COALESCE(push_blocked_reason, $3)
+        WHERE id=$1 AND callee_id=$2 RETURNING id, caller_id, push_blocked_reason`,
+      [req.params.id, uid, b.data.reason])).rows[0];
+    if (!row) return fail(reply, 404, 'not_found', 'Call not found');
+    emitToUser(String(row.caller_id), { type: 'call_push_blocked', callId: row.id, reason: row.push_blocked_reason });
+    return { ok: true, data: { id: row.id, pushBlockedReason: row.push_blocked_reason } };
   });
 
   /** The state of one call, for an app that was opened by a notification. */

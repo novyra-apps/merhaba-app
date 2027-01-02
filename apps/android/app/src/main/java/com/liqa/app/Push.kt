@@ -87,6 +87,20 @@ object Push {
     /** The permission and the owner's own switch in Settings, both. */
     fun canPost(context: Context) = LocalStore(context).notificationsOn && hasPermission(context)
 
+    /**
+     * Why a ring would be dropped on this phone, or null when it can be drawn. A ring that is thrown
+     * away silently is the bug this names: the reason goes to the server with the ring's own id.
+     */
+    fun whySilent(context: Context): String? {
+        if (!hasPermission(context)) return "no_permission"
+        if (!LocalStore(context).notificationsOn) return "channel_off"
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL_CALLS)
+            if (ch == null || ch.importance == NotificationManager.IMPORTANCE_NONE) return "channel_off"
+        }
+        return null
+    }
+
     /** Gets the device token and tells the server. Call after sign-in. Must run off the main thread for the server call. */
     fun register(context: Context, api: MerhabaApi) {
         if (!init(context)) return
@@ -180,7 +194,14 @@ class MerhabaMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]
         val callId = message.data["callId"]
         // A ring is not a notice: it gets its own channel and two buttons.
-        if (type == "call_invite" && !callId.isNullOrBlank()) Push.showIncomingCall(applicationContext, callId, message.data["name"])
-        else Push.show(applicationContext, type)
+        if (type == "call_invite" && !callId.isNullOrBlank()) {
+            val api = MerhabaSession.api(applicationContext)
+            // Say the ring arrived before drawing anything: a ring with no "seen" on the server is a push
+            // that never reached this phone, which is a different problem from a phone that refused it.
+            if (api != null && api.signedIn) Thread { api.callSeen(callId) }.start()
+            val silent = Push.whySilent(applicationContext)
+            if (silent != null && api != null && api.signedIn) Thread { api.callBlocked(callId, silent) }.start()
+            Push.showIncomingCall(applicationContext, callId, message.data["name"])
+        } else Push.show(applicationContext, type)
     }
 }

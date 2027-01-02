@@ -448,6 +448,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onCallInvite(callId: String, peerJson: JSONObject) {
             if (callId.isBlank()) return
+            // The ring reached a running app. Recorded the same way a push records it, so the server's
+            // trace means the same thing whichever path delivered it.
+            merhaba?.let { api -> Thread { api.callSeen(callId) }.start() }
             val p = PeerInfo.fromJson(peerJson)
             mainHandler.post {
                 if (screen == Screen.Call) return@post    // already on a call: the server refuses ours

@@ -524,6 +524,10 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun endCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/end") { true }
     /** One call by id, for an app that a notification opened. */
     fun callInfo(id: String): Api<MCall> = authed("GET", "/v1/calls/$id") { call(it.getJSONObject("data")) }
+    /** The ring reached this phone. Sent before anything is drawn, so the server can tell arrival from display. */
+    fun callSeen(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/seen") { true }
+    /** The ring arrived and the phone cannot draw it: the reason is the diagnosis. */
+    fun callBlocked(id: String, reason: String): Api<Boolean> = authed("POST", "/v1/calls/$id/blocked", JSONObject().put("reason", reason)) { true }
 
     /** Absolute URL for a server path such as a signed media link, so the system player can open it. */
     fun absoluteUrl(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
