@@ -53,6 +53,11 @@ export async function sweepCalls(db: { query: (s: string, p?: unknown[]) => Prom
     "UPDATE call_invites SET status='expired' WHERE status='ringing' AND expires_at <= now() RETURNING id, caller_id",
   );
   for (const r of expired.rows) emitToUser(String(r.caller_id), { type: 'call_no_answer', callId: r.id });
+  // An accept whose join never came: the timer that guarded it lived in memory, so a restarted
+  // process leaves the row accepted for good and the pair looks busy to everyone.
+  await db.query(
+    "UPDATE call_invites SET status='expired' WHERE status='accepted' AND started_at IS NULL AND created_at < now() - interval '2 minutes'",
+  );
   // A call marked active that no longer has either phone on it was left behind by a restarted
   // process: its grace timer lived in memory. Left alone it would block that pair for the whole day.
   await db.query(

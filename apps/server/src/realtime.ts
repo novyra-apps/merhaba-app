@@ -351,7 +351,12 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           const inCall = (await db.query(
             `WITH gone AS (
                UPDATE call_invites SET status='expired'
-                WHERE status='ringing' AND expires_at <= now() AND (caller_id=$1 OR callee_id=$1) RETURNING 1)
+                WHERE status='ringing' AND expires_at <= now() AND (caller_id=$1 OR callee_id=$1) RETURNING 1),
+             stale AS (
+               UPDATE call_invites SET status='expired'
+                WHERE status='accepted' AND started_at IS NULL
+                  AND created_at < now() - interval '2 minutes'
+                  AND (caller_id=$1 OR callee_id=$1) RETURNING 1)
              SELECT 1 FROM call_invites
               WHERE status IN ('ringing','accepted','active') AND (caller_id=$1 OR callee_id=$1) LIMIT 1`,
             [me.userId])).rows[0];

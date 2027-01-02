@@ -51,6 +51,11 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
       `UPDATE call_invites SET status='expired'
        WHERE status='ringing' AND expires_at <= now() AND (caller_id=$1 OR callee_id=$1 OR caller_id=$2 OR callee_id=$2)`,
       [uid, other]);
+    await db.query(
+      `UPDATE call_invites SET status='expired'
+       WHERE status='accepted' AND started_at IS NULL AND created_at < now() - interval '2 minutes'
+         AND (caller_id=$1 OR callee_id=$1 OR caller_id=$2 OR callee_id=$2)`,
+      [uid, other]);
     // The cooldown belongs to the pair: ringing one friend must not lock you out of another,
     // and ringing the same friend over and over is the thing worth slowing down.
     const recent = (await db.query(
