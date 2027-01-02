@@ -49,7 +49,12 @@ async function chatGate(db: Db, uid: string, other: string): Promise<'ok' | 'not
   const f = (await db.query(
     "SELECT 1 FROM friendships WHERE status='accepted' AND ((requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1))",
     [uid, other])).rows[0];
-  return f ? 'ok' : 'not_friends';
+  if (f) return 'ok';
+  // An accepted coffee is a message request accepted: the two of them can talk without being friends.
+  const coffee = (await db.query(
+    "SELECT 1 FROM coffee_requests WHERE status='accepted' AND ((from_id=$1 AND to_id=$2) OR (from_id=$2 AND to_id=$1))",
+    [uid, other])).rows[0];
+  return coffee ? 'ok' : 'not_friends';
 }
 
 /** How long a sender may take a message back for both sides. */

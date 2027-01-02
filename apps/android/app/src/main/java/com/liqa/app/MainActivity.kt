@@ -213,8 +213,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
     var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // Who the user already sent an add request to from the cafe shelf, so the button says so.
-    var cafeAdded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet()) }
+    // Who the user already sent a coffee to from the cafe shelf, so the button says «انبعتت».
+    var coffeeSent by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet()) }
     var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
     val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { ms ->
         ms.restorePostsFilter()
@@ -249,7 +249,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
             if (f is Api.Ok) friends = f.value
         }
-        if (page == "cafe") social.loadCafe()
+        if (page == "cafe") { social.loadCafe(); social.loadCoffees() }
+        if (page == "coffee") social.loadCoffees()
         if (page == "history") {
             val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.historyList() }
             if (h is Api.Ok) history = h.value
@@ -432,19 +433,34 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         secondsLeft = secondsLeft,
                         busy = social.cafeState == Load.Busy,
                         onBack = { page = "home" },
-                        onAdd = { p ->
-                            cafeAdded = cafeAdded + p.id
-                            Thread {
-                                try {
-                                    val r = api?.requestFriend(p.id)
-                                    if (r !is Api.Ok) cafeAdded = cafeAdded - p.id
-                                    friendsTick += 1
-                                } catch (t: Throwable) { cafeAdded = cafeAdded - p.id; Diag.send("event", "cafe_add_throw:" + t.javaClass.simpleName) }
-                            }.start()
+                        onCoffee = { p ->
+                            coffeeSent = coffeeSent + p.id
+                            social.sendCoffee(p.id) { st ->
+                                if (st == null) coffeeSent = coffeeSent - p.id
+                                Diag.send("event", "coffee_send:" + (st ?: "fail"))
+                            }
                         },
                         onOpen = { p -> openUser(p.id, "cafe") },
                         onRefresh = { social.loadCafe() },
-                        added = cafeAdded,
+                        onOpenInbox = { page = "coffee" },
+                        incoming = social.coffeeIncoming.size,
+                        sent = coffeeSent,
+                    )
+                }
+                "coffee" -> { androidx.activity.compose.BackHandler { page = "cafe" }
+                    androidx.compose.runtime.LaunchedEffect(Unit) { social.loadCoffees() }
+                    com.liqa.app.ui.MerhabaCoffeeInboxScreen(
+                        coffees = social.coffees,
+                        avatar = { id -> social.images["u:$id"] },
+                        onBack = { page = "cafe" },
+                        onAccept = { c ->
+                            social.answerCoffee(c.id, true) { ok ->
+                                if (ok) { social.openThread(c.peer); page = "thread" }
+                                else Diag.send("event", "coffee_accept_fail")
+                            }
+                        },
+                        onDecline = { c -> social.answerCoffee(c.id, false) { ok -> if (!ok) Diag.send("event", "coffee_decline_fail") } },
+                        onOpen = { c -> social.openThread(c.peer); page = "thread" },
                     )
                 }
                 "posts" -> { androidx.activity.compose.BackHandler { page = "home" }
@@ -478,7 +494,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             }
         }
         // Bottom bar from the album design: five destinations, the search action raised in the middle.
-        if (page in listOf("home", "messages", "posts", "profile", "friends", "cafe")) {
+        if (page in listOf("home", "messages", "posts", "profile", "friends", "cafe", "coffee")) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
                 com.liqa.app.ui.theme.BlatShamiTheme {
                     // The bar sits on the same video canvas as the screens above it, so no stripe of

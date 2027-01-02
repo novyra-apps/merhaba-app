@@ -701,4 +701,18 @@
     <string name="filter_unknown">فلتر: قيد التركيب</string>
     <string name="cafe_countdown_label">بتتبدّل القائمة بعد</string>
     <string name="cafe_countdown_hint">٣٠ شخص جديد كل نص ساعة. اللي ما لحقت عليه بيروح.</string>
+    <string name="cafe_coffee">قهوة</string>
+    <string name="cafe_coffee_sent">انبعتت</string>
+    <string name="cafe_incoming_banner">%1$d بعتولك قهوة</string>
+    <string name="cafe_open_inbox">شوف</string>
+    <string name="coffee_title">قهوة</string>
+    <string name="coffee_subtitle">مين بعتلك قهوة، وشو صار بقهوتك</string>
+    <string name="coffee_incoming">وارد</string>
+    <string name="coffee_outgoing">قهوة بعتّها</string>
+    <string name="coffee_from">بعتلك قهوة</string>
+    <string name="coffee_accept">قبول</string>
+    <string name="coffee_decline">رفض</string>
+    <string name="coffee_waiting">عم تنتظر جواب</string>
+    <string name="coffee_accepted">انقبلت — صرتوا تتحاكوا</string>
+    <string name="coffee_empty">ما في قهوة هلق. ابعت قهوة من المقهى.</string>
 </resources>

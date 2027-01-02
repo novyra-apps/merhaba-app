@@ -701,4 +701,18 @@
     <string name="filter_unknown">Filter: starting</string>
     <string name="cafe_countdown_label">New shelf in</string>
     <string name="cafe_countdown_hint">30 new people every half hour. What you miss is gone.</string>
+    <string name="cafe_coffee">Coffee</string>
+    <string name="cafe_coffee_sent">Sent</string>
+    <string name="cafe_incoming_banner">%1$d sent you a coffee</string>
+    <string name="cafe_open_inbox">See</string>
+    <string name="coffee_title">Coffee</string>
+    <string name="coffee_subtitle">Who sent you a coffee, and what came of yours</string>
+    <string name="coffee_incoming">Incoming</string>
+    <string name="coffee_outgoing">Coffee you sent</string>
+    <string name="coffee_from">sent you a coffee</string>
+    <string name="coffee_accept">Accept</string>
+    <string name="coffee_decline">Decline</string>
+    <string name="coffee_waiting">Waiting for an answer</string>
+    <string name="coffee_accepted">Accepted — you can talk now</string>
+    <string name="coffee_empty">No coffee right now. Send one from the cafe.</string>
 </resources>

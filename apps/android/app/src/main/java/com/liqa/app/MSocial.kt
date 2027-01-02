@@ -124,6 +124,42 @@ class MerhabaSocial(
         }
     }
 
+    // ---- coffee: an offer to talk. Incoming ones wait for an answer, outgoing ones say «انبعتت».
+    var coffees by mutableStateOf<MCoffees?>(null); private set
+    val coffeeIncoming get() = coffees?.incoming.orEmpty()
+
+    fun loadCoffees() {
+        bg({ it.coffees() }) { r ->
+            when (r) {
+                is Api.Ok -> {
+                    coffees = r.value
+                    r.value.incoming.forEach { c -> val img = c.peer.profileImage; if (img != null && images["u:" + c.peer.id] == null) loadAvatar(c.peer.id, img) }
+                }
+                is Api.Err -> Diag.event("coffee_load_fail:" + apiErrorText(r).take(40))
+            }
+        }
+    }
+
+    /** Sends a coffee. [done] gets the status the server answered with, or null if it failed. */
+    fun sendCoffee(id: String, done: (String?) -> Unit) {
+        bg({ it.sendCoffee(id) }) { r ->
+            when (r) {
+                is Api.Ok -> { done(r.value); loadCoffees() }
+                is Api.Err -> { Diag.event("coffee_send_fail:" + apiErrorText(r).take(40)); done(null) }
+            }
+        }
+    }
+
+    /** Accepting opens the conversation; declining closes the coffee and opens nothing. */
+    fun answerCoffee(id: String, accept: Boolean, done: (Boolean) -> Unit) {
+        bg({ if (accept) it.acceptCoffee(id) else it.declineCoffee(id) }) { r ->
+            if (r is Api.Ok) {
+                coffees = coffees?.let { c -> MCoffees(c.incoming.filter { x -> x.id != id }, c.outgoing) }
+                done(true)
+            } else { Diag.event("coffee_answer_fail"); done(false) }
+        }
+    }
+
     // ---- call history for the open conversation
     var callLog by mutableStateOf<List<MCallLog>>(emptyList()); private set
 

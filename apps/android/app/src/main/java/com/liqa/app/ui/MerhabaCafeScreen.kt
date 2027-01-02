@@ -19,11 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liqa.app.MCafe
 import com.liqa.app.MCafePerson
+import com.liqa.app.MCoffee
+import com.liqa.app.MCoffees
 import com.liqa.app.R
 import com.liqa.app.Str
 import com.liqa.app.ui.theme.Blat
@@ -67,13 +70,32 @@ fun MerhabaCafeScreen(
     secondsLeft: Int,
     busy: Boolean,
     onBack: () -> Unit,
-    onAdd: (MCafePerson) -> Unit,
+    onCoffee: (MCafePerson) -> Unit,
     onOpen: (MCafePerson) -> Unit,
     onRefresh: () -> Unit,
-    added: Set<String> = emptySet(),
+    onOpenInbox: () -> Unit,
+    incoming: Int = 0,
+    sent: Set<String> = emptySet(),
 ) {
     MerhabaScreen(Str.s(R.string.cafe_title), onBack = onBack, subtitle = Str.s(R.string.cafe_subtitle)) {
         CafeCountdown(secondsLeft, busy, onRefresh)
+        // Coffees waiting for an answer: the one thing on this screen that is about the user, not the shelf.
+        if (incoming > 0) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(BlatTokens.radius)).background(Blat.t.primary)
+                    .clickable { onOpenInbox() }.padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("☕", fontSize = 17.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    Str.f(R.string.cafe_incoming_banner, incoming), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    color = Blat.t.onPrimary, modifier = Modifier.weight(1f),
+                )
+                Text(Str.s(R.string.cafe_open_inbox), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Blat.t.onPrimary)
+            }
+        }
         Spacer(Modifier.height(14.dp))
         when {
             shelf == null -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
@@ -89,7 +111,7 @@ fun MerhabaCafeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(shelf.people, key = { it.id }) { p -> CafeTile(p, avatar(p.id), added.contains(p.id), onAdd, onOpen) }
+                items(shelf.people, key = { it.id }) { p -> CafeTile(p, avatar(p.id), sent.contains(p.id), onCoffee, onOpen) }
             }
         }
     }
@@ -150,7 +172,7 @@ private fun CafeCountdown(secondsLeft: Int, busy: Boolean, onRefresh: () -> Unit
 }
 
 @Composable
-private fun CafeTile(p: MCafePerson, img: ImageBitmap?, added: Boolean, onAdd: (MCafePerson) -> Unit, onOpen: (MCafePerson) -> Unit) {
+private fun CafeTile(p: MCafePerson, img: ImageBitmap?, sent: Boolean, onCoffee: (MCafePerson) -> Unit, onOpen: (MCafePerson) -> Unit) {
     val t = Blat.t
     MerhabaCard {
         Column(Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -172,22 +194,107 @@ private fun CafeTile(p: MCafePerson, img: ImageBitmap?, added: Boolean, onAdd: (
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(BlatTokens.radius))
-                    .background(if (added) t.card2 else t.primary)
+                    .background(if (sent) t.card2 else t.primary)
                     .border(BlatTokens.border, t.primary, RoundedCornerShape(BlatTokens.radius))
-                    .clickable(enabled = !added) { onAdd(p) },
+                    .clickable(enabled = !sent) { onCoffee(p) },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (added) Icons.Filled.Check else Icons.Filled.Add,
-                        if (added) Str.s(R.string.cafe_added) else Str.s(R.string.cafe_add),
-                        tint = if (added) t.ink else t.onPrimary, modifier = Modifier.size(16.dp),
-                    )
+                    if (sent) Icon(Icons.Filled.Check, Str.s(R.string.cafe_coffee_sent), tint = t.ink, modifier = Modifier.size(15.dp))
+                    else Text("☕", fontSize = 14.sp)
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        if (added) Str.s(R.string.cafe_added) else Str.s(R.string.cafe_add),
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (added) t.ink else t.onPrimary,
+                        if (sent) Str.s(R.string.cafe_coffee_sent) else Str.s(R.string.cafe_coffee),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sent) t.ink else t.onPrimary,
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Who sent me a coffee, and which of mine is still waiting. Accepting is what opens the conversation:
+ * a coffee is a message request, so the answer is the first thing the two of them do together.
+ */
+@Composable
+fun MerhabaCoffeeInboxScreen(
+    coffees: MCoffees?,
+    avatar: (String) -> ImageBitmap?,
+    onBack: () -> Unit,
+    onAccept: (MCoffee) -> Unit,
+    onDecline: (MCoffee) -> Unit,
+    onOpen: (MCoffee) -> Unit,
+) {
+    val t = Blat.t
+    MerhabaScreen(Str.s(R.string.coffee_title), onBack = onBack, subtitle = Str.s(R.string.coffee_subtitle)) {
+        when {
+            coffees == null -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                Text(Str.s(R.string.cafe_loading), fontSize = 14.sp, color = t.ink.copy(alpha = 0.6f))
+            }
+            coffees.incoming.isEmpty() && coffees.outgoing.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                Text(Str.s(R.string.coffee_empty), fontSize = 14.sp, color = t.ink.copy(alpha = 0.7f))
+            }
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (coffees.incoming.isNotEmpty()) {
+                    item { Text(Str.s(R.string.coffee_incoming), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = t.ink.copy(alpha = 0.7f)) }
+                    items(coffees.incoming, key = { "in" + it.id }) { c -> CoffeeRow(c, avatar(c.peer.id), true, onAccept, onDecline, onOpen) }
+                }
+                if (coffees.outgoing.isNotEmpty()) {
+                    item { Text(Str.s(R.string.coffee_outgoing), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = t.ink.copy(alpha = 0.7f), modifier = Modifier.padding(top = 6.dp)) }
+                    items(coffees.outgoing, key = { "out" + it.id }) { c -> CoffeeRow(c, avatar(c.peer.id), false, onAccept, onDecline, onOpen) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoffeeRow(
+    c: MCoffee,
+    img: ImageBitmap?,
+    incoming: Boolean,
+    onAccept: (MCoffee) -> Unit,
+    onDecline: (MCoffee) -> Unit,
+    onOpen: (MCoffee) -> Unit,
+) {
+    val t = Blat.t
+    MerhabaCard {
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(CircleShape).background(t.primary.copy(alpha = 0.12f)).border(BlatTokens.border, t.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (img != null) Image(img, c.peer.displayName, Modifier.size(46.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                else Text(c.peer.displayName.take(1), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = t.ink)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f).clickable { onOpen(c) }) {
+                Text(c.peer.displayName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (incoming) Str.s(R.string.coffee_from) else if (c.status == "accepted") Str.s(R.string.coffee_accepted) else Str.s(R.string.coffee_waiting),
+                    fontSize = 11.sp, color = t.ink.copy(alpha = 0.62f),
+                )
+            }
+            if (incoming) {
+                Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.height(32.dp).clip(RoundedCornerShape(BlatTokens.radius)).background(t.primary).clickable { onAccept(c) }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(Str.s(R.string.coffee_accept), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = t.onPrimary) }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.height(32.dp).clip(RoundedCornerShape(BlatTokens.radius)).background(t.card2)
+                            .border(BlatTokens.border, t.ink.copy(alpha = 0.25f), RoundedCornerShape(BlatTokens.radius))
+                            .clickable { onDecline(c) }.padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(Str.s(R.string.coffee_decline), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = t.ink) }
                 }
             }
         }

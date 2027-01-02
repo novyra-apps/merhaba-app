@@ -40,6 +40,9 @@ data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val out
 data class MCafePerson(val id: String, val displayName: String, val age: Int?, val country: String?, val profileImage: String?, val bio: String?)
 /** The shelf and when it turns over. The server decides both; the app only counts down. */
 data class MCafe(val people: List<MCafePerson>, val nextRotationAt: String)
+/** A coffee: an offer to talk. [peer] is the other side of it. */
+data class MCoffee(val id: String, val status: String, val at: String, val peer: MPeer)
+data class MCoffees(val incoming: List<MCoffee>, val outgoing: List<MCoffee>)
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
@@ -291,6 +294,19 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
             )
         }, d.optString("nextRotationAt"))
     }
+    /** Coffee: an offer to talk, which the other side accepts or declines. */
+    fun coffees(): Api<MCoffees> = authed("GET", "/v1/coffee") { o ->
+        val d = o.getJSONObject("data")
+        fun one(a: JSONArray) = (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MCoffee(x.getString("id"), x.optString("status"), x.optString("at"), peer(x.getJSONObject("peer")))
+        }
+        MCoffees(one(d.getJSONArray("incoming")), one(d.getJSONArray("outgoing")))
+    }
+    /** "pending", "accepted" (they had already offered one) — the status the tile shows. */
+    fun sendCoffee(id: String): Api<String> = authed("POST", "/v1/coffee/$id") { it.getJSONObject("data").getString("status") }
+    fun acceptCoffee(id: String): Api<Boolean> = authed("POST", "/v1/coffee/$id/accept") { true }
+    fun declineCoffee(id: String): Api<Boolean> = authed("POST", "/v1/coffee/$id/decline") { true }
     fun requestFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id") { it.getJSONObject("data").getString("status") }
     fun acceptFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id/accept") { it.getJSONObject("data").getString("status") }
     /** Declines an incoming request, cancels my own, or unfriends: one call for all three. */

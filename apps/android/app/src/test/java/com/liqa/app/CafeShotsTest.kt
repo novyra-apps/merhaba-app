@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.liqa.app.ui.MerhabaCafeScreen
+import com.liqa.app.ui.MerhabaCoffeeInboxScreen
 import com.liqa.app.ui.theme.BlatShamiTheme
 import org.junit.Rule
 import org.junit.Test
@@ -43,8 +44,7 @@ class CafeShotsTest {
         return b
     }
 
-    @Test fun cafe() {
-        val people = listOf(
+    private val people = listOf(
             MCafePerson("u1", "سارة", 24, "TR", "x", "من إسطنبول"),
             MCafePerson("u2", "ليان", 29, "SA", "x", null),
             MCafePerson("u3", "نور", 21, "EG", null, null),
@@ -52,20 +52,41 @@ class CafeShotsTest {
             MCafePerson("u5", "هدى", 33, "AE", "x", null),
             MCafePerson("u6", "رنا", 19, "SY", null, null),
         )
-        val imgs = mapOf(
+    private val imgs = mapOf(
             "u1" to swatch(0xFFB07A5A).asImageBitmap(),
             "u2" to swatch(0xFF5A7AB0).asImageBitmap(),
             "u4" to swatch(0xFF7AB05A).asImageBitmap(),
             "u5" to swatch(0xFF8A5AB0).asImageBitmap(),
         )
+
+    @Test fun cafe() {
         shot("m-cafe") {
             MerhabaCafeScreen(
                 shelf = MCafe(people, "2027-01-02T15:30:00Z"),
                 avatar = { id -> imgs[id] },
                 secondsLeft = 27 * 60 + 12,
                 busy = false,
-                onBack = {}, onAdd = {}, onOpen = {}, onRefresh = {},
-                added = setOf("u2"),
+                onBack = {}, onCoffee = {}, onOpen = {}, onRefresh = {}, onOpenInbox = {},
+                incoming = 2,
+                sent = setOf("u2"),
+            )
+        }
+    }
+
+    @Test fun coffee() {
+        shot("m-coffee") {
+            MerhabaCoffeeInboxScreen(
+                coffees = MCoffees(
+                    incoming = listOf(
+                        MCoffee("c1", "pending", "2027-01-02T15:02:00Z", MPeer("u1", "سارة", "من إسطنبول", "TR", "ar", "female", "x")),
+                        MCoffee("c2", "pending", "2027-01-02T14:40:00Z", MPeer("u4", "مريم", null, "JO", "ar", "female", "x")),
+                    ),
+                    outgoing = listOf(
+                        MCoffee("c3", "accepted", "2027-01-02T13:10:00Z", MPeer("u2", "ليان", null, "SA", "ar", "female", "x")),
+                    ),
+                ),
+                avatar = { id -> imgs[id] },
+                onBack = {}, onAccept = {}, onDecline = {}, onOpen = {},
             )
         }
     }
