@@ -687,4 +687,16 @@
     <string name="pending_minutes">Publishing in %1$d minutes</string>
     <string name="pending_hours">Publishing in %1$d hours</string>
     <string name="appviewmodel_047">Your friend lost connection. The call ends if they do not come back shortly.</string>
+    <string name="cafe_title">Cafe</string>
+    <string name="cafe_subtitle">30 people every half hour</string>
+    <string name="cafe_rotates_in">New shelf in %1$d min</string>
+    <string name="cafe_refresh">Refresh</string>
+    <string name="cafe_loading">Getting the list…</string>
+    <string name="cafe_empty">Nobody here right now. Try again shortly.</string>
+    <string name="cafe_add">Add</string>
+    <string name="cafe_added">Sent</string>
+    <string name="cafe_age">%1$d yrs</string>
+    <string name="filter_attached">Filter: active</string>
+    <string name="filter_unsupported">Filter: not supported on this device</string>
+    <string name="filter_unknown">Filter: starting</string>
 </resources>

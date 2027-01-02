@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -382,7 +383,8 @@ fun BlatNavBar(selected: String, messagesUnread: Int, onSelect: (String) -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BlatNavItem(Str.s(R.string.merhabaauthui_013), Icons.Filled.Person, selected == "profile", false) { onSelect("profile") }
+        // "My account" already sits in the header of every screen, so its slot goes to the cafe.
+        BlatNavItem(Str.s(R.string.cafe_title), Icons.Filled.Star, selected == "cafe", false) { onSelect("cafe") }
         BlatNavItem(Str.s(R.string.merhabasocials_034), Icons.Filled.Email, selected == "messages", messagesUnread > 0) { onSelect("messages") }
         // The raised middle action: the one thing this app is for.
         Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {

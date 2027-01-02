@@ -207,6 +207,8 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
     var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var friends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<MFriends?>(null) }
     var friendsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Who the user already sent an add request to from the cafe shelf, so the button says so.
+    var cafeAdded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet()) }
     var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<MHistory>?>(null) }
     val social = androidx.compose.runtime.remember { com.liqa.app.MerhabaSocial({ MerhabaSession.api(ctx) }, { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }, ctx.applicationContext).also { ms ->
         ms.restorePostsFilter()
@@ -241,6 +243,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.friends() }
             if (f is Api.Ok) friends = f.value
         }
+        if (page == "cafe") social.loadCafe()
         if (page == "history") {
             val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.historyList() }
             if (h is Api.Ok) history = h.value
@@ -395,6 +398,48 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                         }.start()
                     }
                     com.liqa.app.ui.MerhabaMessagesScreen(social, friends, { act(it, true) }, { act(it, false) }, { page = "friends" }, { social.openThread(it); page = "thread" }, { vm.callFriend(it.id, it.displayName) }) }
+                "cafe" -> { androidx.activity.compose.BackHandler { page = "home" }
+                    val api = MerhabaSession.api(ctx)
+                    val shelf = social.cafe
+                    // The countdown is what tells the user the shelf is about to change; it is read
+                    // from the server's own turnover time, not from a local guess.
+                    var nowTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(System.currentTimeMillis()) }
+                    androidx.compose.runtime.LaunchedEffect(shelf?.nextRotationAt) {
+                        while (true) {
+                            kotlinx.coroutines.delay(20_000)
+                            nowTick = System.currentTimeMillis()
+                        }
+                    }
+                    val minutesLeft = shelf?.nextRotationAt?.let { iso ->
+                        val at = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull()
+                        if (at == null) 0 else (((at - nowTick) / 60_000L).toInt() + 1).coerceAtLeast(0)
+                    } ?: 0
+                    androidx.compose.runtime.LaunchedEffect(shelf?.nextRotationAt) {
+                        val at = shelf?.nextRotationAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return@LaunchedEffect
+                        val wait = at - System.currentTimeMillis()
+                        if (wait in 1..1_800_000) { kotlinx.coroutines.delay(wait + 2_000); social.loadCafe() }
+                    }
+                    com.liqa.app.ui.MerhabaCafeScreen(
+                        shelf = shelf,
+                        avatar = { id -> social.images["u:$id"] },
+                        minutesLeft = minutesLeft,
+                        busy = social.cafeState == Load.Busy,
+                        onBack = { page = "home" },
+                        onAdd = { p ->
+                            cafeAdded = cafeAdded + p.id
+                            Thread {
+                                try {
+                                    val r = api?.requestFriend(p.id)
+                                    if (r !is Api.Ok) cafeAdded = cafeAdded - p.id
+                                    friendsTick += 1
+                                } catch (t: Throwable) { cafeAdded = cafeAdded - p.id; Diag.send("event", "cafe_add_throw:" + t.javaClass.simpleName) }
+                            }.start()
+                        },
+                        onOpen = { p -> openUser(p.id, "cafe") },
+                        onRefresh = { social.loadCafe() },
+                        added = cafeAdded,
+                    )
+                }
                 "posts" -> { androidx.activity.compose.BackHandler { page = "home" }
                     val api = MerhabaSession.api(ctx)
                     com.liqa.app.ui.MerhabaPostsScreen(social,
@@ -426,7 +471,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
             }
         }
         // Bottom bar from the album design: five destinations, the search action raised in the middle.
-        if (page in listOf("home", "messages", "posts", "profile", "friends")) {
+        if (page in listOf("home", "messages", "posts", "profile", "friends", "cafe")) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
                 com.liqa.app.ui.theme.BlatShamiTheme {
                     // The bar sits on the same video canvas as the screens above it, so no stripe of

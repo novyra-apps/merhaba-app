@@ -394,6 +394,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
                 onReport = { dialog = "report" },
                 onProfile = { dialog = "profile"; if (vm.peerInfo.hasProfile) vm.social.loadAvatar(vm.peerInfo.id) },
                 filter = vm.webRtc.beautyFilter,
+                filterState = if (vm.webRtc.beautyFilter == com.liqa.app.MFilter.NONE) "" else vm.webRtc.filterProcessorState,
                 showFilters = showFilters,
                 onToggleFilters = { showFilters = !showFilters },
                 onFilter = { vm.setBeautyFilter(it) },

@@ -91,6 +91,14 @@ class WebRtcClient(
 
     /** Beauty-filter hook for the outgoing camera frames (peer sees the filter). */
     private val beautyProcessor = BeautyProcessor()
+    /**
+     * Whether the beauty filter is really in the outgoing video path on this device. Without a phone in
+     * hand this is the only way to tell: the processor is attached between the camera and the video
+     * source, and if the device refuses it the call still works but every frame goes out untouched.
+     * "unknown" means no call has started yet.
+     */
+    @Volatile var filterProcessorState: String = "unknown"
+        private set
 
     var beautyFilter: MFilter
         get() = VideoFilterState.current
@@ -168,7 +176,11 @@ class WebRtcClient(
         videoCapturer = capturer
 
         videoSource = f.createVideoSource(capturer.isScreencast)
-        try { videoSource!!.setVideoProcessor(beautyProcessor) } catch (_: Exception) { cr("processor_unsupported") }
+        filterProcessorState = try {
+            videoSource!!.setVideoProcessor(beautyProcessor); "attached"
+        } catch (_: Exception) {
+            cr("processor_unsupported"); "unsupported"
+        }
         capturer.initialize(surfaceTextureHelper, context, videoSource!!.capturerObserver)
         cr("capture_start"); capturer.startCapture(width, height, 24); cr("capture_started")
 

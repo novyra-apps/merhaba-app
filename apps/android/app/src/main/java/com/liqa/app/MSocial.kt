@@ -105,6 +105,25 @@ class MerhabaSocial(
     var sharedMedia by mutableStateOf<List<MChatMedia>>(emptyList()); private set
     var sharedMediaState by mutableStateOf<Load>(Load.Idle); private set
 
+    // ---- the cafe: thirty people to add, a fresh shelf every half hour
+    var cafe by mutableStateOf<MCafe?>(null); private set
+    var cafeState by mutableStateOf<Load>(Load.Idle); private set
+
+    /** Reads the shelf the server is showing right now. Safe to call again: a load in flight wins. */
+    fun loadCafe() {
+        if (cafeState == Load.Busy) return
+        cafeState = Load.Busy
+        bg({ it.cafe() }) { r ->
+            when (r) {
+                is Api.Ok -> {
+                    cafe = r.value; cafeState = Load.Ready
+                    r.value.people.forEach { p -> if (p.profileImage != null && images["u:" + p.id] == null) loadAvatar(p.id, p.profileImage) }
+                }
+                is Api.Err -> cafeState = Load.Failed(apiErrorText(r))
+            }
+        }
+    }
+
     // ---- call history for the open conversation
     var callLog by mutableStateOf<List<MCallLog>>(emptyList()); private set
 

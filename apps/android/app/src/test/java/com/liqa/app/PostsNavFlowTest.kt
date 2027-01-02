@@ -70,7 +70,7 @@ class PostsNavFlowTest {
         rule.waitForIdle()
         // Leave the page and come back: the whole subtree is disposed and rebuilt, which is the
         // recomposition that used to trip over a repeated key.
-        rule.onNodeWithText("حسابي").performClick()
+        rule.onNodeWithText("مقهى").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("المنشورات").performClick()
         rule.waitForIdle()

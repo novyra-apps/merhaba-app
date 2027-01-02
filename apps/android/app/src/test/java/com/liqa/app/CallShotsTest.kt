@@ -66,4 +66,25 @@ class CallShotsTest {
             }
         }
     }
+
+    /** The filter line the owner asked for: does the beauty processor sit in the outgoing path? */
+    @Test fun filterLine() {
+        val peer = PeerInfo(id = "u2", name = "سارة", gender = "female", age = 24, country = "TR")
+        shot("call-filter-line") {
+            MerhabaTheme {
+                CallChrome(
+                    phase = CallPhase.Connected,
+                    peer = peer, peerName = "سارة", seconds = 42,
+                    micOn = true, camOn = true, remoteCamOn = true, slow = false, notice = null,
+                    chat = emptyList(), chatUnread = 0, chatOpen = false, gift = null,
+                    myName = "أحمد", myAvatar = null,
+                    remote = { fakeVideo() }, selfView = { fakeVideo() },
+                    onMic = {}, onCam = {}, onFlip = {}, onNext = {}, onEnd = {}, onChat = {}, onSendChat = {},
+                    onFriend = {}, friendStatus = "none", onGift = {}, onReport = {}, onProfile = {},
+                    showFilters = false, onToggleFilters = {},
+                    filterState = "attached",
+                )
+            }
+        }
+    }
 }

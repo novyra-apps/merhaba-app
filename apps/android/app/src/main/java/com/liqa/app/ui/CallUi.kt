@@ -427,6 +427,8 @@ fun CallChrome(
     onCam: () -> Unit,
     onFlip: () -> Unit,
     onNext: () -> Unit,
+    /** "attached" / "unsupported" / "unknown": whether the beauty filter is really on the outgoing video. */
+    filterState: String = "",
     /** False inside a friend call: skipping to the next person is a matchmaking action. */
     showNext: Boolean = true,
     onEnd: () -> Unit,
@@ -619,6 +621,19 @@ fun CallChrome(
                             }
                         }
                     }
+                }
+
+                if (filterState.isNotBlank()) {
+                    // One small line, the same on both phones: is the filter actually in the outgoing path?
+                    Text(
+                        when (filterState) {
+                            "attached" -> Str.s(R.string.filter_attached)
+                            "unsupported" -> Str.s(R.string.filter_unsupported)
+                            else -> Str.s(R.string.filter_unknown)
+                        },
+                        fontSize = 11.sp, color = if (filterState == "unsupported") p.danger else p.onVideo.copy(alpha = 0.75f),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp),
+                    )
                 }
 
                 // Bottom control bar

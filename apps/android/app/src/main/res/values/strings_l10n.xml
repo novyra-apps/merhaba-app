@@ -687,4 +687,16 @@
     <string name="pending_minutes">بينشر بعد %1$d دقيقة</string>
     <string name="pending_hours">بينشر بعد %1$d ساعة</string>
     <string name="appviewmodel_047">انقطع اتصال صديقك. إذا ما رجع بعد ثوانٍ بتنتهي المكالمة.</string>
+    <string name="cafe_title">مقهى</string>
+    <string name="cafe_subtitle">٣٠ شخص كل نص ساعة، غيّر جوّك</string>
+    <string name="cafe_rotates_in">بتتبدّل القائمة بعد %1$d دقيقة</string>
+    <string name="cafe_refresh">تحديث</string>
+    <string name="cafe_loading">عم نجيب القائمة…</string>
+    <string name="cafe_empty">ما في حدا هلق. جرّب بعد شوي.</string>
+    <string name="cafe_add">إضافة</string>
+    <string name="cafe_added">انبعت</string>
+    <string name="cafe_age">%1$d سنة</string>
+    <string name="filter_attached">فلتر: مركّب</string>
+    <string name="filter_unsupported">فلتر: غير مدعوم على هالجهاز</string>
+    <string name="filter_unknown">فلتر: قيد التركيب</string>
 </resources>

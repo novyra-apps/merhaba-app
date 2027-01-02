@@ -36,6 +36,10 @@ data class MNotice(
     val postId: String? = null, val peerId: String? = null,
 )
 data class MFriends(val friends: List<MPeer>, val incoming: List<MPeer>, val outgoing: List<MPeer>)
+/** One person on the cafe shelf: what the card shows, and the id the add button sends. */
+data class MCafePerson(val id: String, val displayName: String, val age: Int?, val country: String?, val profileImage: String?, val bio: String?)
+/** The shelf and when it turns over. The server decides both; the app only counts down. */
+data class MCafe(val people: List<MCafePerson>, val nextRotationAt: String)
 data class MHistory(val id: String, val peerId: String?, val peerName: String?, val peerCountry: String?, val peerGender: String?, val peerBirthYear: Int?, val connectedAt: String, val durationSeconds: Int?)
 data class MSanction(val id: String, val type: String, val reason: String, val expiresAt: String?, val status: String)
 data class MPost(val id: String, val owner: MPeer?, val caption: String, val createdAt: String, val likes: Int, val likedByMe: Boolean, val comments: Int, val mine: Boolean, val photoUrl: String? = null, val visibility: String = "public", val commentsEnabled: Boolean = true)
@@ -272,6 +276,21 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
 
     fun friends(): Api<MFriends> = authed("GET", "/v1/friends") { o -> val d = o.getJSONObject("data")
         MFriends(peers(d.getJSONArray("friends")), peers(d.getJSONArray("incoming")), peers(d.getJSONArray("outgoing"))) }
+    /** The cafe: thirty people to add, a fresh shelf every half hour. */
+    fun cafe(): Api<MCafe> = authed("GET", "/v1/cafe") { o ->
+        val d = o.getJSONObject("data")
+        val a = d.getJSONArray("people")
+        MCafe((0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            MCafePerson(
+                x.getString("id"), x.optString("displayName"),
+                if (x.isNull("age")) null else x.optInt("age"),
+                if (x.isNull("country")) null else x.optString("country"),
+                x.optString("profileImage").takeIf { u -> u.isNotBlank() },
+                if (x.isNull("bio")) null else x.optString("bio"),
+            )
+        }, d.optString("nextRotationAt"))
+    }
     fun requestFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id") { it.getJSONObject("data").getString("status") }
     fun acceptFriend(id: String): Api<String> = authed("POST", "/v1/friends/$id/accept") { it.getJSONObject("data").getString("status") }
     /** Declines an incoming request, cancels my own, or unfriends: one call for all three. */
