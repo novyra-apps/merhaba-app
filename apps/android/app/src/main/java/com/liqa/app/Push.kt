@@ -115,17 +115,21 @@ object Push {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Str.s(R.string.push_022) + (name?.takeIf { it.isNotBlank() } ?: Str.s(R.string.push_023)))
             .setContentText(Str.s(R.string.push_024))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setOngoing(true).setAutoCancel(true)
+            // A ring ends when it is answered or refused, never because it was tapped or swiped away:
+            // ongoing keeps it in the shade, and no auto-cancel means a tap opens the call instead of
+            // clearing the only sign that somebody is calling.
+            .setOngoing(true).setAutoCancel(false)
             .setContentIntent(open)
             .addAction(0, Str.s(R.string.push_025), open)
             .addAction(0, Str.s(R.string.declinecallrec_001), decline)
         // Android 14 lets the user refuse full-screen intents. Ask, and fall back to the heads-up.
-        val canFull = Build.VERSION.SDK_INT < 34 ||
-            runCatching { context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() }.getOrDefault(false)
-        if (canFull) builder.setFullScreenIntent(open, true)
+        // The full-screen intent is always attached. Android 14 may refuse to use it and show the
+        // heads-up instead, which is the fallback we want; asking first only meant that a user who had
+        // never granted it got no jump to the call at all.
+        builder.setFullScreenIntent(open, true)
         NotificationManagerCompat.from(context).notify(CALL_NOTIFICATION_ID, builder.build())
     }
 

@@ -303,12 +303,14 @@ private fun filterChips(f: MatchFilters, profile: MProfile): List<Pair<String, B
 @Composable
 private fun BlatFilterChip(label: String, on: Boolean, onClick: () -> Unit) {
     val t = Blat.t
+    // The chip sits on the dark feed, so its resting state is a light card, not a dark pill on dark:
+    // black-on-black read as an empty space until you looked twice.
     Box(
         Modifier.clip(RoundedCornerShape(50))
-            .background(if (on) t.primary else Color.Black.copy(alpha = 0.35f))
-            .border(BlatTokens.border, if (on) t.onPrimary else t.onPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+            .background(if (on) t.primary else t.card.copy(alpha = 0.95f))
+            .border(BlatTokens.border, if (on) t.onPrimary else t.card, RoundedCornerShape(50))
             .clickable { onClick() }.padding(horizontal = 12.dp, vertical = 7.dp),
-    ) { Text(label, style = BlatType.small, color = t.onPrimary) }
+    ) { Text(label, style = BlatType.small, color = if (on) t.onPrimary else t.ink) }
 }
 
 /** The person's photo in the tile language: a rounded square tile with the one border width. */
