@@ -62,7 +62,7 @@ class CafeShotsTest {
             MerhabaCafeScreen(
                 shelf = MCafe(people, "2027-01-02T15:30:00Z"),
                 avatar = { id -> imgs[id] },
-                minutesLeft = 27,
+                secondsLeft = 27 * 60 + 12,
                 busy = false,
                 onBack = {}, onAdd = {}, onOpen = {}, onRefresh = {},
                 added = setOf("u2"),

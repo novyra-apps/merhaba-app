@@ -115,8 +115,14 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 val built = withContext(Dispatchers.IO) {
                     try {
-                        listOfNotNull(CrashGuard.peek(appCtx), CrashGuard.lastAbnormalExit(appCtx), CrashGuard.takeCrumbs(appCtx))
-                            .joinToString("\n\n").ifEmpty { null }
+                        // The crumbs are always read (and cleared) so the next report starts clean, but
+                        // they only ever accompany a real crash: on their own they are just steps of a
+                        // run the system ended in the background.
+                        CrashGuard.crashReport(
+                            CrashGuard.peek(appCtx),
+                            CrashGuard.lastAbnormalExit(appCtx),
+                            CrashGuard.takeCrumbs(appCtx),
+                        )
                     } catch (t: Throwable) { null }
                 }
                 if (built != null) {
@@ -406,13 +412,14 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     var nowTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(System.currentTimeMillis()) }
                     androidx.compose.runtime.LaunchedEffect(shelf?.nextRotationAt) {
                         while (true) {
-                            kotlinx.coroutines.delay(20_000)
+                            kotlinx.coroutines.delay(1_000)
                             nowTick = System.currentTimeMillis()
                         }
                     }
-                    val minutesLeft = shelf?.nextRotationAt?.let { iso ->
+                    // Seconds, not minutes: the ring on the screen counts down in front of the user.
+                    val secondsLeft = shelf?.nextRotationAt?.let { iso ->
                         val at = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull()
-                        if (at == null) 0 else (((at - nowTick) / 60_000L).toInt() + 1).coerceAtLeast(0)
+                        if (at == null) 0 else ((at - nowTick) / 1000L).toInt().coerceAtLeast(0)
                     } ?: 0
                     androidx.compose.runtime.LaunchedEffect(shelf?.nextRotationAt) {
                         val at = shelf?.nextRotationAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return@LaunchedEffect
@@ -422,7 +429,7 @@ fun MerhabaApp(profile: MProfile, model: MerhabaAuthModel, vm: AppViewModel = vi
                     com.liqa.app.ui.MerhabaCafeScreen(
                         shelf = shelf,
                         avatar = { id -> social.images["u:$id"] },
-                        minutesLeft = minutesLeft,
+                        secondsLeft = secondsLeft,
                         busy = social.cafeState == Load.Busy,
                         onBack = { page = "home" },
                         onAdd = { p ->

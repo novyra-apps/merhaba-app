@@ -699,4 +699,6 @@
     <string name="filter_attached">Filter: active</string>
     <string name="filter_unsupported">Filter: not supported on this device</string>
     <string name="filter_unknown">Filter: starting</string>
+    <string name="cafe_countdown_label">New shelf in</string>
+    <string name="cafe_countdown_hint">30 new people every half hour. What you miss is gone.</string>
 </resources>

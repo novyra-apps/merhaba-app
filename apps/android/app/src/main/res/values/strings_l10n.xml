@@ -699,4 +699,6 @@
     <string name="filter_attached">فلتر: مركّب</string>
     <string name="filter_unsupported">فلتر: غير مدعوم على هالجهاز</string>
     <string name="filter_unknown">فلتر: قيد التركيب</string>
+    <string name="cafe_countdown_label">بتتبدّل القائمة بعد</string>
+    <string name="cafe_countdown_hint">٣٠ شخص جديد كل نص ساعة. اللي ما لحقت عليه بيروح.</string>
 </resources>

@@ -73,6 +73,8 @@ object CrashGuard {
         } catch (_: Throwable) {
             null
         } ?: return null
+        // Only exits that mean something went wrong. REASON_OTHER and REASON_FREEZER are the system
+        // reclaiming a backgrounded app, which is normal on a modern Android and is not a crash.
         val interesting = setOf(
             ApplicationExitInfo.REASON_SIGNALED,
             ApplicationExitInfo.REASON_LOW_MEMORY,
@@ -80,9 +82,7 @@ object CrashGuard {
             ApplicationExitInfo.REASON_CRASH_NATIVE,
             ApplicationExitInfo.REASON_ANR,
             ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
-            ApplicationExitInfo.REASON_OTHER,
-            ApplicationExitInfo.REASON_FREEZER
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE
         )
         val latest = exits.filter { it.reason in interesting && it.timestamp > shownUpTo }
             .maxByOrNull { it.timestamp } ?: return null
@@ -163,6 +163,23 @@ object CrashGuard {
             f.appendText(System.currentTimeMillis().toString() + " " + label + "\n")
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * What, if anything, is worth showing as a crash on this launch.
+     *
+     * Only evidence of a real failure counts: an uncaught exception on disk, or an exit the system
+     * itself recorded as a crash or an ANR. Step markers are context for that report, never a report
+     * of their own: a phone that reclaims a backgrounded app leaves markers behind every time, and
+     * treating those as a crash is what put "the app stopped" on screen for an app that was fine.
+     *
+     * Returns null when there is nothing to tell the user, so the caller shows nothing at all.
+     */
+    fun crashReport(trace: String?, exit: String?, crumbs: String?): String? {
+        val evidence = listOfNotNull(trace?.takeIf { it.isNotBlank() }, exit?.takeIf { it.isNotBlank() })
+        if (evidence.isEmpty()) return null
+        val head = "run: previous\n"
+        return head + evidence.joinToString("\n\n") + (crumbs?.let { "\n\n" + it } ?: "")
     }
 
     /** Last steps of a previous run that did not end cleanly; deleted once read. */
