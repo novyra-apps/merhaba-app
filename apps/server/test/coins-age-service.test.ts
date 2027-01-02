@@ -261,3 +261,30 @@ describe('age', () => {
     await off.close();
   });
 });
+
+describe('the cafe', () => {
+  it('shows thirty strangers, never me, my friends, or anyone I blocked', async () => {
+    const me = await account('cafe_me');
+    const friend = await account('cafe_friend');
+    const blocked = await account('cafe_blocked');
+    // A friend, and somebody I blocked, must never be on my shelf.
+    await app.inject({ method: 'POST', url: `/v1/friends/${me.id}`, headers: H(friend.token), payload: {} });
+    await app.inject({ method: 'POST', url: `/v1/friends/${friend.id}/accept`, headers: H(me.token), payload: {} });
+    await db.query('INSERT INTO blocks (blocker_id, blocked_user_id) VALUES ($1,$2)', [me.id, blocked.id]);
+    const r = await app.inject({ method: 'GET', url: '/v1/cafe', headers: H(me.token) });
+    expect(r.statusCode).toBe(200);
+    const d = r.json().data;
+    expect(d.size).toBe(30);
+    expect(d.people.length).toBeGreaterThan(0);
+    expect(d.people.length).toBeLessThanOrEqual(30);
+    const ids = d.people.map((p: any) => p.id);
+    expect(ids).not.toContain(me.id);
+    expect(ids).not.toContain(friend.id);
+    expect(ids).not.toContain(blocked.id);
+    expect(new Date(d.nextRotationAt).getTime()).toBeGreaterThan(Date.now());
+    // Same window, same shelf: a refresh does not reshuffle under the user's finger.
+    const again = await app.inject({ method: 'GET', url: '/v1/cafe', headers: H(me.token) });
+    expect(again.json().data.people.map((p: any) => p.id)).toEqual(ids);
+    expect(again.json().data.window).toBe(d.window);
+  });
+});
