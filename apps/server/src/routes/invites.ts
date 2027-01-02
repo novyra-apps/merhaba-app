@@ -61,8 +61,9 @@ export function inviteRoutes(app: FastifyInstance, db: Db, secret: string) {
     if (!b.success) return fail(reply, 400, 'invalid_request', 'code is required');
     const inv = (await db.query('SELECT code, inviter_id, used_by FROM invites WHERE code=$1', [b.data.code.toUpperCase()])).rows[0];
     if (!inv) return fail(reply, 404, 'not_found', 'Invite code not found');
-    // One code, one friend: a shared code that many people could claim would pay out a bonus each time.
-    if (inv.used_by) return fail(reply, 409, 'invite_used', 'That invite code was already used');
+    // One code, one friend: a shared code that many people could claim would pay a bonus out each time.
+    // The person who already used it gets the same answer as before, and the ledger pays nobody twice.
+    if (inv.used_by && inv.used_by !== uid) return fail(reply, 409, 'invite_used', 'That invite code was already used');
     const inviter = inv.inviter_id as string;
     if (inviter === uid) return fail(reply, 400, 'invalid_request', 'That is your own code');
     const blocked = (await db.query('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_user_id=$2) OR (blocker_id=$2 AND blocked_user_id=$1)', [uid, inviter])).rows[0];
