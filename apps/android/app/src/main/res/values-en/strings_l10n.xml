@@ -714,5 +714,6 @@
     <string name="coffee_decline">Decline</string>
     <string name="coffee_waiting">Waiting for an answer</string>
     <string name="coffee_accepted">Accepted — you can talk now</string>
-    <string name="coffee_empty">No coffee right now. Send one from the cafe.</string>
+    <string name="coffee_empty">No coffee yet. Send one from the cafe.</string>
+    <string name="coffee_entry_quiet">Coffee — who sent you one</string>
 </resources>

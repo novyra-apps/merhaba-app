@@ -26,7 +26,11 @@ object Push {
     /** Calls get their own high-importance channel: a ring must not wait behind a like. */
     const val CHANNEL_CALLS = "merhaba_calls"
     const val EXTRA_CALL_ID = "callId"
+    /** Set on the accept action: the activity that opens must answer the call, not just show it. */
+    const val EXTRA_ACCEPT = "call_accept"
     private const val CALL_NOTIFICATION_ID = 3001
+    /** A second request code, so the accept intent never overwrites the plain open intent. */
+    private const val ACCEPT_REQUEST = 3002
     val GENERIC_TITLE = Str.s(R.string.push_001)
     val GENERIC_TEXT = Str.s(R.string.noticepoll_001)
 
@@ -109,6 +113,9 @@ object Push {
         }
     }
 
+    /** The call the notification currently on screen belongs to, so only that ring gets cleared. */
+    @Volatile private var ringCallId: String? = null
+
     fun showGeneric(context: Context) = show(context, null)
 
     /**
@@ -120,6 +127,13 @@ object Push {
         ensureCallChannel(context)
         val open = PendingIntent.getActivity(context, CALL_NOTIFICATION_ID, Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_CALL_ID, callId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Accepting is a tap on the notification, so the system lets the app come to the front for it:
+        // the activity opens and the extra tells it to answer this exact call. No receiver in between,
+        // because a receiver starting an activity is what Android 12+ refuses.
+        val accept = PendingIntent.getActivity(context, ACCEPT_REQUEST, Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_CALL_ID, callId).putExtra(EXTRA_ACCEPT, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val decline = PendingIntent.getBroadcast(context, CALL_NOTIFICATION_ID, Intent(context, DeclineCallReceiver::class.java)
@@ -137,18 +151,26 @@ object Push {
             // clearing the only sign that somebody is calling.
             .setOngoing(true).setAutoCancel(false)
             .setContentIntent(open)
-            .addAction(0, Str.s(R.string.push_025), open)
+            .addAction(0, Str.s(R.string.push_025), accept)
             .addAction(0, Str.s(R.string.declinecallrec_001), decline)
         // Android 14 lets the user refuse full-screen intents. Ask, and fall back to the heads-up.
         // The full-screen intent is always attached. Android 14 may refuse to use it and show the
         // heads-up instead, which is the fallback we want; asking first only meant that a user who had
         // never granted it got no jump to the call at all.
         builder.setFullScreenIntent(open, true)
+        ringCallId = callId
         NotificationManagerCompat.from(context).notify(CALL_NOTIFICATION_ID, builder.build())
     }
 
     fun cancelIncomingCall(context: Context) {
         try { NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID) } catch (_: Throwable) { }
+    }
+
+    /** The ring is over (answered, refused, cancelled, or timed out): take the notification down now. */
+    fun clearRing(context: Context, callId: String?) {
+        try {
+            if (callId.isNullOrBlank() || callId == ringCallId) cancelIncomingCall(context)
+        } catch (_: Throwable) { }
     }
 
     /**

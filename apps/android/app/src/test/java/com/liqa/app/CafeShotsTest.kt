@@ -73,6 +73,21 @@ class CafeShotsTest {
         }
     }
 
+    /** Nobody has sent a coffee: the door still has to be on the screen. */
+    @Test fun cafeQuiet() {
+        shot("m-cafe-quiet") {
+            MerhabaCafeScreen(
+                shelf = MCafe(people, "2027-01-02T15:30:00Z"),
+                avatar = { id -> imgs[id] },
+                secondsLeft = 27 * 60 + 12,
+                busy = false,
+                onBack = {}, onCoffee = {}, onOpen = {}, onRefresh = {}, onOpenInbox = {},
+                incoming = 0,
+                sent = emptySet(),
+            )
+        }
+    }
+
     @Test fun coffee() {
         shot("m-coffee") {
             MerhabaCoffeeInboxScreen(

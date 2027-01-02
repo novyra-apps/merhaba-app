@@ -31,6 +31,13 @@ export function cafeRoutes(app: FastifyInstance, db: Db, secret: string) {
                            WHERE f.status IN ('accepted','pending')
                              AND ((f.requester_id = $1 AND f.addressee_id = u.id)
                                OR (f.requester_id = u.id AND f.addressee_id = $1)))
+          -- Anyone the user already talks to is not a stranger: an accepted coffee opens a conversation
+          -- without a friendship row, so the shelf has to exclude that pair too. And a coffee already
+          -- sent or waiting needs no second offer from the same shelf.
+          AND NOT EXISTS (SELECT 1 FROM coffee_requests c
+                           WHERE c.status IN ('pending','accepted')
+                             AND ((c.from_id = $1 AND c.to_id = u.id)
+                               OR (c.from_id = u.id AND c.to_id = $1)))
         ORDER BY md5(u.id::text || $2::text)
         LIMIT $3`, [uid, String(window), CAFE_SIZE])).rows;
     return { ok: true, data: { window, nextRotationAt, size: CAFE_SIZE, people: rows.map(publicProfile) } };

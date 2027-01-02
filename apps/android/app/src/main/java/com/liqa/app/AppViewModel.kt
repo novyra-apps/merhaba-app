@@ -508,6 +508,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onCallDeclined(callId: String) {
+            mainHandler.post { Push.clearRing(getApplication(), callId) }
             mainHandler.post {
                 if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = Str.s(R.string.appviewmodel_020) }
             }
@@ -515,12 +516,17 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onCallNoAnswer(callId: String) {
             mainHandler.post {
+                Push.clearRing(getApplication(), callId)
                 if (outgoingCall?.id == callId) { outgoingCall = null; screen = Screen.Home; statusMessage = Str.s(R.string.appviewmodel_021) }
             }
         }
 
         override fun onCallCancelled(callId: String) {
-            mainHandler.post { if (incomingCall?.id == callId) { incomingCall = null; Push.cancelIncomingCall(getApplication()) } }
+            // The caller gave up, or the ring ran out on the server: the ring in the shade goes either way.
+            mainHandler.post {
+                Push.clearRing(getApplication(), callId)
+                if (incomingCall?.id == callId) incomingCall = null
+            }
         }
 
         override fun onCallWaiting() {
@@ -697,15 +703,23 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         Thread { api.declineCall(call.id) }.start()
     }
 
-    /** A notification opened the app for this call. */
-    fun openCallFromNotification(callId: String) {
+    /**
+     * A notification opened the app for this call. [accept] is the accept button: the call is answered
+     * as soon as it is loaded, so one tap both brings the app up and joins.
+     */
+    fun openCallFromNotification(callId: String, accept: Boolean = false) {
         val api = merhaba ?: return
         Thread {
             val r = api.callInfo(callId)
             mainHandler.post {
                 val call = (r as? Api.Ok)?.value ?: return@post
+                // The ring is on screen in the app now, or it is over: either way the notification goes.
+                Push.clearRing(getApplication(), callId)
                 when (call.status) {
-                    "ringing" -> if (!call.mine) incomingCall = call else outgoingCall = call
+                    "ringing" -> if (!call.mine) {
+                        incomingCall = call
+                        if (accept) acceptIncomingCall()
+                    } else outgoingCall = call
                     "accepted" -> {
                         // The other side already said yes: join and let the server pair us.
                         peerName = call.peer.displayName

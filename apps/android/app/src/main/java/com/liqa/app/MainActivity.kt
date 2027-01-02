@@ -182,6 +182,22 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppRoot(vm: AppViewModel = viewModel()) {
+    // A ring tapped from the shade: open the call it names, and answer it when the accept button did it.
+    // Both the first intent and every later one are read here, so a tap on a running app works too.
+    val host = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        fun handle(i: android.content.Intent?) {
+            val id = i?.getStringExtra(Push.EXTRA_CALL_ID) ?: return
+            val accept = i.getBooleanExtra(Push.EXTRA_ACCEPT, false)
+            i.removeExtra(Push.EXTRA_CALL_ID); i.removeExtra(Push.EXTRA_ACCEPT)
+            Diag.event("call_from_notification:" + if (accept) "accept" else "open")
+            vm.openCallFromNotification(id, accept)
+        }
+        handle(host?.intent)
+        if (host is androidx.activity.ComponentActivity) {
+            host.addOnNewIntentListener { i -> handle(i); false }
+        }
+    }
     when (vm.screen) {
         Screen.Onboarding -> OnboardingScreen(vm)
         Screen.ProfileSetup -> ProfileSetupScreen(vm)

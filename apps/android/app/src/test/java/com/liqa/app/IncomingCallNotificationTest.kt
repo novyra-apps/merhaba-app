@@ -43,6 +43,32 @@ class IncomingCallNotificationTest {
         assertEquals("answer and decline", 2, n.actions.size)
     }
 
+    /**
+     * The accept button has to bring the app up itself: a receiver that starts an activity is what
+     * Android 12+ refuses, and that is why the call screen never opened from the notification.
+     */
+    @Test fun theAnswerButtonOpensTheAppWithTheCallAndTheIntentToAnswer() {
+        allowNotifications()
+        Push.showIncomingCall(context, "call-7", "ليان")
+        val n = shadowOf(nm).allNotifications.first()
+        val answer = n.actions[0]
+        val pi = answer.actionIntent
+        val saved = shadowOf(pi).savedIntent
+        assertEquals("the answer action opens the activity", MainActivity::class.java.name, saved.component?.className)
+        assertEquals("call-7", saved.getStringExtra(Push.EXTRA_CALL_ID))
+        assertTrue("the action carries the answer", saved.getBooleanExtra(Push.EXTRA_ACCEPT, false))
+    }
+
+    /** Only the ring that is over comes down: clearing a stale id must not wipe a newer ring. */
+    @Test fun clearingTheWrongCallLeavesTheRingAlone() {
+        allowNotifications()
+        Push.showIncomingCall(context, "call-8", "هدى")
+        Push.clearRing(context, "call-old")
+        assertEquals("another call's clear does not touch this ring", 1, shadowOf(nm).allNotifications.size)
+        Push.clearRing(context, "call-8")
+        assertEquals("its own call clears it", 0, shadowOf(nm).allNotifications.size)
+    }
+
     @Test fun aNoticeStillClearsWhenTappedAndNeedsNoScreen() {
         allowNotifications()
         Push.show(context, "message")

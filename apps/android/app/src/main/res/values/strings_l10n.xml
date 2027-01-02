@@ -714,5 +714,6 @@
     <string name="coffee_decline">رفض</string>
     <string name="coffee_waiting">عم تنتظر جواب</string>
     <string name="coffee_accepted">انقبلت — صرتوا تتحاكوا</string>
-    <string name="coffee_empty">ما في قهوة هلق. ابعت قهوة من المقهى.</string>
+    <string name="coffee_empty">ما في قهوة بعد. ابعت قهوة من المقهى.</string>
+    <string name="coffee_entry_quiet">قهوة — مين بعتلك قهوة</string>
 </resources>

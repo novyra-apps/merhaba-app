@@ -79,23 +79,10 @@ fun MerhabaCafeScreen(
 ) {
     MerhabaScreen(Str.s(R.string.cafe_title), onBack = onBack, subtitle = Str.s(R.string.cafe_subtitle)) {
         CafeCountdown(secondsLeft, busy, onRefresh)
-        // Coffees waiting for an answer: the one thing on this screen that is about the user, not the shelf.
-        if (incoming > 0) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(BlatTokens.radius)).background(Blat.t.primary)
-                    .clickable { onOpenInbox() }.padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("☕", fontSize = 17.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    Str.f(R.string.cafe_incoming_banner, incoming), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    color = Blat.t.onPrimary, modifier = Modifier.weight(1f),
-                )
-                Text(Str.s(R.string.cafe_open_inbox), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Blat.t.onPrimary)
-            }
-        }
+        // The way into the coffee screen never disappears: an empty inbox is a state of that screen, not
+        // a reason to hide the door. Only how loud the row is changes.
+        Spacer(Modifier.height(10.dp))
+        CoffeeEntry(incoming, onOpenInbox)
         Spacer(Modifier.height(14.dp))
         when {
             shelf == null -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
@@ -114,6 +101,35 @@ fun MerhabaCafeScreen(
                 items(shelf.people, key = { it.id }) { p -> CafeTile(p, avatar(p.id), sent.contains(p.id), onCoffee, onOpen) }
             }
         }
+    }
+}
+
+/**
+ * The coffee door. Filled and counting when someone waits for an answer, quiet and outlined when nobody
+ * does — but always there, so «مين بعتلك قهوة» is findable without waiting for a coffee to arrive.
+ */
+@Composable
+private fun CoffeeEntry(incoming: Int, onOpen: () -> Unit) {
+    val t = Blat.t
+    val loud = incoming > 0
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(BlatTokens.radius))
+            .background(if (loud) t.primary else t.card2)
+            .border(BlatTokens.border, if (loud) t.primary else t.ink.copy(alpha = 0.18f), RoundedCornerShape(BlatTokens.radius))
+            .clickable { onOpen() }.padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("☕", fontSize = 17.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (loud) Str.f(R.string.cafe_incoming_banner, incoming) else Str.s(R.string.coffee_entry_quiet),
+            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            color = if (loud) t.onPrimary else t.ink, modifier = Modifier.weight(1f),
+        )
+        Text(
+            Str.s(R.string.cafe_open_inbox), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            color = if (loud) t.onPrimary else t.ink.copy(alpha = 0.75f),
+        )
     }
 }
 

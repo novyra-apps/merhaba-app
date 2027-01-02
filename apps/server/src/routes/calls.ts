@@ -90,8 +90,13 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
     const closeRing = setTimeout(() => {
       void (async () => {
         const done = (await db.query(
-          "UPDATE call_invites SET status='expired' WHERE id=$1 AND status='ringing' RETURNING id, caller_id", [row.id])).rows[0];
-        if (done) emitToUser(String(done.caller_id), { type: 'call_no_answer', callId: done.id });
+          "UPDATE call_invites SET status='expired' WHERE id=$1 AND status='ringing' RETURNING id, caller_id, callee_id", [row.id])).rows[0];
+        if (done) {
+          emitToUser(String(done.caller_id), { type: 'call_no_answer', callId: done.id });
+          // The phone that was ringing hears it too: its notification must come down when the ring
+          // runs out, or a ring nobody answered stays in the shade for good.
+          emitToUser(String(done.callee_id), { type: 'call_cancelled', callId: done.id });
+        }
       })().catch(() => undefined);
     }, INVITE_TTL_SECONDS * 1000);
     closeRing.unref?.();
