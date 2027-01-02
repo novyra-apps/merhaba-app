@@ -95,7 +95,7 @@ export async function releaseStaleHeldPosts(db: Db): Promise<number> {
       'INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata) VALUES (NULL,$1,$2,$3,$4::jsonb)',
       ['post_released_auto', 'post', r.id, JSON.stringify({ reason: 'hold_expired', hours: HOLD_HOURS })],
     );
-    await notify(db, r.user_id, 'post_review', 'منشورك اننشر', 'ما حدا راجع منشورك بوقتها، فنشرناه لحاله. صار ظاهر للكل.');
+    await notify(db, r.user_id, 'post_review', 'منشورك اننشر', 'لم يراجع أحد منشورك في وقته، فنُشر تلقائياً وأصبح ظاهراً للجميع.');
   }
   return rows.length;
 }

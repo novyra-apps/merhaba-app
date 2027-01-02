@@ -485,7 +485,7 @@ async function load() {
   if (h.reportsPending > 0) {
     alertBox.className = 'card';
     alertBox.style.background = h.reportsPending >= 5 ? '#F7C9D2' : '#FFE9B8';
-    alertBox.innerHTML = '<b>' + esc(h.reportsPending) + '</b> بلاغ بانتظار المراجعة' + (h.reportsPending >= 5 ? ' — العدد مرتفع، راجعها هلق.' : '.');
+    alertBox.innerHTML = '<b>' + esc(h.reportsPending) + '</b> بلاغ بانتظار المراجعة' + (h.reportsPending >= 5 ? ' — العدد مرتفع، راجعها الآن.' : '.');
     alertBox.classList.remove('hide');
   } else { alertBox.classList.add('hide'); }
   const u = await api('/v1/admin/users?limit=15');
@@ -653,7 +653,7 @@ async function loadPostReports() {
   const list = r.posts || [];
   $('#pList tbody').innerHTML = list.map((x) =>
     '<tr data-id="' + esc(x.id) + '"><td>' + esc((x.caption || '—').slice(0, 40)) + '</td><td>' + esc(x.ownerName || '—') + '</td><td>' + esc(x.reports) + '</td><td>' + (x.hidden ? 'نعم' : 'لا') + '</td></tr>'
-  ).join('') || '<tr><td colspan="4" class="k">ما في منشورات عليها بلاغات</td></tr>';
+  ).join('') || '<tr><td colspan="4" class="k">لا توجد منشورات عليها بلاغات</td></tr>';
   $('#pList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openPost(tr.dataset.id));
 }
 
@@ -710,7 +710,7 @@ async function loadUsers() {
 
 async function openUser(id) {
   const d = await api('/v1/admin/users/' + id);
-  const san = (d.sanctions || []).map((s) => esc(s.sanction_type || s.type) + ' — ' + esc(s.reason || '')).join('<br>') || 'ما في عقوبات';
+  const san = (d.sanctions || []).map((s) => esc(s.sanction_type || s.type) + ' — ' + esc(s.reason || '')).join('<br>') || 'لا توجد عقوبات';
   $('#uDetail').classList.remove('hide');
   $('#uDetail').innerHTML = '<div class="v" style="font-size:15px">' + esc(d.displayName || id) + '</div>' +
     '<div class="k">الحالة: ' + esc(d.status || '—') + ' · البلد: ' + esc(d.country || '—') + ' · بلاغات ضده: ' + esc(d.reportsAgainst ?? '—') + '</div>' +
@@ -723,7 +723,7 @@ async function loadCrashes() {
   const list = r.rows || [];
   $('#cList tbody').innerHTML = list.map((x) =>
     '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.kind) + '</td><td>' + esc(x.appVersion || '') + '</td><td>' + esc(x.androidSdk ?? '') + '</td><td>' + esc(new Date(x.createdAt).toLocaleString('ar')) + '</td><td>' + esc(x.size) + '</td></tr>'
-  ).join('') || '<tr><td colspan="5" class="k">ما في تقارير</td></tr>';
+  ).join('') || '<tr><td colspan="5" class="k">لا توجد تقارير</td></tr>';
   $('#cList tbody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = async () => {
     try {
       const d = await api('/v1/admin/crashes/' + tr.dataset.id);
@@ -782,7 +782,7 @@ async function loadLogs() {
   const l = await api('/v1/admin/logs?limit=100');
   $('#logList tbody').innerHTML = (l.lines || []).map((x) =>
     '<tr><td>' + esc(new Date(x.at).toLocaleString('ar')) + '</td><td>' + esc(x.level) + '</td><td>' + esc(x.url) + '</td><td>' + esc(x.status) + '</td><td>' + esc(x.message) + '</td></tr>'
-  ).join('') || '<tr><td colspan="5" class="k">ما في أخطاء مسجّلة</td></tr>';
+  ).join('') || '<tr><td colspan="5" class="k">لا توجد أخطاء مسجّلة</td></tr>';
   const a = await api('/v1/admin/audit?limit=50');
   $('#auditList tbody').innerHTML = (a.entries || []).map((x) =>
     '<tr><td>' + esc(new Date(x.at).toLocaleString('ar')) + '</td><td>' + esc(x.action) + '</td><td>' + esc(x.targetType || '') + '</td></tr>'

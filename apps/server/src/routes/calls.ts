@@ -105,7 +105,7 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
     // Live socket first: an open app shows the incoming screen at once.
     emitToUser(other, { type: 'call_invite', callId: row.id, peer: publicProfile(me), expiresAt: new Date(row.expires_at).toISOString() });
     // And a data push, for a phone with the app closed. No notice row: a ring is not a message.
-    await notify(db, other, 'call_invite', 'مكالمة واردة', 'صديقك بيتصل فيك.', { data: { callId: row.id }, pushOnly: true });
+    await notify(db, other, 'call_invite', 'مكالمة واردة', 'صديقك يتصل بك.', { data: { callId: row.id }, pushOnly: true });
     return { ok: true, data: view(row, uid, u) };
   });
 

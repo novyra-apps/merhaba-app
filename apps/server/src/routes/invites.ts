@@ -80,7 +80,7 @@ export function inviteRoutes(app: FastifyInstance, db: Db, secret: string) {
     const toClaimer = await awardOnce(db, uid, INVITE_BONUS, 'invite_bonus', { inviteCode: inv.code });
     const toInviter = await awardOnce(db, inviter, INVITE_BONUS, 'invite_bonus', { inviteCode: inv.code });
     const me = (await db.query('SELECT display_name FROM users WHERE id=$1', [uid])).rows[0];
-    await notify(db, inviter, 'invite_claimed', 'دعوة انقبلت', `${me?.display_name ?? 'شخص'} ضافك من رابط الدعوة. صرتوا أصدقاء.`);
+    await notify(db, inviter, 'invite_claimed', 'دعوة انقبلت', `${me?.display_name ?? 'شخص'} أضافك عبر رابط الدعوة. أصبحتما صديقين.`);
     const p = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [inviter])).rows[0];
     return { ok: true, data: { friend: p ? publicProfile(p) : null, alreadyFriends: !!existing && existing.status === 'accepted',
       coins: { you: toClaimer, inviter: toInviter, perInvite: INVITE_BONUS } } };

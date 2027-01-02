@@ -539,7 +539,7 @@ fun MerhabaMessagesScreen(
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MerhabaPrimary.copy(alpha = 0.18f)).border(1.dp, MerhabaPrimary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
-                    if (social.chatsUnread == 1) Str.s(R.string.merhabasocials_036) else "عندك ${social.chatsUnread} رسائل غير مقروءة.",
+                    if (social.chatsUnread == 1) Str.s(R.string.merhabasocials_036) else "لديك ${social.chatsUnread} رسائل غير مقروءة.",
                     fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MerhabaInk,
                 )
             }

@@ -37,7 +37,7 @@ export function coffeeRoutes(app: FastifyInstance, db: Db, secret: string) {
         const done = (await db.query(
           "UPDATE coffee_requests SET status='accepted', responded_at=now() WHERE id=$1 AND status='pending' RETURNING id", [existing.id])).rows[0];
         if (done) {
-          await notify(db, String(existing.from_id), 'coffee_accepted', 'قهوتك انقبلت', 'قبلوا قهوتك. صار فيكم تتحاكوا.', { data: { peerId: uid } });
+          await notify(db, String(existing.from_id), 'coffee_accepted', 'قُبلت قهوتك', 'قُبلت قهوتك. يمكنكما التحدث الآن.', { data: { peerId: uid } });
           emitToUser(String(existing.from_id), { type: 'coffee_accepted', peerId: uid });
           return { ok: true, data: { id: done.id, status: 'accepted' } };
         }
@@ -47,7 +47,7 @@ export function coffeeRoutes(app: FastifyInstance, db: Db, secret: string) {
     const row = (await db.query(
       'INSERT INTO coffee_requests (from_id, to_id) VALUES ($1,$2) RETURNING id, status, created_at', [uid, other])).rows[0];
     const me = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [uid])).rows[0];
-    await notify(db, other, 'coffee_received', 'قهوة واردة', `${me?.display_name ?? 'شخص'} بعتلك قهوة. اقبلها لتصير تحاكيه.`, { data: { peerId: uid } });
+    await notify(db, other, 'coffee_received', 'قهوة واردة', `${me?.display_name ?? 'شخص'} أرسل لك قهوة. اقبلها لتتمكنا من التحدث.`, { data: { peerId: uid } });
     emitToUser(other, { type: 'coffee_received', peerId: uid });
     return { ok: true, data: { id: row.id, status: 'pending', peer: publicProfile(u) } };
   });
@@ -75,7 +75,7 @@ export function coffeeRoutes(app: FastifyInstance, db: Db, secret: string) {
       "UPDATE coffee_requests SET status='accepted', responded_at=now() WHERE id=$1 AND to_id=$2 AND status='pending' RETURNING from_id",
       [req.params.id, uid])).rows[0];
     if (!row) return fail(reply, 409, 'coffee_not_pending', 'That coffee is not waiting for an answer');
-    await notify(db, String(row.from_id), 'coffee_accepted', 'قهوتك انقبلت', 'قبلوا قهوتك. صار فيكم تتحاكوا.', { data: { peerId: uid } });
+    await notify(db, String(row.from_id), 'coffee_accepted', 'قُبلت قهوتك', 'قُبلت قهوتك. يمكنكما التحدث الآن.', { data: { peerId: uid } });
     emitToUser(String(row.from_id), { type: 'coffee_accepted', peerId: uid });
     return { ok: true, data: { id: req.params.id, status: 'accepted' } };
   });
