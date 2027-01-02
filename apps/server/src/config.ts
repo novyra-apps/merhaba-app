@@ -20,6 +20,15 @@ const schema = z.object({
    */
   ADMIN_SERVICE_TOKEN: z.string().min(24).optional(),
   /**
+   * Cloudflare Realtime TURN. The key pair is what its TURN service accepts as username/credential;
+   * with it set every call gets a relay path, which is what a symmetric NAT needs. Unset = STUN only.
+   */
+  CLOUDFLARE_TURN_KEY_ID: z.string().optional(),
+  CLOUDFLARE_TURN_KEY_SECRET: z.string().optional(),
+  /** The Cloudflare account and an API token that may manage TURN keys. Not needed to use a key. */
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_TURN_TOKEN: z.string().optional(),
+  /**
    * Google Play Age Signals. Off until the store integration exists; the endpoint then answers
    * not_enabled instead of pretending to verify anybody.
    */

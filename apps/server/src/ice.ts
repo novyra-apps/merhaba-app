@@ -1,5 +1,26 @@
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 
+/**
+ * Cloudflare Realtime TURN, when its key is configured. The key id and secret are the credential pair
+ * Cloudflare issues for its TURN service; they are handed only to authenticated sockets, in the same
+ * "ready" message that already carries the STUN servers, and never logged.
+ *
+ * Without a relay, a user behind a symmetric NAT cannot be reached at all: the two phones never find a
+ * path and the call rings into nothing. This is that path.
+ */
+export function cloudflareTurn(keyId?: string, keySecret?: string): IceServer[] {
+  if (!keyId || !keySecret) return [];
+  return [{
+    urls: [
+      'turn:turn.cloudflare.com:3478?transport=udp',
+      'turn:turn.cloudflare.com:3478?transport=tcp',
+      'turns:turn.cloudflare.com:5349?transport=tcp',
+    ],
+    username: keyId,
+    credential: keySecret,
+  }];
+}
+
 /** Parses ICE_SERVERS_JSON. Invalid entries are dropped. Credentials are passed through to clients, never logged. */
 export function parseIceServers(json: string | undefined): IceServer[] {
   if (!json) return [];
