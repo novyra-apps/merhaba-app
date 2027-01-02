@@ -27,7 +27,7 @@ import { cafeRoutes } from './routes/cafe.js';
 import { adminServiceRoutes } from './routes/adminService.js';
 import { legalRoutes } from './routes/legal.js';
 import { attachRealtime } from './realtime.js';
-import { cloudflareTurn, parseIceServers } from './ice.js';
+import { createTurnProvider, parseIceServers } from './ice.js';
 import { RateLimiter, configureUserLimit } from './ratelimit.js';
 import { recordLog } from './logbuf.js';
 import { z } from 'zod';
@@ -230,7 +230,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     // The relay comes first: a client that can reach it needs nothing else, and a symmetric NAT has no
     // other way through at all.
-    const iceServers = [...cloudflareTurn(cfg.CLOUDFLARE_TURN_KEY_ID, cfg.CLOUDFLARE_TURN_KEY_SECRET), ...parseIceServers(cfg.ICE_SERVERS_JSON)];
+    const iceServers = createTurnProvider(cfg.CLOUDFLARE_TURN_KEY_ID, cfg.CLOUDFLARE_TURN_KEY_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON));
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, iceServers, cfg.TRUST_PROXY === 'true',
       {
         matchTimeoutMs: (cfg.MATCH_TIMEOUT_SECONDS ?? 90) * 1000,

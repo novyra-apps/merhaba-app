@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 import { migrate } from '../src/migrate.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { cloudflareTurn } from '../src/ice.js';
+import { createTurnProvider } from '../src/ice.js';
 import type { GoogleVerifier } from '../src/google.js';
 
 const dir = fileURLToPath(new URL('../../../db/migrations', import.meta.url));
@@ -16,26 +16,39 @@ const google: GoogleVerifier = async (t) => { const m = /^tok:(\w+)$/.exec(t); r
 beforeAll(async () => {
   db = new PGlite();
   await migrate({ exec: (s) => db.exec(s), query: (s, p) => db.query(s, p as any[]) as any }, dir);
-  app = buildApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: 'x'.repeat(40), CLOUDFLARE_TURN_KEY_ID: 'key-id-1', CLOUDFLARE_TURN_KEY_SECRET: 'key-secret-1' } as any), { db: dbx, google });
+  app = buildApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: 'x'.repeat(40), ICE_SERVERS_JSON: JSON.stringify([{ urls: 'turn:turn.cloudflare.com:3478?transport=udp', username: 'key-id-1', credential: 'key-secret-1' }]) } as any), { db: dbx, google });
   await app.listen({ port: 0, host: '127.0.0.1' });
   port = (app.server.address() as any).port;
 });
 afterAll(async () => { await app.close(); });
 
 describe('the relay', () => {
-  it('is nothing at all without a key', () => {
-    expect(cloudflareTurn(undefined, undefined)).toEqual([]);
-    expect(cloudflareTurn('id-only', undefined)).toEqual([]);
+  const fakeFetch = (body: any, ok = true) => (async () => ({ ok, status: ok ? 201 : 500, json: async () => body })) as unknown as typeof fetch;
+
+  it('is just the STUN fallback when no key is configured', async () => {
+    const p = createTurnProvider(undefined, undefined, [{ urls: 'stun:stun.l.google.com:19302' }]);
+    expect(await p()).toEqual([{ urls: 'stun:stun.l.google.com:19302' }]);
   });
 
-  it('carries every Cloudflare transport, with the key as the credential', () => {
-    const [s] = cloudflareTurn('kid', 'ksecret');
-    expect(s.username).toBe('kid');
-    expect(s.credential).toBe('ksecret');
-    const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
-    expect(urls).toContain('turn:turn.cloudflare.com:3478?transport=udp');
-    expect(urls).toContain('turn:turn.cloudflare.com:3478?transport=tcp');
-    expect(urls).toContain('turns:turn.cloudflare.com:5349?transport=tcp');
+  it('mints short-lived credentials from the key and never hands the key out', async () => {
+    let calls = 0;
+    const p = createTurnProvider('kid', 'ksecret', [], 3600, (async () => {
+      calls++;
+      return { ok: true, status: 201, json: async () => ({ iceServers: [
+        { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'g123.user', credential: 'pass123' },
+      ] }) };
+    }) as unknown as typeof fetch);
+    const first = await p();
+    expect(first[0].username).toBe('g123.user');
+    expect(JSON.stringify(first)).not.toContain('ksecret');
+    // Cached: the second socket in the same hour does not call Cloudflare again.
+    await p();
+    expect(calls).toBe(1);
+  });
+
+  it('falls back to STUN when the TURN API is down', async () => {
+    const p = createTurnProvider('kid', 'ksecret', [{ urls: 'stun:stun.l.google.com:19302' }], 3600, fakeFetch({}, false));
+    expect(await p()).toEqual([{ urls: 'stun:stun.l.google.com:19302' }]);
   });
 
   it('reaches an authenticated socket in the ready message, and nobody else', async () => {

@@ -53,7 +53,7 @@ const MAX_DEFERRED = 5_000;
  *  <- error {message}
  * The queue lives in memory (single instance). Sessions are stored in Postgres.
  */
-export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[], trustProxy = false,
+export function attachRealtime(server: Server, db: Db, secret: string, ice: IceServer[] | (() => Promise<IceServer[]>), trustProxy = false,
   opts: { matchTimeoutMs?: number; rematchBlockMs?: number; retryIntervalMs?: number } = {}) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const byUser = new Map<string, Client>();
@@ -349,7 +349,10 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
         me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, lastPartnerAt: 0, callId: null, callWith: null, sigCount: 0, sigWindow: 0, lastFindAt: 0, lastNextAt: 0, queueTimer: null };
         byUser.set(uid, me);
         touchPresence(db, uid);
-        return send(ws, ice.length ? { type: 'ready', iceServers: ice } : { type: 'ready' });
+        // TURN credentials are minted per hour and handed to an authenticated socket only; a failure
+        // to mint them still leaves the STUN servers, so the call can go direct.
+        const servers = typeof ice === 'function' ? await ice().catch(() => [] as IceServer[]) : ice;
+        return send(ws, servers.length ? { type: 'ready', iceServers: servers } : { type: 'ready' });
       }
       if (!me) return send(ws, { type: 'error', message: 'hello_first' });
       touchPresence(db, me.userId);
