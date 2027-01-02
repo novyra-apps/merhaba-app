@@ -10,6 +10,7 @@ import { moderationEvents, refreshSuspension } from './moderation.js';
 import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
 import { touchPresence } from './presence.js';
 import { callEvents, clearAcceptTimer, CALL_REJOIN_GRACE_MS } from './calls.js';
+import { chargeMatchFilter, priceForGender, refundOpenCharge, settleCharges } from './coinEconomy.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
@@ -103,6 +104,8 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
       c.queueTimer = null;
       if (c.sessionId || queue.indexOf(c) < 0) return;
       c.lastFindAt = 0;                 // the answer is in: searching again right away is a real user action
+      // A narrowing filter is paid for when the search starts and given back when it finds nobody.
+      void refundOpenCharge(db, c.userId).catch(() => undefined);
       send(c.ws, { type: 'no_match' });
     }, matchTimeoutMs);
     c.queueTimer.unref?.();
@@ -154,6 +157,8 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     c.sessionId = o.sessionId = sid; c.peer = o; o.peer = c;
     c.lastPartner = o.userId; o.lastPartner = c.userId; c.lastPartnerAt = o.lastPartnerAt = now;
     c.lastFindAt = o.lastFindAt = 0;
+    // Whoever paid for a narrowing search has now received what they paid for.
+    await settleCharges(db, [c.userId, o.userId], sid).catch(() => undefined);
     const [pc, po] = await Promise.all([peerView(c.userId), peerView(o.userId)]);
     send(c.ws, { type: 'matched', session: sid, room: sid, initiator: true, peer: po });
     send(o.ws, { type: 'matched', session: sid, room: sid, initiator: false, peer: pc });
@@ -383,6 +388,13 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
             countriesInclude: given.countriesInclude.length || !p?.preferred_country ? given.countriesInclude : [String(p.preferred_country).toUpperCase()],
             languages: given.languages.length || !p?.preferred_language ? given.languages : [String(p.preferred_language).toLowerCase()],
           };
+          // A search that narrowed who you meet costs coins, and the app showed the price first.
+          await refundOpenCharge(db, me.userId).catch(() => undefined);
+          const price = priceForGender(me.filters.gender);
+          if (price > 0) {
+            const charged = await chargeMatchFilter(db, me.userId, me.filters.gender, price);
+            if (!charged.ok) return send(ws, { type: 'error', message: 'insufficient_coins', price, coins: charged.coins });
+          }
           return enqueue(me);
         }
         case 'signal': {
@@ -410,6 +422,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           // Skipping to the next person is a matchmaking action: inside a friend call it would put
           // the caller back in the random queue, so it is refused here as well as hidden in the app.
           if (me.callId) return;
+          await refundOpenCharge(db, me.userId).catch(() => undefined);
           const now = Date.now();
           if (now - me.lastNextAt < NEXT_COOLDOWN_MS) return;      // a tight loop of skips is ignored
           me.lastNextAt = now;
@@ -430,7 +443,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           if (peer) send(peer.ws, { type: 'peer_typing', withId: me.userId });
           return;
         }
-        case 'leave': { await endSession(me, 'user_left'); unqueue(me); return; }
+        case 'leave': { await refundOpenCharge(db, me.userId).catch(() => undefined); await endSession(me, 'user_left'); unqueue(me); return; }
         case 'call_join': {
           const callId = String(msg.callId ?? '');
           if (!/^[0-9a-f-]{36}$/i.test(callId)) return send(ws, { type: 'error', message: 'invalid_call' });
@@ -463,6 +476,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
 
     async function dropClient(c: Client) {
       unqueue(c);
+      await refundOpenCharge(db, c.userId).catch(() => undefined);
       if (byUser.get(c.userId) === c) byUser.delete(c.userId);
       const callId = c.callId, otherId = c.callWith;
       if (callId) {

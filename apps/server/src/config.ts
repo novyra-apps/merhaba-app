@@ -14,6 +14,16 @@ const schema = z.object({
   ADMIN_EMAILS: z.string().optional(),
   /** Secret the internal test client sends to /v1/dev/token. Unset (the default) leaves that route out entirely. */
   DEV_TOKEN_SECRET: z.string().min(16).optional(),
+  /**
+   * A long random string that lets the admin console work without a human session: automation sends
+   * it as x-admin-service-token. Unset (the default) leaves those routes out entirely.
+   */
+  ADMIN_SERVICE_TOKEN: z.string().min(24).optional(),
+  /**
+   * Google Play Age Signals. Off until the store integration exists; the endpoint then answers
+   * not_enabled instead of pretending to verify anybody.
+   */
+  PLAY_AGE_SIGNALS: z.enum(['true', 'false']).default('false'),
   /** The only account /v1/dev/token can ever mint a token for. Set together with DEV_TOKEN_SECRET. */
   DEV_TEST_USER_ID: z.string().uuid().optional(),
   /** sha256 of the key that may mint a test-client code; defaults to the one in app.ts. */

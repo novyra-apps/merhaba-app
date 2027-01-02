@@ -22,6 +22,8 @@ import { callRoutes } from './routes/calls.js';
 import { crashReportRoutes } from './routes/crashReports.js';
 import { coinRoutes } from './routes/coins.js';
 import { inviteRoutes } from './routes/invites.js';
+import { ageRoutes } from './routes/age.js';
+import { adminServiceRoutes } from './routes/adminService.js';
 import { legalRoutes } from './routes/legal.js';
 import { attachRealtime } from './realtime.js';
 import { parseIceServers } from './ice.js';
@@ -220,6 +222,8 @@ export function buildApp(cfg: Config, deps?: Deps) {
     coinRoutes(app, deps.db, cfg.JWT_SECRET, cfg.COIN_PURCHASE === 'true');
     inviteRoutes(app, deps.db, cfg.JWT_SECRET);
     legalRoutes(app);
+    ageRoutes(app, deps.db, cfg.JWT_SECRET, cfg.PLAY_AGE_SIGNALS === 'true');
+    adminServiceRoutes(app, deps.db, cfg.ADMIN_SERVICE_TOKEN);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
     const rt = attachRealtime(app.server, deps.db, cfg.JWT_SECRET, parseIceServers(cfg.ICE_SERVERS_JSON), cfg.TRUST_PROXY === 'true',

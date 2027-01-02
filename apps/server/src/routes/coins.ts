@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
+import { MATCH_FILTER_PRICES, INVITE_BONUS } from '../coinEconomy.js';
 
 /** Daily claim: +25 coins, at most once every 20 hours. */
 export const DAILY_CLAIM_AMOUNT = 25;
@@ -34,7 +35,9 @@ export function coinRoutes(app: FastifyInstance, db: Db, secret: string, purchas
     const r = (await db.query('SELECT coins, last_coin_claim FROM users WHERE id=$1', [uid])).rows[0];
     if (!r) return fail(reply, 404, 'not_found', 'user not found');
     const next = r.last_coin_claim ? new Date(r.last_coin_claim).getTime() + DAILY_CLAIM_INTERVAL_HOURS * 3600_000 : 0;
-    return { ok: true, data: { coins: r.coins, claimAvailableAt: next > Date.now() ? new Date(next).toISOString() : null, dailyAmount: DAILY_CLAIM_AMOUNT, giftPrices: GIFT_PRICES } };
+    // Every price the app can show lives here, so a screen never invents a number.
+    return { ok: true, data: { coins: r.coins, claimAvailableAt: next > Date.now() ? new Date(next).toISOString() : null,
+      dailyAmount: DAILY_CLAIM_AMOUNT, giftPrices: GIFT_PRICES, matchPrices: MATCH_FILTER_PRICES, inviteBonus: INVITE_BONUS } };
   });
 
   app.post('/v1/coins/claim-daily', async (req, reply) => {

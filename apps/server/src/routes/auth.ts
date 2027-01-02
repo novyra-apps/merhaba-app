@@ -11,6 +11,9 @@ import { refreshSuspension } from '../moderation.js';
 const googleBody = z.object({ idToken: z.string().min(1), age18: z.boolean().optional() });
 const refreshBody = z.object({ refreshToken: z.string().min(10) });
 
+/** The address a declaration came from, or null when it is not a plain address (proxies, tests). */
+const clientIp = (req: { ip?: string }): string | null => (/^[0-9a-f.:]+$/i.test(req.ip ?? '') ? (req.ip as string) : null);
+
 async function issue(db: Db, secret: string, userId: string, familyId: string) {
   const refresh = newRefreshToken();
   await db.query('INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1,$2,$3,$4)',
@@ -42,6 +45,10 @@ export function authRoutes(app: FastifyInstance, db: Db, google: GoogleVerifier,
         "INSERT INTO users (auth_provider, provider_subject, email, display_name, profile_image, age_declared_18, verification_status) VALUES ('google',$1,$2,$3,$4,true,$5) RETURNING id, account_status",
         [id.sub, id.email, name, id.picture, id.emailVerified ? 'email_verified' : 'unverified'])).rows[0];
       await db.query('INSERT INTO user_preferences (user_id) VALUES ($1)', [u.id]);
+      // The declaration is evidence: when it was made, from where, and what it said.
+      await db.query('UPDATE users SET age_declared_at=now(), age_declared_ip=$2 WHERE id=$1', [u.id, clientIp(req)]);
+      await db.query("INSERT INTO age_signals (user_id, status, raw, ip_address) VALUES ($1,'declared',$2::jsonb,$3)",
+        [u.id, JSON.stringify({ source: 'signup', age18: true }), clientIp(req)]);
       isNew = true;
     }
     u.account_status = (await refreshSuspension(db, u.id)) ?? u.account_status;

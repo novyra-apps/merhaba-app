@@ -5,6 +5,7 @@ import type { Db } from '../db.js';
 import { fail, requireUser } from '../http.js';
 import { notify } from '../notify.js';
 import { publicProfile } from './profile.js';
+import { INVITE_BONUS, awardOnce } from '../coinEconomy.js';
 
 const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible, profile_image, birth_year';
 /** No 0/O/1/I: the code is read aloud and typed by hand. */
@@ -58,8 +59,10 @@ export function inviteRoutes(app: FastifyInstance, db: Db, secret: string) {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const b = claimBody.safeParse(req.body);
     if (!b.success) return fail(reply, 400, 'invalid_request', 'code is required');
-    const inv = (await db.query('SELECT code, inviter_id FROM invites WHERE code=$1', [b.data.code.toUpperCase()])).rows[0];
+    const inv = (await db.query('SELECT code, inviter_id, used_by FROM invites WHERE code=$1', [b.data.code.toUpperCase()])).rows[0];
     if (!inv) return fail(reply, 404, 'not_found', 'Invite code not found');
+    // One code, one friend: a shared code that many people could claim would pay out a bonus each time.
+    if (inv.used_by) return fail(reply, 409, 'invite_used', 'That invite code was already used');
     const inviter = inv.inviter_id as string;
     if (inviter === uid) return fail(reply, 400, 'invalid_request', 'That is your own code');
     const blocked = (await db.query('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_user_id=$2) OR (blocker_id=$2 AND blocked_user_id=$1)', [uid, inviter])).rows[0];
@@ -72,10 +75,14 @@ export function inviteRoutes(app: FastifyInstance, db: Db, secret: string) {
       await db.query("UPDATE friendships SET status='accepted', responded_at=now() WHERE (requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1)", [uid, inviter]);
     }
     await db.query('UPDATE invites SET used_by=$1, used_at=now() WHERE code=$2', [uid, inv.code]);
+    // Both people acted: one shared the link, the other used it. Both are paid, once per invite.
+    const toClaimer = await awardOnce(db, uid, INVITE_BONUS, 'invite_bonus', { inviteCode: inv.code });
+    const toInviter = await awardOnce(db, inviter, INVITE_BONUS, 'invite_bonus', { inviteCode: inv.code });
     const me = (await db.query('SELECT display_name FROM users WHERE id=$1', [uid])).rows[0];
     await notify(db, inviter, 'invite_claimed', 'دعوة انقبلت', `${me?.display_name ?? 'شخص'} ضافك من رابط الدعوة. صرتوا أصدقاء.`);
     const p = (await db.query(`SELECT ${PCOLS} FROM users WHERE id=$1`, [inviter])).rows[0];
-    return { ok: true, data: { friend: p ? publicProfile(p) : null, alreadyFriends: !!existing && existing.status === 'accepted' } };
+    return { ok: true, data: { friend: p ? publicProfile(p) : null, alreadyFriends: !!existing && existing.status === 'accepted',
+      coins: { you: toClaimer, inviter: toInviter, perInvite: INVITE_BONUS } } };
   });
 
   // Public page for the shared link.
