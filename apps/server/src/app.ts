@@ -25,6 +25,7 @@ import { inviteRoutes } from './routes/invites.js';
 import { ageRoutes } from './routes/age.js';
 import { cafeRoutes } from './routes/cafe.js';
 import { coffeeRoutes } from './routes/coffee.js';
+import { diagRoutes } from './routes/diag.js';
 import { adminServiceRoutes } from './routes/adminService.js';
 import { legalRoutes } from './routes/legal.js';
 import { attachRealtime } from './realtime.js';
@@ -227,6 +228,7 @@ export function buildApp(cfg: Config, deps?: Deps) {
     ageRoutes(app, deps.db, cfg.JWT_SECRET, cfg.PLAY_AGE_SIGNALS === 'true');
     cafeRoutes(app, deps.db, cfg.JWT_SECRET);
     coffeeRoutes(app, deps.db, cfg.JWT_SECRET);
+    diagRoutes(app, deps.db, cfg);
     adminServiceRoutes(app, deps.db, cfg.ADMIN_SERVICE_TOKEN);
     reportRoutes(app, deps.db, cfg.JWT_SECRET);
     adminRoutes(app, deps.db, cfg.JWT_SECRET);
