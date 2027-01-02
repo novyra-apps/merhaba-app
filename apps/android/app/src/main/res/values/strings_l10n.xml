@@ -686,4 +686,5 @@
     <string name="pending_soon">بينشر خلال دقايق</string>
     <string name="pending_minutes">بينشر بعد %1$d دقيقة</string>
     <string name="pending_hours">بينشر بعد %1$d ساعة</string>
+    <string name="appviewmodel_047">انقطع اتصال صديقك. إذا ما رجع بعد ثوانٍ بتنتهي المكالمة.</string>
 </resources>

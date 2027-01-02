@@ -14,6 +14,11 @@ export const JOIN_TIMEOUT_MS = Number(process.env.CALL_JOIN_TIMEOUT_MS) || 20_00
 export const MAX_RINGS_PER_DAY = 20;
 /** A call row older than this is history nobody reads. */
 export const CALL_RETENTION_DAYS = 30;
+/**
+ * A socket that drops in the middle of a call has this long to come back before the call is over.
+ * The media is peer to peer, so a signaling drop alone is not the end of a call; losing the app is.
+ */
+export const CALL_REJOIN_GRACE_MS = Number(process.env.CALL_REJOIN_GRACE_MS) || 20_000;
 
 /** Accepted invites waiting for both sides to open a socket, keyed by invite id. */
 const acceptTimers = new Map<string, NodeJS.Timeout>();
@@ -48,6 +53,11 @@ export async function sweepCalls(db: { query: (s: string, p?: unknown[]) => Prom
     "UPDATE call_invites SET status='expired' WHERE status='ringing' AND expires_at <= now() RETURNING id, caller_id",
   );
   for (const r of expired.rows) emitToUser(String(r.caller_id), { type: 'call_no_answer', callId: r.id });
+  // A call marked active that no longer has either phone on it was left behind by a restarted
+  // process: its grace timer lived in memory. Left alone it would block that pair for the whole day.
+  await db.query(
+    "UPDATE call_invites SET status='ended', ended_at=now(), end_reason='swept' WHERE status='active' AND started_at < now() - interval '4 hours'",
+  );
   await db.query(
     "DELETE FROM call_invites WHERE created_at < now() - ($1 || ' days')::interval AND status <> 'ringing'",
     [String(CALL_RETENTION_DAYS)],

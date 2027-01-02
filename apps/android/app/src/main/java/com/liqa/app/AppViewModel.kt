@@ -221,9 +221,13 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var outgoingCall by mutableStateOf<MCall?>(null)
     /** Ring this friend as soon as the socket is ready. */
     private var inviteTo: String? = null
-    /** Accepted: join this room as soon as the socket is ready. */
-    private var joinCallId: String? = null
-        private set
+    /**
+     * The friend call this phone is ringing, joining or in. Its room is the call's own room on the
+     * server, never a match session: a private call and a random match share no state at all.
+     */
+    private var friendCallId: String? = null
+    /** The room the server named for this call. Set from call_ready, never from a match. */
+    private var friendRoom: String? = null
     var hearts by mutableStateOf<List<HeartFx>>(emptyList())
         private set
     private var heartSeq = 0L
@@ -358,18 +362,16 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             // The pilot server database can be wiped on restart, so re-send the
             // blocks kept on this device on every connection (idempotent).
             store.blockedSubs().forEach { signaling.block(it) }
-            // A healed socket during a call must not put us back in the queue.
+            // A friend call owns this socket: it rejoins its own room, and it never enters the queue.
+            // This is the line that used to send the ringing caller into the matchmaker's hands.
+            val call = friendCallId
+            if (call != null) { signaling.callJoin(call); return }
+            // A healed socket during a match must not put us back in the queue.
             if (flow.resumingCall) return
             // A socket opened only to carry typing hints never joins the queue.
             if (chatOnly) { chatOnly = false; return }
-            // A friend call asks the server for a room instead of the queue.
-            val join = joinCallId
             val invite = inviteTo
-            when {
-                join != null -> { joinCallId = null; signaling.joinCall(join) }
-                invite != null -> { inviteTo = null; ringFriend(invite) }
-                else -> sendFind()
-            }
+            if (invite != null) { inviteTo = null; ringFriend(invite) } else sendFind()
         }
 
         override fun onQueued() {
@@ -377,6 +379,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onNoMatch() {
+            // A friend call is not a search: its own timeout must never close the call screen.
+            if (friendCallId != null) return
             // The server waited the whole match timeout and found nobody: say so and stop, instead of
             // leaving the radar spinning forever. Searching again is one tap.
             flow.cancel()
@@ -451,7 +455,50 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onCallAccepted(callId: String) {
             mainHandler.post {
-                if (joinCallId == null && outgoingCall?.id == callId) { joinCallId = callId; signaling.joinCall(callId) }
+                if (friendCallId == null && outgoingCall?.id == callId) { friendCallId = callId; signaling.callJoin(callId) }
+            }
+        }
+
+        override fun onCallReady(callId: String, roomId: String, initiator: Boolean, peerJson: JSONObject) {
+            mainHandler.post {
+                if (friendCallId != null && friendCallId != callId) return@post
+                friendCallId = callId
+                friendRoom = roomId
+                val p = PeerInfo.fromJson(peerJson)
+                if (p.name.isNotBlank()) peerName = p.name
+                this@AppViewModel.room = roomId
+                this@AppViewModel.initiator = initiator
+                callPhase = CallPhase.Connecting
+                screen = Screen.Call
+                if (localView != null && remoteView != null) startPeer()
+            }
+        }
+
+        override fun onCallRejoined(callId: String, roomId: String) {
+            mainHandler.post {
+                friendCallId = callId
+                if (roomId.isNotBlank()) { friendRoom = roomId; room = roomId }
+                statusMessage = null
+            }
+        }
+
+        override fun onCallPeerBack(callId: String) {
+            mainHandler.post { if (friendCallId == callId) statusMessage = null }
+        }
+
+        override fun onCallPeerLeft(callId: String) {
+            // The media is peer to peer and may still be flowing: say it, do not close the call.
+            mainHandler.post { if (friendCallId == callId) statusMessage = Str.s(R.string.appviewmodel_047) }
+        }
+
+        override fun onCallSignal(data: JSONObject) {
+            gate.offer(data)
+        }
+
+        override fun onCallEnded(callId: String, reason: String) {
+            mainHandler.post {
+                if (friendCallId != callId) return@post
+                teardownFriendCall(Str.s(R.string.appviewmodel_021))
             }
         }
 
@@ -480,6 +527,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
 
         override fun onError(message: String) {
+            // The server refuses a search while a call is ringing or running. That is the call doing
+            // its job, not a failure: retrying would only fight it.
+            if (message == "in_call") { flow.cancel(); return }
             // Never surface raw exceptions or server codes to the user.
             // During a call a transport error is the socket healing, so the flow owns it too.
             if (flow.state.phase != ConnPhase.Idle && flow.state.phase != ConnPhase.Failed) {
@@ -498,11 +548,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val webRtc: WebRtcClient = WebRtcClient(app, object : WebRtcClient.SignalingHandler {
         override fun onLocalSdp(sdp: SessionDescription) {
-            room?.let { signaling.sendSignal(it, sdpToJson(sdp)) }
+            val call = friendCallId
+            if (call != null) signaling.callSignal(call, sdpToJson(sdp))
+            else room?.let { signaling.sendSignal(it, sdpToJson(sdp)) }
         }
 
         override fun onLocalIceCandidate(candidate: IceCandidate) {
-            room?.let { signaling.sendSignal(it, candidateToJson(candidate)) }
+            val call = friendCallId
+            if (call != null) signaling.callSignal(call, candidateToJson(candidate))
+            else room?.let { signaling.sendSignal(it, candidateToJson(candidate)) }
         }
 
         override fun onReconnecting() {
@@ -515,7 +569,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
         override fun onRemoteTrack() {
             callPhase = CallPhase.Connected
-            room?.let { signaling.connected(it) }
+            val call = friendCallId
+            if (call != null) signaling.callConnected(call) else room?.let { signaling.connected(it) }
         }
 
         override fun onDataOpen(open: Boolean) {
@@ -563,7 +618,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             screen = Screen.Home
             return
         }
-        if (signaling.isConnected) { inviteTo = null; ringFriend(peerId) } else { pendingUrl = url; flow.start() }
+        if (signaling.isConnected) { inviteTo = null; signaling.leave(); ringFriend(peerId) } else { pendingUrl = url; flow.start() }
     }
 
     private fun ringFriend(peerId: String) {
@@ -592,7 +647,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun cancelFriendCall() {
         val call = outgoingCall
         outgoingCall = null
+        friendCallId = null
+        friendRoom = null
         if (screen == Screen.Ringing) screen = Screen.Home
+        flow.cancel()
         signaling.disconnect()
         val api = merhaba ?: return
         if (call != null) Thread { api.cancelCall(call.id) }.start()
@@ -608,11 +666,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val r = api.acceptCall(call.id)
             mainHandler.post {
                 if (r is Api.Ok) {
-                    joinCallId = call.id
+                    friendCallId = call.id
                     peerName = call.peer.displayName
                     callPhase = CallPhase.Connecting
                     screen = Screen.Call
-                    if (signaling.isConnected) { joinCallId = null; signaling.joinCall(call.id) }
+                    if (signaling.isConnected) { signaling.callJoin(call.id) }
                     else {
                         val url = signalingUrl()
                         if (url.isBlank()) { statusMessage = Str.s(R.string.appviewmodel_024); screen = Screen.Home }
@@ -648,7 +706,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         peerName = call.peer.displayName
                         callPhase = CallPhase.Connecting
                         screen = Screen.Call
-                        joinCallId = call.id
+                        friendCallId = call.id
                         val url = signalingUrl()
                         if (url.isNotBlank()) { pendingUrl = url; flow.start() }
                     }
@@ -811,6 +869,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun startPeer() {
         val remote = remoteView ?: return
+        // No room yet means the call has not been paired: building a peer connection now would send
+        // an offer into a room that does not exist, and the second build would throw the first away.
+        if (room == null) return
         gate.close()
         webRtc.createPeerConnection(remote, initiator)
         gate.open()
@@ -944,10 +1005,46 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         // Server responds with a fresh "matched" when one is found.
     }
 
+    /**
+     * The call is over on the other side, or the server ended it. Everything the call owned is closed
+     * here, and the user is told why in one line.
+     */
+    private fun teardownFriendCall(message: String?) {
+        friendCallId = null
+        friendRoom = null
+        outgoingCall = null
+        incomingCall = null
+        Push.cancelIncomingCall(getApplication())
+        flow.cancel()
+        signaling.disconnect()
+        webRtc.close()
+        callPhase = CallPhase.Idle
+        peerName = ""
+        peerInfo = PeerInfo()
+        peerFriendStatus = "none"
+        incomingFriendRequest = false
+        resetCallExtras()
+        camOn = true
+        webRtc.setCameraEnabled(true)
+        uiReady = false
+        screen = Screen.Home
+        statusMessage = message
+    }
+
     fun endCall() {
         statusMessage = null
+        val call = friendCallId
+        friendCallId = null
+        friendRoom = null
+        if (call != null) {
+            // The socket carries the hangup; the HTTP call is the path when the socket is already gone.
+            signaling.callLeave(call)
+            val api = merhaba
+            if (api != null) Thread { api.endCall(call) }.start()
+        } else {
+            signaling.leave()
+        }
         flow.cancel()
-        signaling.leave()
         signaling.disconnect()
         webRtc.close()
         callPhase = CallPhase.Idle
@@ -963,6 +1060,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun reportCurrentPeer(reason: String) {
+        val friend = friendCallId
+        val api = merhaba
+        if (friend != null && api != null && peerSub.isNotBlank()) {
+            Thread {
+                val ok = api.reportUser(peerSub, reportCategory(reason)) is Api.Ok
+                mainHandler.post { social.toast = if (ok) Str.s(R.string.appviewmodel_044) else Str.s(R.string.appviewmodel_045) }
+            }.start()
+            return
+        }
         val r = room ?: return
         // The Merhaba server takes reports over REST (room is the session id). The old Liqa server takes them over the socket.
         if (merhaba != null) Thread {

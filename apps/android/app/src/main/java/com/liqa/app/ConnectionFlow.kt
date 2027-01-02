@@ -31,6 +31,8 @@ object ServerErrors {
     /** Maps a server code (or local transport code) to a plain Arabic message. */
     fun failureFor(code: String): Failure = when (code) {
         "auth_required" -> Failure(Str.s(R.string.connectionflow_001), false, R.string.connectionflow_001)
+        // A call is ringing or running: the search was refused on purpose and retrying cannot help.
+        "in_call" -> Failure(Str.s(R.string.connectionflow_001), false, R.string.connectionflow_001)
         "not_allowed" -> Failure(Str.s(R.string.connectionflow_002), false, R.string.connectionflow_002)
         "suspended" -> Failure(Str.s(R.string.connectionflow_003), false, R.string.connectionflow_003)
         "banned" -> Failure(Str.s(R.string.connectionflow_004), false, R.string.connectionflow_004)

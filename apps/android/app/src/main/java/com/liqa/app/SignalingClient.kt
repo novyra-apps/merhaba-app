@@ -45,6 +45,18 @@ class SignalingClient(private val listener: Listener) {
         fun onSafetySaved(kind: String, saved: Boolean) {}
         /** A friend is ringing me. [peerJson] is their public profile. */
         fun onCallInvite(callId: String, peerJson: JSONObject) {}
+        /** Both phones are in the call's own room: the media can start. */
+        fun onCallReady(callId: String, room: String, initiator: Boolean, peerJson: JSONObject) {}
+        /** My socket came back and the room is restored. The call never stopped. */
+        fun onCallRejoined(callId: String, room: String) {}
+        /** The other side's socket came back; the call is still up. */
+        fun onCallPeerBack(callId: String) {}
+        /** The other side's socket dropped. The call may still be alive for the grace window. */
+        fun onCallPeerLeft(callId: String) {}
+        /** A signal (SDP or ICE) from the other phone in the call. */
+        fun onCallSignal(data: JSONObject) {}
+        /** The call is over: the other side hung up, or the server ended it. */
+        fun onCallEnded(callId: String, reason: String) {}
         fun onCallAccepted(callId: String) {}
         fun onCallDeclined(callId: String) {}
         fun onCallNoAnswer(callId: String) {}
@@ -123,6 +135,16 @@ class SignalingClient(private val listener: Listener) {
                         "call_no_answer" -> listener.onCallNoAnswer(msg.optString("callId", ""))
                         "call_cancelled" -> listener.onCallCancelled(msg.optString("callId", ""))
                         "call_waiting" -> listener.onCallWaiting()
+                        "call_ready" -> {
+                            val peer = msg.optJSONObject("peer") ?: JSONObject()
+                            listener.onPeerInfo(PeerInfo.fromJson(peer))
+                            listener.onCallReady(msg.optString("callId", ""), msg.optString("room", ""), msg.optBoolean("initiator", false), peer)
+                        }
+                        "call_rejoined" -> listener.onCallRejoined(msg.optString("callId", ""), msg.optString("room", ""))
+                        "call_peer_back" -> listener.onCallPeerBack(msg.optString("callId", ""))
+                        "call_peer_left" -> listener.onCallPeerLeft(msg.optString("callId", ""))
+                        "call_signal" -> msg.optJSONObject("data")?.let { listener.onCallSignal(it) }
+                        "call_ended" -> listener.onCallEnded(msg.optString("callId", ""), msg.optString("reason", ""))
                         "peer_typing" -> listener.onPeerTyping(msg.optString("withId", ""))
                         "error" -> listener.onError(msg.optString("message", "error"))
                     }
@@ -168,8 +190,15 @@ class SignalingClient(private val listener: Listener) {
 
     /** Media is up: the Merhaba server marks the session active. Old servers ignore it. */
     fun connected(room: String) = send(JSONObject().put("type", "connected").put("room", room).put("session", room))
-    /** I accepted (or I am the caller and they did): ask the server to put us in one room. */
-    fun joinCall(callId: String) = send(JSONObject().put("type", "join").put("callId", callId))
+    /**
+     * Friend calls: their own message family, so nothing here can be mistaken for matchmaking.
+     * [callJoin] puts this phone in the call's own room; [callSignal] and [callConnected] only ever
+     * reach the other person on that call.
+     */
+    fun callJoin(callId: String) = send(JSONObject().put("type", "call_join").put("callId", callId))
+    fun callSignal(callId: String, data: JSONObject) = send(JSONObject().put("type", "call_signal").put("callId", callId).put("data", data))
+    fun callConnected(callId: String) = send(JSONObject().put("type", "call_connected").put("callId", callId))
+    fun callLeave(callId: String) = send(JSONObject().put("type", "call_leave").put("callId", callId))
     /** Tells the other phone I am typing. Sent at most a few times a minute; nothing is stored. */
     fun typing(toId: String) = send(JSONObject().put("type", "typing").put("toId", toId))
     fun next() = send(JSONObject().put("type", "next"))

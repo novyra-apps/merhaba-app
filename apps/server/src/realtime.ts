@@ -9,11 +9,13 @@ import type { IceServer } from './ice.js';
 import { moderationEvents, refreshSuspension } from './moderation.js';
 import { closeStaleSessions, healStaleSession } from './sessionSweeper.js';
 import { touchPresence } from './presence.js';
-import { callEvents, clearAcceptTimer, JOIN_TIMEOUT_MS } from './calls.js';
+import { callEvents, clearAcceptTimer, CALL_REJOIN_GRACE_MS } from './calls.js';
 
 interface Client {
   ws: WebSocket; userId: string; filters: Filters; country: string | null; language: string | null; gender: string | null;
   sessionId: string | null; peer: Client | null; lastPartner: string | null; lastPartnerAt: number;
+  /** The friend call this socket is holding, and the person on the other end of it. */
+  callId: string | null; callWith: string | null;
   sigCount: number; sigWindow: number; lastFindAt: number; lastNextAt: number; queueTimer: NodeJS.Timeout | null;
 }
 const MAX_SIGNAL_BYTES = 16 * 1024;
@@ -60,7 +62,11 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
    */
   const onCallEvent = ({ userId, payload }: { userId: string; payload: Record<string, unknown> }) => {
     const c = byUser.get(userId);
-    if (c) send(c.ws, payload);
+    if (!c) return;
+    // A ring takes the callee out of the match queue. Being called is not searching, and a search
+    // left running would end the call on its own match timeout.
+    if (payload.type === 'call_invite') unqueue(c);
+    send(c.ws, payload);
   };
   callEvents.on('call', onCallEvent);
   wss.on('close', () => callEvents.off('call', onCallEvent));
@@ -150,39 +156,68 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     send(o.ws, { type: 'matched', session: sid, room: sid, initiator: false, peer: pc });
   }
 
-  /** Two accepted sides that have not both arrived yet. Cleared as soon as the call is paired. */
-  type Waiting = { caller?: Client; callee?: Client; timer: NodeJS.Timeout };
-  const waitingCalls = new Map<string, Waiting>();
+  /**
+   * Friend calls have their own rooms. The two phones are paired here by the call id, the room they
+   * talk in is derived from that id, and no session row is ever created: a private call is not a
+   * match, so it never reaches the queue, the open-session rule, or the match history.
+   */
+  type CallRoom = { started: boolean; grace: NodeJS.Timeout | null };
+  const callRooms = new Map<string, CallRoom>();
+  const callRoomId = (callId: string) => 'call:' + callId;
+
+  function callRoom(callId: string): CallRoom {
+    let r = callRooms.get(callId);
+    if (!r) { r = { started: false, grace: null }; callRooms.set(callId, r); }
+    if (r.grace) { clearTimeout(r.grace); r.grace = null; }
+    return r;
+  }
+
+  /** Ends the call once, and tells whichever phones still hold it that it is over. */
+  async function finishCall(callId: string, reason: string) {
+    const row = (await db.query(
+      `UPDATE call_invites SET status='ended', ended_at=COALESCE(ended_at, now()), end_reason=COALESCE(end_reason, $2)
+       WHERE id=$1 AND status IN ('accepted','active') RETURNING caller_id, callee_id`,
+      [callId, reason])).rows[0];
+    const room = callRooms.get(callId);
+    if (room?.grace) { clearTimeout(room.grace); room.grace = null; }
+    callRooms.delete(callId);
+    clearAcceptTimer(callId);
+    if (!row) return;
+    for (const who of [row.caller_id, row.callee_id]) {
+      const c = byUser.get(String(who));
+      if (c && c.callId === callId) { c.callId = null; c.callWith = null; send(c.ws, { type: 'call_ended', callId, reason }); }
+    }
+  }
 
   /**
-   * A side that accepted joins its socket here. The session is only created once both are present,
-   * which is what makes a call accepted from a notification work: the app has to open first.
+   * A side of an accepted call joins its socket here. Both sides present is what starts the media;
+   * a side coming back after a dropped socket only gets its route restored, never a new call.
    */
-  async function joinCall(c: Client, callId: string, inv: any) {
-    let w = waitingCalls.get(callId);
-    if (!w) {
-      const entry: Waiting = { timer: setTimeout(() => {
-        waitingCalls.delete(callId);
-        for (const x of [entry.caller, entry.callee]) if (x) send(x.ws, { type: 'error', message: 'call_incomplete' });
-      }, JOIN_TIMEOUT_MS) };
-      entry.timer.unref?.();
-      w = entry;
-      waitingCalls.set(callId, w);
-    }
-    if (c.userId === inv.caller_id) w.caller = c; else w.callee = c;
-    if (!w.caller || !w.callee) return send(c.ws, { type: 'call_waiting' });
-    clearTimeout(w.timer);
-    waitingCalls.delete(callId);
-    clearAcceptTimer(callId);   // both sides are here: the accept timeout has nothing left to guard
-    const caller = w.caller, callee = w.callee;
-    const res = await pair(caller, callee);
-    if (!res.ok) {
-      const message = res.skip === 'busy' ? 'busy' : 'call_failed';
-      send(caller.ws, { type: 'error', message });
-      send(callee.ws, { type: 'error', message });
+  async function joinCall(c: Client, callId: string) {
+    const inv = (await db.query(
+      "SELECT * FROM call_invites WHERE id=$1 AND status IN ('accepted','active') AND (caller_id=$2 OR callee_id=$2)",
+      [callId, c.userId])).rows[0];
+    if (!inv) return send(c.ws, { type: 'error', message: 'call_not_accepted' });
+    unqueue(c);                                   // a call is not a search
+    const isCaller = inv.caller_id === c.userId;
+    const otherId = String(isCaller ? inv.callee_id : inv.caller_id);
+    c.callId = callId; c.callWith = otherId;
+    const peer = byUser.get(otherId);
+    const peerHere = !!peer && peer.callId === callId;
+    const room = callRoom(callId);
+    if (!peerHere) return send(c.ws, { type: 'call_waiting', callId });
+    clearAcceptTimer(callId);                     // both sides are here: nothing left to guard
+    if (room.started) {
+      // The call is already up and this side is coming back. The media is peer to peer and never
+      // stopped, so the room is only a route here: rebuilding it would tear down a working call.
+      send(c.ws, { type: 'call_rejoined', callId, room: callRoomId(callId) });
+      send(peer!.ws, { type: 'call_peer_back', callId });
       return;
     }
-    await completeMatch(caller, callee, res.sid);
+    room.started = true;
+    const [mine, theirs] = await Promise.all([peerView(c.userId), peerView(otherId)]);
+    send(c.ws, { type: 'call_ready', callId, room: callRoomId(callId), initiator: isCaller, peer: theirs });
+    send(peer!.ws, { type: 'call_ready', callId, room: callRoomId(callId), initiator: !isCaller, peer: mine });
   }
 
   /** Remembers a pair the search skipped for the rematch block, so the tick can look again. */
@@ -300,7 +335,7 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
         const old = byUser.get(uid);
         if (old) { send(old.ws, { type: 'error', message: 'replaced' }); old.ws.close(4009, 'replaced'); await dropClient(old); }
         clearTimeout(timer);
-        me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, lastPartnerAt: 0, sigCount: 0, sigWindow: 0, lastFindAt: 0, lastNextAt: 0, queueTimer: null };
+        me = { ws, userId: uid, filters: normalizeFilters({}), country: null, language: null, gender: null, sessionId: null, peer: null, lastPartner: null, lastPartnerAt: 0, callId: null, callWith: null, sigCount: 0, sigWindow: 0, lastFindAt: 0, lastNextAt: 0, queueTimer: null };
         byUser.set(uid, me);
         touchPresence(db, uid);
         return send(ws, ice.length ? { type: 'ready', iceServers: ice } : { type: 'ready' });
@@ -309,6 +344,18 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
       touchPresence(db, me.userId);
       switch (msg.type) {
         case 'find': {
+          // A ring or a call owns this user. Joining the random queue here is exactly how a private
+          // call used to end up in the matchmaker's hands, so it is refused outright. A ring that
+          // already timed out is closed first, so an old ring can never keep anyone out of a search.
+          if (me.callId) return send(ws, { type: 'error', message: 'in_call' });
+          const inCall = (await db.query(
+            `WITH gone AS (
+               UPDATE call_invites SET status='expired'
+                WHERE status='ringing' AND expires_at <= now() AND (caller_id=$1 OR callee_id=$1) RETURNING 1)
+             SELECT 1 FROM call_invites
+              WHERE status IN ('ringing','accepted','active') AND (caller_id=$1 OR callee_id=$1) LIMIT 1`,
+            [me.userId])).rows[0];
+          if (inCall) return send(ws, { type: 'error', message: 'in_call' });
           const now = Date.now();
           if (now - me.lastFindAt < FIND_COOLDOWN_MS) return;      // one search per cooldown, not ten
           me.lastFindAt = now;
@@ -370,14 +417,32 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           return;
         }
         case 'leave': { await endSession(me, 'user_left'); unqueue(me); return; }
-        case 'join': {
+        case 'call_join': {
           const callId = String(msg.callId ?? '');
           if (!/^[0-9a-f-]{36}$/i.test(callId)) return send(ws, { type: 'error', message: 'invalid_call' });
-          const inv = (await db.query(
-            "SELECT * FROM call_invites WHERE id=$1 AND status='accepted' AND (caller_id=$2 OR callee_id=$2)",
-            [callId, me.userId])).rows[0];
-          if (!inv) return send(ws, { type: 'error', message: 'call_not_accepted' });
-          return joinCall(me, callId, inv);
+          return joinCall(me, callId);
+        }
+        case 'call_signal': {
+          const callId = String(msg.callId ?? '');
+          if (!me.callId || me.callId !== callId || !me.callWith) return;
+          const now = Math.floor(Date.now() / 1000);
+          if (now !== me.sigWindow) { me.sigWindow = now; me.sigCount = 0; }
+          if (++me.sigCount > MAX_SIGNALS_PER_SEC) return send(ws, { type: 'error', message: 'rate_limited' });
+          if (Buffer.byteLength(JSON.stringify(msg.data ?? null)) > MAX_SIGNAL_BYTES) return send(ws, { type: 'error', message: 'too_large' });
+          const peer = byUser.get(me.callWith);
+          if (peer && peer.callId === callId) send(peer.ws, { type: 'call_signal', callId, data: msg.data });
+          return;
+        }
+        case 'call_connected': {
+          const callId = String(msg.callId ?? '');
+          if (!me.callId || me.callId !== callId) return;
+          await db.query("UPDATE call_invites SET status='active', started_at=COALESCE(started_at, now()) WHERE id=$1 AND status='accepted'", [callId]);
+          return;
+        }
+        case 'call_leave': {
+          const callId = String(msg.callId ?? '');
+          if (!me.callId || me.callId !== callId) return;
+          return finishCall(callId, 'hangup');
         }
       }
     }
@@ -385,6 +450,19 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
     async function dropClient(c: Client) {
       unqueue(c);
       if (byUser.get(c.userId) === c) byUser.delete(c.userId);
+      const callId = c.callId, otherId = c.callWith;
+      if (callId) {
+        c.callId = null; c.callWith = null;
+        const peer = otherId ? byUser.get(otherId) : null;
+        if (peer && peer.callId === callId) send(peer.ws, { type: 'call_peer_left', callId });
+        // The media is peer to peer: a dropped socket is not the end of the call. The phone has the
+        // grace window to come back and rejoin its room; if it does not, the call is over.
+        const room = callRooms.get(callId);
+        if (room && !room.grace) {
+          room.grace = setTimeout(() => { void finishCall(callId, 'peer_lost').catch(() => undefined); }, CALL_REJOIN_GRACE_MS);
+          room.grace.unref?.();
+        }
+      }
       await endSession(c, 'disconnect');
     }
     ws.on('close', () => { clearTimeout(timer); if (me) void dropClient(me); });
@@ -394,6 +472,6 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => { alive.add(ws); ws.on('pong', () => alive.add(ws)); });
   const ka = setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.terminate(); continue; } alive.delete(ws); try { ws.ping(); } catch { /* closing */ } } }, 25_000);
-  wss.on('close', () => { clearInterval(ka); clearInterval(sweepTimer); clearInterval(retryTimer); deferred.clear(); moderationEvents.off('suspended', onSuspended); });
+  wss.on('close', () => { clearInterval(ka); clearInterval(sweepTimer); clearInterval(retryTimer); deferred.clear(); for (const r of callRooms.values()) if (r.grace) clearTimeout(r.grace); callRooms.clear(); moderationEvents.off('suspended', onSuspended); });
   return { wss, queueSize: () => queue.length, online: () => byUser.size, liveSessions, close: () => new Promise<void>((r) => { for (const c of wss.clients) c.terminate(); wss.close(() => r()); }) };
 }

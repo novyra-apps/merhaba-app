@@ -485,6 +485,8 @@ class MerhabaApi(private val baseUrl: String, private val store: MTokenStore, cl
     fun acceptCall(id: String): Api<MCall> = authed("POST", "/v1/calls/$id/accept") { call(it.getJSONObject("data")) }
     fun declineCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/decline") { true }
     fun cancelCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/cancel") { true }
+    /** Hang up a call that is already up. The socket does this too; this path survives a dead socket. */
+    fun endCall(id: String): Api<Boolean> = authed("POST", "/v1/calls/$id/end") { true }
     /** One call by id, for an app that a notification opened. */
     fun callInfo(id: String): Api<MCall> = authed("GET", "/v1/calls/$id") { call(it.getJSONObject("data")) }
 

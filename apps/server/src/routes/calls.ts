@@ -13,6 +13,7 @@ const PCOLS = 'id, display_name, bio, country, language, gender, gender_visible,
 const view = (r: any, meId: string, peer: any) => ({
   id: r.id, status: r.status, mine: r.caller_id === meId,
   expiresAt: new Date(r.expires_at).toISOString(), peer: publicProfile(peer),
+  startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
 });
 
 export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
@@ -35,22 +36,21 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
       [uid, other])).rows[0];
     if (!friends) return fail(reply, 403, 'not_friends', 'Calling is for friends only');
 
-    // Busy: an open session either way. The invite never interrupts a call that is already running.
+    // Busy: an open match session, or a friend call that is ringing or running, either way.
+    // A friend call lives in call_invites now, so this is the only place that knows about both.
     const busy = (await db.query(
       "SELECT 1 FROM sessions WHERE status IN ('connecting','active') AND (participant_one_id=$1 OR participant_two_id=$1 OR participant_one_id=$2 OR participant_two_id=$2)",
       [uid, other])).rows[0];
     if (busy) return fail(reply, 409, 'busy', 'One of you is already in a call');
+    const inCall = (await db.query(
+      "SELECT 1 FROM call_invites WHERE status IN ('ringing','accepted','active') AND (caller_id=$1 OR callee_id=$1 OR caller_id=$2 OR callee_id=$2)",
+      [uid, other])).rows[0];
+    if (inCall) return fail(reply, 409, 'busy', 'One of you is already in a call');
     // A ring left over from a restarted process is closed here, so it never blocks a new one.
     await db.query(
       `UPDATE call_invites SET status='expired'
        WHERE status='ringing' AND expires_at <= now() AND (caller_id=$1 OR callee_id=$1 OR caller_id=$2 OR callee_id=$2)`,
       [uid, other]);
-    // Already ringing, in either direction: answer the one that is ringing instead of stacking a second.
-    const ringing = (await db.query(
-      "SELECT 1 FROM call_invites WHERE status='ringing' AND (caller_id=$1 OR callee_id=$1 OR caller_id=$2 OR callee_id=$2)",
-      [uid, other])).rows[0];
-    if (ringing) return fail(reply, 409, 'busy', 'A call is already ringing');
-
     // The cooldown belongs to the pair: ringing one friend must not lock you out of another,
     // and ringing the same friend over and over is the thing worth slowing down.
     const recent = (await db.query(
@@ -143,6 +143,23 @@ export function callRoutes(app: FastifyInstance, db: Db, secret: string) {
     // that no longer exists.
     await notify(db, won.callee_id, 'call_cancelled', 'مكالمة ملغاة', 'صاحبك أغلق المكالمة.', { data: { callId: won.id }, pushOnly: true });
     return { ok: true, data: { id: won.id, status: 'cancelled' } };
+  });
+
+  /**
+   * Hang up. The socket carries the ordinary hangup; this is the path for a phone whose socket has
+   * already dropped, so a call is never left open just because the last message could not be sent.
+   */
+  app.post<{ Params: { id: string } }>('/v1/calls/:id/end', async (req, reply) => {
+    const uid = await requireUser(req, reply, db, secret); if (!uid) return;
+    if (!UUID.test(req.params.id)) return fail(reply, 400, 'invalid_request', 'Invalid call');
+    const won = (await db.query(
+      `UPDATE call_invites SET status='ended', ended_at=COALESCE(ended_at, now()), end_reason=COALESCE(end_reason, 'hangup')
+       WHERE id=$1 AND (caller_id=$2 OR callee_id=$2) AND status IN ('accepted','active')
+       RETURNING *`, [req.params.id, uid])).rows[0];
+    if (!won) return settled(reply, db, req.params.id, uid);
+    const other = won.caller_id === uid ? won.callee_id : won.caller_id;
+    emitToUser(String(other), { type: 'call_ended', callId: won.id, reason: 'hangup' });
+    return { ok: true, data: { id: won.id, status: 'ended' } };
   });
 
   /** The state of one call, for an app that was opened by a notification. */

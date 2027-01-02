@@ -109,7 +109,7 @@ describe('friend calls', () => {
     expect(still.status).toBe('connecting');
   });
 
-  it('an accepted call opens exactly one session with both sides in the same room', async () => {
+  it('an accepted call meets in its own room and opens no session at all', async () => {
     const a = await account('fc_h'); const b = await account('fc_i');
     await friends(a, b);
     const ac = new Client(a.token); const bc = new Client(b.token);
@@ -118,15 +118,95 @@ describe('friend calls', () => {
     expect((await bc.next('call_invite')).callId).toBe(id);
     expect((await act(b, id, 'accept')).statusCode).toBe(200);
     await ac.next('call_accepted');
-    ac.send({ type: 'join', callId: id });
+    ac.send({ type: 'call_join', callId: id });
     await ac.next('call_waiting');
-    bc.send({ type: 'join', callId: id });
-    const m1 = await ac.next('matched');
-    const m2 = await bc.next('matched');
-    expect(m1.session).toBe(m2.session);
+    bc.send({ type: 'call_join', callId: id });
+    const m1 = await ac.next('call_ready');
+    const m2 = await bc.next('call_ready');
+    expect(m1.room).toBe('call:' + id);
+    expect(m2.room).toBe('call:' + id);
+    expect(m1.initiator).toBe(true);
+    expect(m2.initiator).toBe(false);
     expect(m1.peer.id).toBe(b.id);
     expect(m2.peer.id).toBe(a.id);
-    expect(await sessionsBetween(a.id, b.id)).toBe(1);
+    // The whole point: a private call is not a match, so it writes nothing the matchmaker owns.
+    expect(await sessionsBetween(a.id, b.id)).toBe(0);
+    ac.close(); bc.close();
+  });
+
+  it('a caller whose socket drops while ringing cannot slip into the match queue', async () => {
+    const a = await account('fc_h2'); const b = await account('fc_h3');
+    await friends(a, b);
+    const ac = new Client(a.token); const bc = new Client(b.token);
+    await ac.next('ready'); await bc.next('ready');
+    bc.send({ type: 'find' });
+    await bc.next('queued');
+    const id = (await invite(a, b)).json().data.id;
+    expect((await bc.next('call_invite')).callId).toBe(id);
+    // The ring takes the callee out of the queue instead of leaving a search running under it.
+    ac.close();
+    const again = new Client(a.token);
+    await again.next('ready');
+    again.send({ type: 'find' });
+    // The old app sent exactly this on every reconnect: the private ring then turned into a random
+    // match with the friend who was still ringing, and the accept answered "busy".
+    const err = await again.next('error');
+    expect(err.message).toBe('in_call');
+    expect(await sessionsBetween(a.id, b.id)).toBe(0);
+    bc.close(); again.close();
+  });
+
+  it('a socket that comes back mid-call rejoins its room instead of starting a second call', async () => {
+    const a = await account('fc_h4'); const b = await account('fc_h5');
+    await friends(a, b);
+    let ac = new Client(a.token); const bc = new Client(b.token);
+    await ac.next('ready'); await bc.next('ready');
+    const id = (await invite(a, b)).json().data.id;
+    await bc.next('call_invite');
+    await act(b, id, 'accept');
+    await ac.next('call_accepted');
+    ac.send({ type: 'call_join', callId: id });
+    await ac.next('call_waiting');
+    bc.send({ type: 'call_join', callId: id });
+    await ac.next('call_ready'); await bc.next('call_ready');
+    // The caller's phone loses its socket and comes back.
+    ac.close();
+    expect((await bc.next('call_peer_left')).callId).toBe(id);
+    ac = new Client(a.token);
+    await ac.next('ready');
+    ac.send({ type: 'call_join', callId: id });
+    const back = await ac.next('call_rejoined');
+    expect(back.room).toBe('call:' + id);
+    // The side that never left is told the other is back, and is not handed a second call.
+    expect((await bc.next('call_peer_back')).callId).toBe(id);
+    expect(bc.msgs.filter((m) => m.type === 'call_ready')).toHaveLength(0);
+    expect(await sessionsBetween(a.id, b.id)).toBe(0);
+    ac.close(); bc.close();
+  });
+
+  it('a hangup ends the call for both sides', async () => {
+    const a = await account('fc_h6'); const b = await account('fc_h7');
+    await friends(a, b);
+    const ac = new Client(a.token); const bc = new Client(b.token);
+    await ac.next('ready'); await bc.next('ready');
+    const id = (await invite(a, b)).json().data.id;
+    await bc.next('call_invite');
+    await act(b, id, 'accept');
+    await ac.next('call_accepted');
+    ac.send({ type: 'call_join', callId: id });
+    await ac.next('call_waiting');
+    bc.send({ type: 'call_join', callId: id });
+    await ac.next('call_ready'); await bc.next('call_ready');
+    ac.send({ type: 'call_connected', callId: id });
+    await new Promise((r) => setTimeout(r, 150));
+    const row = (await db.query('SELECT status, started_at FROM call_invites WHERE id=$1', [id])).rows[0] as any;
+    expect(row.status).toBe('active');
+    expect(row.started_at).not.toBeNull();
+    ac.send({ type: 'call_leave', callId: id });
+    expect((await bc.next('call_ended')).callId).toBe(id);
+    const ended = (await db.query('SELECT status, ended_at FROM call_invites WHERE id=$1', [id])).rows[0] as any;
+    expect(ended.status).toBe('ended');
+    expect(ended.ended_at).not.toBeNull();
     ac.close(); bc.close();
   });
 

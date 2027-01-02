@@ -224,15 +224,17 @@ export function chatRoutes(app: FastifyInstance, db: Db, secret: string) {
 
   /**
    * The calls between me and one friend, newest first: the call history inside the conversation.
-   * An invite is the ring; the session that followed it carries the duration. They are not linked by
-   * a column, so the session is matched by the pair and by starting within three minutes of the ring.
+   * A friend call carries its own start and end on the invite row now. Older rows predate that and
+   * borrowed a match session, so the session join stays as the fallback for them.
    */
   app.get<{ Params: { withId: string } }>('/v1/chats/:withId/calls', async (req, reply) => {
     const uid = await requireUser(req, reply, db, secret); if (!uid) return;
     const other = req.params.withId;
     if (!UUID.test(other) || other === uid) return fail(reply, 400, 'invalid_request', 'Invalid user');
     const rows = (await db.query(
-      `SELECT ci.id, ci.caller_id, ci.status, ci.created_at, s.started_at, s.ended_at
+      `SELECT ci.id, ci.caller_id, ci.status, ci.created_at,
+              COALESCE(ci.started_at, s.started_at) AS started_at,
+              COALESCE(ci.ended_at, s.ended_at) AS ended_at
          FROM call_invites ci
          LEFT JOIN LATERAL (
            SELECT started_at, ended_at FROM sessions
