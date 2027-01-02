@@ -427,6 +427,8 @@ fun CallChrome(
     onCam: () -> Unit,
     onFlip: () -> Unit,
     onNext: () -> Unit,
+    /** False inside a friend call: skipping to the next person is a matchmaking action. */
+    showNext: Boolean = true,
     onEnd: () -> Unit,
     onChat: () -> Unit,
     onSendChat: (String) -> Unit,
@@ -622,7 +624,7 @@ fun CallChrome(
                 // Bottom control bar
                 Surface(color = p.chrome, shape = RoundedCornerShape(32.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, p.onVideo.copy(alpha = 0.22f)), shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        RoundAction(MIcons.Next, Str.s(R.string.callui_024), onNext, p.accent, size = 56, labelColor = p.onVideo, filled = true)
+                        if (showNext) RoundAction(MIcons.Next, Str.s(R.string.callui_024), onNext, p.accent, size = 56, labelColor = p.onVideo, filled = true)
                         RoundAction(if (camOn) MIcons.Cam else MIcons.CamOff, if (camOn) Str.s(R.string.callui_025) else Str.s(R.string.callui_026), onCam, if (camOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !camOn)
                         RoundAction(if (micOn) MIcons.Mic else MIcons.MicOff, if (micOn) Str.s(R.string.callui_027) else Str.s(R.string.callui_028), onMic, if (micOn) p.onVideo else p.danger, labelColor = p.onVideo, filled = !micOn)
                         RoundAction(MIcons.Chat, Str.s(R.string.callui_029), onChat, if (chatOpen) p.primary else p.onVideo, badge = chatUnread, labelColor = p.onVideo, filled = chatOpen)

@@ -384,6 +384,7 @@ fun CallScreen(vm: AppViewModel, onOpenPeerProfile: ((String) -> Unit)? = null) 
                 onCam = { vm.toggleCam() },
                 onFlip = { vm.webRtc.switchCamera() },
                 onNext = { next() },
+                showNext = !vm.inFriendCall,
                 onEnd = { vm.endCall() },
                 onChat = { chatOpen = !chatOpen; if (chatOpen) vm.markChatRead() },
                 onSendChat = { vm.sendChat(it) },

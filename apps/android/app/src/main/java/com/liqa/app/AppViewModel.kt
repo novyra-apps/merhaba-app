@@ -228,6 +228,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private var friendCallId: String? = null
     /** The room the server named for this call. Set from call_ready, never from a match. */
     private var friendRoom: String? = null
+    /** True while this phone is in a private call: the call screen hides every matchmaking action. */
+    val inFriendCall: Boolean get() = friendCallId != null
     var hearts by mutableStateOf<List<HeartFx>>(emptyList())
         private set
     private var heartSeq = 0L

@@ -407,6 +407,9 @@ export function attachRealtime(server: Server, db: Db, secret: string, ice: IceS
           return send(ws, { type: 'block_ack' });
         }
         case 'next': {
+          // Skipping to the next person is a matchmaking action: inside a friend call it would put
+          // the caller back in the random queue, so it is refused here as well as hidden in the app.
+          if (me.callId) return;
           const now = Date.now();
           if (now - me.lastNextAt < NEXT_COOLDOWN_MS) return;      // a tight loop of skips is ignored
           me.lastNextAt = now;
