@@ -39,6 +39,8 @@ describe('a coffee is a message request', () => {
     const inb = (await inbox(b)).json().data;
     expect(inb.incoming).toHaveLength(1);
     expect(inb.incoming[0].peer.id).toBe(a.id);
+    // The id on the row is the coffee's own id, not the sender's: the answer is sent to it.
+    expect(inb.incoming[0].id).toBe(r.json().data.id);
     expect((await inbox(a)).json().data.outgoing).toHaveLength(1);
   });
 
